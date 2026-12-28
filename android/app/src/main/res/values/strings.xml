@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">DarsVoice</string>
+    <string name="notif_channel_name">DarsVoice Live Translation</string>
+    <string name="notif_channel_desc">Persistent controls for live Arabic lecture voice translation</string>
+</resources>

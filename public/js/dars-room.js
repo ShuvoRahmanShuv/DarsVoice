@@ -90,6 +90,15 @@ const ui = {
   speakingIndicator: $('speaking-indicator'),
 
   // Telemetry
+  networkStatusPill: $('network-status-pill'),
+  mobileAndroidCard: $('mobile-android-card'),
+  miniStatusDot: $('mini-status-dot'),
+  miniStatusTitle: $('mini-status-title'),
+  miniStatusSub: $('mini-status-sub'),
+  miniWaveBar: $('mini-wave-bar'),
+  miniPauseBtn: $('mini-pause-btn'),
+  miniMuteBtn: $('mini-mute-btn'),
+  miniStopBtn: $('mini-stop-btn'),
   connectionBadge: $('connection-badge'),
   connectionDetail: $('connection-detail'),
   sessionDurationVal: $('session-duration-val'),
@@ -449,6 +458,13 @@ function setConnectionUi(status, detail) {
   };
   ui.connectionBadge.textContent = labels[status] || status;
   ui.connectionDetail.textContent = detail || '';
+  if (ui.miniStatusDot) ui.miniStatusDot.dataset.state = status;
+  if (ui.miniStatusTitle) ui.miniStatusTitle.textContent = labels[status] || status;
+  if (ui.miniStatusSub) {
+    const langLbl = ui.targetLangSelect.value === 'bn' ? 'বাংলা' : 'EN';
+    const engineLbl = state.translationMode === 'modular-studio' ? (ui.modularVoiceSelect.value || 'Male TTS') : (ui.voiceSelect.value || 'Male');
+    ui.miniStatusSub.textContent = `${langLbl} · ${engineLbl}`;
+  }
 }
 
 function updateQuotaUi(quota) {
@@ -643,6 +659,13 @@ function updateTransportButtons() {
   ui.pauseResumeBtn.disabled = !active;
   ui.pauseResumeBtn.textContent = state.pausedByUser ? 'Resume' : 'Pause';
   ui.pauseResumeBtn.setAttribute('aria-pressed', state.pausedByUser ? 'true' : 'false');
+  if (ui.miniPauseBtn) {
+    ui.miniPauseBtn.disabled = !active;
+    ui.miniPauseBtn.textContent = state.pausedByUser ? 'Resume' : 'Pause';
+  }
+  if (ui.miniStopBtn) {
+    ui.miniStopBtn.disabled = !active;
+  }
 }
 
 /* ==========================================================================
@@ -1700,7 +1723,14 @@ ui.muteTransBtn?.addEventListener('click', () => {
   if (state.studioAudioEl) state.studioAudioEl.muted = state.translatedMuted;
   ui.muteTransBtn.textContent = state.translatedMuted ? 'Unmute Voice' : 'Mute Voice';
   ui.muteTransBtn.setAttribute('aria-pressed', state.translatedMuted ? 'true' : 'false');
+  if (ui.miniMuteBtn) {
+    ui.miniMuteBtn.textContent = state.translatedMuted ? 'Unmute' : 'Mute';
+    ui.miniMuteBtn.setAttribute('aria-pressed', state.translatedMuted ? 'true' : 'false');
+  }
 });
+ui.miniPauseBtn?.addEventListener('click', togglePauseResume);
+ui.miniMuteBtn?.addEventListener('click', () => ui.muteTransBtn?.click());
+ui.miniStopBtn?.addEventListener('click', () => stopTranslation());
 ui.speedSlider.addEventListener('input', () => {
   const rate = Number(ui.speedSlider.value) / 100;
   ui.speedVal.textContent = `${rate.toFixed(2)}×`;
@@ -1809,7 +1839,9 @@ function startLiveWaveformLoop() {
         if (activeEngine && activeEngine.getFrequencyData(freq)) {
           const destRms = activeEngine.getOutputDestinationRms();
           diagnostics.recordDestinationRms(destRms);
-          ui.outputMeter.value = Math.min(100, Math.round(destRms * 340));
+          const pct = Math.min(100, Math.round(destRms * 340));
+          ui.outputMeter.value = pct;
+          if (ui.miniWaveBar) ui.miniWaveBar.style.width = `${Math.max(8, pct)}%`;
           const bars = 40;
           const step = Math.max(1, Math.floor(freq.length / bars));
           const w = width / bars;
@@ -1819,6 +1851,7 @@ function startLiveWaveformLoop() {
             ctx.fillRect(i * w + 2, (height - h) / 2, Math.max(2, w * 0.56), h);
           }
         } else {
+          if (ui.miniWaveBar) ui.miniWaveBar.style.width = '6%';
           ctx.strokeStyle = 'rgba(216, 180, 103, 0.28)';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
@@ -1848,6 +1881,29 @@ async function bootstrap() {
   if (ui.captureCompatNote && (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function')) {
     ui.captureCompatNote.hidden = false;
   }
+
+  // Honest mobile/Android companion banner + live network/background status
+  const isMobileBrowser = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 768;
+  if (ui.mobileAndroidCard && isMobileBrowser) {
+    ui.mobileAndroidCard.hidden = false;
+  }
+  const syncNetwork = () => {
+    if (!ui.networkStatusPill) return;
+    const online = navigator.onLine !== false;
+    ui.networkStatusPill.dataset.online = online ? 'true' : 'false';
+    ui.networkStatusPill.textContent = online ? 'Online' : 'Offline';
+    if (!online && state.sessionDesired) {
+      setConnectionUi('reconnecting', 'Network offline — waiting for connection...');
+    }
+  };
+  window.addEventListener('online', syncNetwork);
+  window.addEventListener('offline', syncNetwork);
+  syncNetwork();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state.sessionDesired && ui.miniStatusTitle) {
+      ui.miniStatusTitle.textContent = 'Running in Background';
+    }
+  });
 
   try {
     const [boot, kbStats, demoCat] = await Promise.all([

@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.DarsVoiceCompanion" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/dv_obsidian</item>
+        <item name="android:statusBarColor">@color/dv_obsidian</item>
+        <item name="android:navigationBarColor">@color/dv_obsidian</item>
+    </style>
+    <color name="dv_obsidian">#07120D</color>
+</resources>

@@ -9,6 +9,12 @@
   <meta property="og:title" content="DarsVoice — Understand the Duroos. Beyond language.">
   <meta property="og:description" content="Spoken English and Bangladeshi Bengali voice translation for classical Arabic Islamic lectures, guided by a 200-entry verified Islamic Knowledge Base.">
   <meta property="og:type" content="website">
+  <meta name="theme-color" content="#07120d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,6 +45,7 @@
       </nav>
 
       <div class="topbar-actions">
+        <button type="button" class="icon-btn" data-pwa-install hidden>Install App</button>
         <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="Switch color theme">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
@@ -418,6 +425,7 @@
   </footer>
 
   <script src="/js/runtime-config.js"></script>
+  <script src="/js/pwa-init.js"></script>
   <script type="module" src="/js/home.js"></script>
 </body>
 </html>

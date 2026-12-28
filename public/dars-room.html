@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Dars Room — Live Islamic Lecture Voice Translation Studio</title>
+  <meta name="theme-color" content="#07120d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,8 +35,10 @@
       </div>
 
       <div class="topbar-actions">
-        <span class="pill pill-gold">Male Voices Only</span>
+        <span class="pill pill-gold hide-mobile-xs">Male Voices Only</span>
+        <span id="network-status-pill" class="pill pill-state" data-online="true">Online</span>
         <span id="connection-badge" class="pill pill-state" data-state="idle" role="status" aria-live="polite">Idle</span>
+        <button type="button" class="icon-btn" data-pwa-install hidden>Install App</button>
         <button type="button" id="diagnostics-toggle-btn" class="icon-btn" aria-expanded="false" aria-controls="diagnostics-panel">Diagnostics</button>
         <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="Switch color theme">
           <span id="theme-toggle-label">Dark</span>
@@ -95,6 +103,21 @@
     <section id="error-banner" class="banner banner-error" role="alert" aria-live="assertive" hidden>
       <p id="error-message"></p>
       <button type="button" id="dismiss-error-btn" class="btn btn-ghost btn-xs">Dismiss</button>
+    </section>
+
+    <!-- Honest Mobile Browser Capture & Native Android Companion Banner -->
+    <section id="mobile-android-card" class="mobile-companion-card" hidden aria-label="Android companion guidance">
+      <div>
+        <span class="mini-kicker">Single-Phone Background Translation</span>
+        <h2>Android &amp; Mobile Browser Note</h2>
+        <p class="field-hint">
+          Mobile browsers (including Android Chrome) block cross-app YouTube audio capture and do not support desktop Chrome extensions. Use <strong>DarsVoice Android Companion</strong> (native Kotlin <code>MediaProjection</code> + <code>AudioPlaybackCapture</code>) to keep watching in the YouTube app while listening in English or বাংলা &mdash; or run the on-phone Live Inference Test &amp; local audio file player right below.
+        </p>
+      </div>
+      <div class="mobile-companion-actions">
+        <a href="#demo-room-heading" class="btn btn-gold btn-sm">Run On-Phone Live Test</a>
+        <a href="#voice-studio" class="btn btn-secondary btn-sm">Hear Male Voices</a>
+      </div>
     </section>
 
     <!-- Lecture URL Bar -->
@@ -191,7 +214,7 @@
           </p>
           <div class="capture-flow-btns">
             <button type="button" id="open-player-tab-btn" class="btn btn-secondary btn-sm">1. Open Playing Companion Tab</button>
-            <span class="field-hint" style="align-self:center;">or load the Manifest V3 Chrome/Edge extension from <code>extension/</code></span>
+            <span class="field-hint desktop-ext-note" style="align-self:center;">Desktop Chrome/Edge: or use the Manifest V3 helper from <code>extension/</code></span>
           </div>
           <div id="capture-compat-note" class="compat-card" hidden>
             <strong>Browser Tab Capture Unavailable in This Browser</strong>
@@ -517,11 +540,34 @@
     <strong>AI-Generated Male Narration &amp; Educational Notice:</strong> Translated speech is synthesized by AI (never cloned from the lecturer&rsquo;s voice). DarsVoice is a free educational aid and does not guarantee 100% translation accuracy; verify religious rulings, Qur&rsquo;an verses, and Hadith citations with primary sources and qualified scholars.
   </div>
 
-  <footer class="site-footer">
+  <footer class="site-footer mobile-footer-pad">
     <p>DarsVoice Dars Room &middot; Permanent $0 Free Tier &amp; Open-Weight Architecture &middot; Male Narrators Only &middot; Zero Permanent Keys in Browser Code.</p>
   </footer>
 
+  <!-- Sticky Mobile Bottom Mini-Player -->
+  <aside id="mobile-mini-player" class="mobile-mini-player" aria-label="Mobile translation mini-player">
+    <div class="mini-player-top">
+      <div class="mini-player-info">
+        <span id="mini-status-dot" class="mini-dot" data-state="idle" aria-hidden="true"></span>
+        <div class="mini-player-copy">
+          <strong id="mini-status-title">Dars Room Ready</strong>
+          <span id="mini-status-sub">EN &middot; Male Narrator</span>
+        </div>
+      </div>
+      <div class="mini-wave-wrap" aria-hidden="true">
+        <span id="mini-wave-bar" class="mini-wave-bar"></span>
+      </div>
+    </div>
+    <div class="mini-player-actions">
+      <button type="button" id="mini-pause-btn" class="btn btn-secondary btn-sm" disabled>Pause</button>
+      <button type="button" id="mini-mute-btn" class="btn btn-ghost btn-sm" aria-pressed="false">Mute</button>
+      <button type="button" id="mini-stop-btn" class="btn btn-ghost btn-sm" disabled>Stop</button>
+      <button type="button" id="mini-settings-btn" class="btn btn-gold btn-sm" popovertarget="settings-popover">Settings</button>
+    </div>
+  </aside>
+
   <script src="/js/runtime-config.js"></script>
+  <script src="/js/pwa-init.js"></script>
   <script type="module" src="/js/dars-room.js"></script>
 </body>
 </html>

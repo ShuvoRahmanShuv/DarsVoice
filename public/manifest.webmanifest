@@ -1,0 +1,32 @@
+{
+  "name": "DarsVoice — Islamic Dars Voice Translator",
+  "short_name": "DarsVoice",
+  "description": "Free-first Arabic-to-English and Arabic-to-Bengali spoken male voice translation for classical Islamic lectures.",
+  "start_url": "/dars-room",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#07120d",
+  "background_color": "#07120d",
+  "lang": "en",
+  "categories": ["education", "books"],
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
