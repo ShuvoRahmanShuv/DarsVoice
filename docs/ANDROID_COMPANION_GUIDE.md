@@ -1,84 +1,80 @@
-# DarsVoice Android Companion Guide
+# DarsVoice Android Companion Guide (v2.1)
 
-This guide covers the native Kotlin Android companion app under [`android/`](../android) and how it pairs with the mobile-first PWA at `https://darsvoice.pages.dev/dars-room`.
+This guide covers the native Kotlin Android app under [`android/`](../android), how it achieves single-screen YouTube playback + live spoken translation, and how it connects seamlessly with the mobile website at `https://darsvoice.pages.dev/dars-room`.
 
-## Why a Native Companion Exists Alongside the Mobile PWA
+## Root Cause of the Original Android Failure & v2.1 Fix
 
-Mobile browsers (including Android Chrome and Android WebView) cannot capture cross-app audio playback, do not support desktop Chrome extensions (`chrome.tabCapture`), and hardcode `ALLOW_CAPTURE_BY_SYSTEM` so third-party apps receive silence from browser tabs.
+Four concrete defects prevented same-player translation in the earlier companion build (`ffa10ec`):
 
-The native Android companion app solves single-phone listening using Android 10+ `AudioPlaybackCaptureConfiguration` with `MediaProjection` inside an Android 14+ compliant foreground service. You play the lecture in the official YouTube Android app while DarsVoice translates in the background and plays male-only English or Bangladeshi Bengali speech.
+1. **No embedded YouTube player:** `DarsVoiceScreen.kt` forced users to switch manually between DarsVoice and the external YouTube app.
+2. **Whole-UID capture exclusion:** `PlaybackCaptureEngine.kt` called `.excludeUid(Process.myUid())`, which blocked capturing audio from an embedded WebView inside `com.darsvoice.companion`.
+3. **No output capture-exclusion policy:** `TranslatedAudioPlayer.kt` played on `USAGE_MEDIA` without `.setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)`, which would have looped translated speech back into capture once `excludeUid` was removed.
+4. **Double-ducking on embedded WebView:** Requesting `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` dispatched `onAudioFocusChange(-3)` back to DarsVoice's own Chromium `AudioFocusDelegate`, stacking OS ducking on top of the lowered YouTube volume slider.
+
+### v2.1 Architecture Fixes
+
+- **Embedded Official YouTube Player (`EmbeddedYouTubePlayer.kt`):** Hosts YouTube's IFrame Player API with `origin=https://darsvoice.pages.dev` (prevents Error 153), reports title/state/seek events to Kotlin, automatically lowers original video volume to `22%` during translation (`100%` when stopped), flushes stale speech on seeks `> 2.5s`, and pauses/resumes with video state.
+- **Same-UID Capture + Kernel Output Isolation:** `android:allowAudioPlaybackCapture="true"` is enabled, `.excludeUid(Process.myUid())` is removed, and `TranslatedAudioPlayer` sets `AudioAttributes.ALLOW_CAPTURE_BY_NONE` on both its `AudioTrack` and `AudioFocusRequest`.
+- **Speech-Preserving AGC (`PcmMath.applyAdaptiveGain`):** Boosts quiet ducked speech toward `0.11` RMS (`maxGain = 6.5x`) while leaving true silence (`rawRms < 0.0015`) untouched so silence is never amplified into noise.
+- **Zero Self-Ducking in Embedded Mode:** `MainActivity` disables OS `AudioFocus` ducking when translating its own embedded WebView (`SELF_DUCK_COUNT=0`), keeping it enabled only for external YouTube app capture.
+- **1-Tap Consent on Android 14+:** Uses `MediaProjectionConfig.createConfigForDefaultDisplay()` so Android's system dialog defaults directly to `Share entire screen` / `Share screen` without manual dropdown changes.
+- **Seamless Web-to-App Deep Links:** Supports `darsvoice://open?v=VIDEO_ID&url=...&lang=en|bn&voice=Charon&autostart=1` and `https://darsvoice.pages.dev/dars-room?...` (plus `ACTION_SEND` YouTube sharing). Mobile web hands off directly via `intent://open?...` with URL-encoded `S.browser_fallback_url` back to `/dars-room?...&android_install=1`.
 
 ## Verified Debug APK Artifact
 
 | Property | Measured Value |
 | --- | --- |
 | File | `android/app/build/outputs/apk/debug/app-debug.apk` (gitignored) |
-| Size | `55,938,532` bytes (`53.35 MB`, unminified multi-ABI debug build) |
-| SHA-256 | `C8B6CFC4DB495946A2AA254116AFBB98739B8506855CF69A0BEE65996D278CB5` |
+| Size | `56,061,182` bytes (`53.46 MB`, unminified multi-ABI debug build) |
+| SHA-256 | `B30B38A5FB453A87C344C7C6427F6C4DB24B1C67CB1CCBA6C6717F40EE948344` |
 | Application ID | `com.darsvoice.companion` |
 | Version | `1.0.0` (`versionCode 1`) |
 | SDK Levels | `minSdk 29` (Android 10) / `targetSdk 35` (Android 15) / `compileSdk 35` |
 | Native ABIs | `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` |
-| Launchable Activity | `com.darsvoice.companion.MainActivity` |
 | Build Tooling | Gradle `8.11.1`, AGP `8.7.3`, Kotlin `2.0.21`, Temurin JDK `21.0.13.1` |
-| JVM Unit Tests | `7/7` passed (`MaleVoiceCatalogTest`: 1, `PcmMathTest`: 3, `YouTubeUrlParserTest`: 3) |
-| Real-Device Status | **Not yet tested on physical Samsung Galaxy A24** (`adb devices -l` returned no connected devices) |
+| Compiler Warnings | `0` Kotlin warnings (`Icons.AutoMirrored.Filled.OpenInNew` updated) |
+| JVM Unit Tests | `9/9` passed (`MaleVoiceCatalogTest`: `1`, `PcmMathTest`: `4`, `YouTubeUrlParserTest`: `4`) |
+| Android Emulator | Verified on `Pixel_7` AVD (Android 17 / API 37, software SwiftShader) |
+| Physical Galaxy A24 | **Not yet physically verified** (`adb devices -l` returned empty) |
 
-## Permissions & Android 14+ Compliance
+## Measured Emulator Verification Results (`Pixel_7`, API 37)
 
-Declared in [`android/app/src/main/AndroidManifest.xml`](../android/app/src/main/AndroidManifest.xml) and verified with `aapt2 dump badging`:
+| Check | Measured Evidence |
+| --- | --- |
+| Deep-link handoff (`en` & `bn`) | `darsvoice://open?v=FqjswWGKFF4&lang=bn&voice=Charon` loaded `الدروس العلمية لفضيلة الشيخ أ.د. عبدالرزاق بن عبدالمحسن البدر - كتاب شرح كتاب التوحيد` directly inside DarsVoice with `বাংলা` + `Charon · Deep Male` pre-selected and grounded in `The Book of Islamic Monotheism`. |
+| 1-tap system consent | `MediaProjectionConfig.createConfigForDefaultDisplay()` opened directly to `Share entire screen` + `Share screen` ([android_final_1tap_consent.png](screenshots/android_final_1tap_consent.png)). |
+| `AudioFlinger` output isolation | `Track 65` (`TranslatedAudioPlayer`) confirmed `flags=0x1E00 (FLAG_DEEP_BUFFER + FLAG_NO_MEDIA_PROJECTION + FLAG_MUTE_HAPTIC + FLAG_NO_SYSTEM_CAPTURE)`. `0.0000` feedback leaked across hundreds of frames while `translatorSpeaking=true`. |
+| Same-player WebView capture | Embedded WebView `AAudio` (`Track 71`) routed into `AudioOut_1D` (`AUDIO_DEVICE_OUT_REMOTE_SUBMIX`) and captured real non-zero lecture audio (`frame=855 rawRms=0.0055 rawPeak=0.0171 sentRms=0.0357`). |
+| Live Gemini connection | Both English (`lang=en, voice=auto`) and Bengali (`lang=bn, voice=Charon`) minted free-tier ephemeral tokens and reached `ws_setup_complete` cleanly with `0` crashes (`FATAL EXCEPTION`: none). |
+| Self-ducking elimination | Final APK logged `SELF_DUCK_COUNT=0` (zero `onAudioFocusChange(-3)` events sent back to embedded WebView). |
+| Emulator software limit | Under software `SwiftShader`, embedded WebView video buffered/underran heavily (`0.0000` on stalled frames), so Gemini returned silent keepalive audio (`rms=0.0000`) during those stalls. **Sustained audible speech translation from a live playing YouTube lecture still requires physical Samsung Galaxy A24 testing.** |
 
-- `INTERNET`, `ACCESS_NETWORK_STATE` — connects to the DarsVoice Cloudflare Worker (`https://darsvoice-api.bayan-studio.workers.dev`) and Gemini Live WebSocket.
-- `RECORD_AUDIO` — required at runtime by Android to initialize `AudioPlaybackCapture` (no microphone recording is used).
-- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` — matches `foregroundServiceType="mediaProjection|mediaPlayback"`.
-- `POST_NOTIFICATIONS` — shows persistent Pause / Resume / Stop media controls on Android 13+.
-- `WAKE_LOCK` — tagged partial wake lock (`DarsVoice:LiveTranslation`, capped at 3 hours) to sustain long lectures with the screen locked.
+## Permissions & Security
 
-Android 14+ lifecycle safeguards in `TranslationForegroundService`:
+Verified in the built APK via `aapt2 dump badging` / `xmltree`:
 
-1. `ServiceCompat.startForeground(...)` is called with `FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION | FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK` **before** calling `MediaProjectionManager.getMediaProjection()`.
-2. The `MediaProjection` consent `Intent` is treated as single-use per session.
-3. `MediaProjection.Callback.onStop()` shuts down capture, WebSocket, playback, and wake lock cleanly if Android revokes capture.
-
-## Audio Routing & Zero-Feedback Design
-
-- **Capture (`PlaybackCaptureEngine`):** Matches `USAGE_MEDIA` and `USAGE_UNKNOWN`, and calls `.excludeUid(Process.myUid())` so DarsVoice never captures its own translated speech. Tries `16 kHz` mono PCM directly and falls back to `48 kHz` with box-average downsampling to `16 kHz`.
-- **Silence detection:** If captured RMS stays below `0.008` for ~4.5 seconds (`45` × 100 ms frames), the app surfaces a clear warning instead of pretending translation is active.
-- **Playback (`TranslatedAudioPlayer`):** Plays `24 kHz` mono PCM through `AudioTrack` (`USAGE_MEDIA`, `CONTENT_TYPE_SPEECH`) with `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, independent translated volume (`0–100%`), mute toggle, and automatic pause on external audio focus loss (incoming calls) or `ACTION_AUDIO_BECOMING_NOISY` (Bluetooth/headphone disconnect).
-- **Network recovery:** `ConnectivityManager.NetworkCallback` marks offline status and triggers reconnection when connectivity returns.
-- **Source volume limitation:** Android does not expose independent per-app volume sliders for other apps like YouTube. DarsVoice uses `AudioFocus` ducking where the source app honors it; users adjust YouTube volume manually if needed.
-
-## Backend, Security & Cost Discipline
-
-- **Default backend:** `https://darsvoice-api.bayan-studio.workers.dev` (free-tier Cloudflare Worker + D1, tested with no `Origin` header: `GET /api/bootstrap` and `POST /api/kb/inspect` both return HTTP `200`).
-- **Optional USB dev backend:** `http://127.0.0.1:3000` (requires `adb reverse tcp:3000 tcp:3000`). Note: `android:usesCleartextTraffic="true"` is currently enabled for this local USB workflow and should be restricted to a debug network security config before any public store release.
-- **Zero embedded secrets:** No API keys are compiled into the APK. Ephemeral session tokens are minted server-side. Optional user-supplied personal Gemini keys remain in memory only for the current session.
-- **Male-only narrator catalog:** Strictly mirrors the website (`auto`, `Charon`, `Orus`, `Alnilam`, `Algieba`, `Fenrir`, `Puck`). Zero female voices exist in code or UI.
-- **Operating budget:** `$0.00` (Gemini Live free tier + free Cloudflare Worker/D1 quotas).
+- `android:allowAudioPlaybackCapture="true"`, `android:hardwareAccelerated="true"`, `android:usesCleartextTraffic="true"` (kept for optional USB `http://127.0.0.1:3000` dev backend — move to a debug-only `network_security_config.xml` before any Play Store release).
+- `INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO` (required by Android to initialize `AudioPlaybackCapture`; no microphone recording), `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`, `WAKE_LOCK`.
+- Android 14+ ordering enforced in `TranslationForegroundService`: `ServiceCompat.startForeground(...)` runs with `mediaProjection|mediaPlayback` type flags **before** `getMediaProjection()`, with single-use projection consent and `MediaProjection.Callback.onStop()` cleanup.
+- Zero API keys embedded in the APK; ephemeral session tokens are minted server-side by `https://darsvoice-api.bayan-studio.workers.dev`.
+- Male-only narrator catalog (`auto`, `Charon`, `Orus`, `Alnilam`, `Algieba`, `Fenrir`, `Puck`). Zero female voices exist anywhere in code or UI.
+- Operating budget: `$0.00` (free-tier Gemini Live + free Cloudflare Worker/D1).
 
 ## Installing on Samsung Galaxy A24
 
-### Option A — USB via ADB (Windows PowerShell)
+### Option A — Direct APK Transfer (No Developer Tools Needed)
 
-1. On the Galaxy A24: **Settings → About phone → Software information**, tap **Build number** 7 times.
-2. Open **Settings → Developer options** and enable **USB debugging**.
-3. Connect the phone via USB, accept the RSA debugging prompt, and run:
+1. Copy `android/app/build/outputs/apk/debug/app-debug.apk` to your phone.
+2. Open it in **My Files**, allow installation from that source when prompted, and launch **DarsVoice**.
+3. Open **Settings → Apps → DarsVoice → Battery → Unrestricted** so One UI does not stop long 1–3+ hour lectures.
+
+### Option B — USB via ADB (Windows PowerShell)
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices -l
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r "C:\Shuv\Antigravity\DarsVoice\android\app\build\outputs\apk\debug\app-debug.apk"
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -n com.darsvoice.companion/.MainActivity
 ```
-
-### Option B — Direct APK Sideload
-
-1. Copy `android/app/build/outputs/apk/debug/app-debug.apk` to the phone over USB or local transfer.
-2. Verify SHA-256 matches `C8B6CFC4DB495946A2AA254116AFBB98739B8506855CF69A0BEE65996D278CB5`.
-3. Tap the APK in **My Files**, allow installation from that source when prompted, and open **DarsVoice**.
-
-### Samsung One UI Battery Setting (Important for 1–3+ Hour Lectures)
-
-Go to **Settings → Apps → DarsVoice → Battery → Unrestricted**. Without this, One UI may kill the background foreground service during long screen-off listening sessions.
 
 ## Rebuilding from Source (Windows PowerShell)
 
@@ -92,29 +88,12 @@ Set-Location 'C:\Shuv\Antigravity\DarsVoice\android'
 .\gradlew.bat testDebugUnitTest assembleDebug --no-daemon
 ```
 
-## Known Platform & Quality Limitations
+## Remaining Real-Device Verification Checklist (Samsung Galaxy A24)
 
-- **Source app capture restrictions:** Some YouTube videos (DRM-protected or restricted media) and all Android Chrome/WebView tabs return silent buffers under `AudioPlaybackCapture`. DarsVoice detects silence honestly and does not attempt to bypass OS or DRM restrictions.
-- **Bengali live baseline:** Uses Gemini Live Translate directly (no unsafe experimental modular Bengali output).
-- **Audio quality / unminified debug build:** Debug APK packages all ABIs and extended icons (`53.35 MB`); a signed release build with R8 and ABI splits will be substantially smaller.
-- **Compiler deprecation notice (non-blocking):** `DarsVoiceScreen.kt:585` uses `Icons.Filled.VolumeOff`/`VolumeUp` instead of `Icons.AutoMirrored.Filled.*`.
-
-## 15-Point Real-Device Verification Checklist (Galaxy A24)
-
-Run these manually once the phone is connected or sideloaded (none have been claimed passed yet):
-
-1. Runtime `RECORD_AUDIO` and `POST_NOTIFICATIONS` prompts appear and grant cleanly.
-2. Android `MediaProjection` capture consent dialog opens and returns cleanly.
-3. Official YouTube Android app plays an Arabic lecture (e.g., from `@twjehdm` or `@wmngovksa`).
-4. Diagnostics show non-silent input RMS (`>= 0.008`) and increasing input duration.
-5. Live English (`en`) translation starts and produces audible male speech.
-6. Live Bengali (`bn`) translation starts and produces audible male speech.
-7. Zero echo/feedback loop (DarsVoice does not translate its own output).
-8. Switching from DarsVoice to YouTube keeps translation playing.
-9. Locking the screen keeps audio active with battery set to **Unrestricted**.
-10. Notification **Pause**, **Resume**, and **Stop** actions work reliably.
-11. `AudioFocus` ducking behavior checked against YouTube playback.
-12. Translated volume slider (`0–100%`) and Mute toggle respond immediately.
-13. Bluetooth/headphone disconnect pauses cleanly (`ACTION_AUDIO_BECOMING_NOISY`).
-14. Incoming call pauses cleanly on audio focus loss.
-15. Sustained `10–15` minute continuous lecture check (check drops, reconnects, and thermal/battery use).
+1. Paste a live/recorded Haramain lecture URL (e.g., `https://www.youtube.com/watch?v=FqjswWGKFF4`) or tap **Open & Translate in App** from `https://darsvoice.pages.dev/dars-room`.
+2. Confirm smooth hardware-accelerated YouTube playback with zero buffering stalls.
+3. Tap **Translate** and accept the 1-tap system consent prompt.
+4. Confirm continuous non-silent input RMS in Diagnostics (`Info` icon) and clear audible **English** male speech.
+5. Repeat in **বাংলা** (`Charon` or `Match Lecturer`).
+6. Confirm zero echo/feedback loop on both phone speaker and headphones.
+7. Test Pause, Resume, Seek, Stop, notification controls, incoming call pause, Bluetooth disconnect pause, and 10–15 min continuous listening.

@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>DarsVoice — Understand the Duroos. Beyond language.</title>
-  <meta name="description" content="Listen to classical Arabic Islamic lectures (Duroos) from Al-Masjid al-Haram and Al-Masjid an-Nabawi in natural English and Bengali male narration — free forever.">
+  <title>DarsVoice — Listen to Islamic Lectures in English &amp; Bengali</title>
+  <meta name="description" content="Real-time English and Bangladeshi Bengali male voice translation for classical Arabic Islamic lectures from Al-Masjid al-Haram and Al-Masjid an-Nabawi. Free forever.">
   <meta property="og:title" content="DarsVoice — Understand the Duroos. Beyond language.">
-  <meta property="og:description" content="Spoken English and Bangladeshi Bengali voice translation for classical Arabic Islamic lectures, guided by a 200-entry verified Islamic Knowledge Base.">
+  <meta property="og:description" content="Paste a lecture link and listen in natural English or Bengali male narration, grounded in classical Islamic terminology.">
   <meta property="og:type" content="website">
-  <meta name="theme-color" content="#07120d">
+  <meta name="theme-color" content="#060a08">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,399 +18,381 @@
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Instrument+Serif:ital@0;1&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="/js/theme-init.js"></script>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
-  <div class="geo-backdrop" aria-hidden="true"></div>
+  <div class="hero-mesh" aria-hidden="true"></div>
 
-  <!-- Minimal Scholarly Header -->
-  <header class="topbar">
-    <div class="topbar-inner">
+  <!-- Floating Glass Pill Header -->
+  <header id="site-header" class="site-header">
+    <div class="nav-pill">
       <a href="/" class="brand">
         <img src="/assets/logo.svg" alt="" width="34" height="34" class="brand-mark">
         <div class="brand-copy">
           <span class="brand-name">DarsVoice</span>
-          <span class="brand-sub">Arabic &rarr; English &amp; বাংলা</span>
+          <span class="brand-sub">Arabic &rarr; EN &amp; বাংলা</span>
         </div>
       </a>
 
-      <nav class="top-nav" aria-label="Home sections">
+      <nav class="nav-links" aria-label="Primary sections">
+        <a href="#voices" class="nav-link">Voices</a>
+        <a href="#precision" class="nav-link">Precision</a>
         <a href="#how-it-works" class="nav-link">How It Works</a>
-        <a href="#voice-demo" class="nav-link">Voice Demo</a>
-        <a href="#scholarship" class="nav-link">Scholarship</a>
-        <a href="#sources" class="nav-link">Sources</a>
+        <a href="#sources" class="nav-link">Haramain</a>
       </nav>
 
-      <div class="topbar-actions">
-        <button type="button" class="icon-btn" data-pwa-install hidden>Install App</button>
+      <div class="nav-actions">
+        <button type="button" class="icon-btn" data-pwa-install hidden>Install</button>
         <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="Switch color theme">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
           </svg>
           <span id="theme-toggle-label" class="icon-btn-text">Dark</span>
         </button>
-        <a href="/dars-room" class="btn btn-gold btn-sm">Enter Dars Room &rarr;</a>
+        <a href="/dars-room" class="btn btn-gold btn-sm">Open Studio &rarr;</a>
+        <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-drawer">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+        </button>
       </div>
     </div>
+
+    <nav id="mobile-drawer" class="mobile-drawer" aria-label="Mobile sections">
+      <a href="#voices">Male Voices</a>
+      <a href="#precision">Scholarly Precision</a>
+      <a href="#how-it-works">How It Works</a>
+      <a href="#sources">Haramain &amp; Android</a>
+      <a href="/dars-room" class="btn btn-gold">Open Dars Room &rarr;</a>
+    </nav>
   </header>
 
-  <!-- Subtle Left-Edge Chapter Rail (Desktop) -->
-  <nav class="chapter-rail" aria-label="Chapter progress">
-    <a href="#hero" class="rail-link active" data-rail="hero"><span class="rail-tick"></span><span>01 Intro</span></a>
-    <a href="#purpose" class="rail-link" data-rail="purpose"><span class="rail-tick"></span><span>02 Purpose</span></a>
-    <a href="#terminology" class="rail-link" data-rail="terminology"><span class="rail-tick"></span><span>03 Language</span></a>
-    <a href="#how-it-works" class="rail-link" data-rail="how-it-works"><span class="rail-tick"></span><span>04 Method</span></a>
-    <a href="#voice-demo" class="rail-link" data-rail="voice-demo"><span class="rail-tick"></span><span>05 Demo</span></a>
-    <a href="#scholarship" class="rail-link" data-rail="scholarship"><span class="rail-tick"></span><span>06 Books</span></a>
-    <a href="#sources" class="rail-link" data-rail="sources"><span class="rail-tick"></span><span>07 Sources</span></a>
-    <a href="#transparency" class="rail-link" data-rail="transparency"><span class="rail-tick"></span><span>08 Limits</span></a>
-  </nav>
-
   <main id="main-content" class="home-main">
-    <!-- 1. Cinematic Editorial Hero -->
-    <section id="hero" class="home-chapter home-hero">
-      <div>
-        <div class="chapter-eyebrow">
-          <span>Sadaqah Jariyah &middot; Free Forever</span>
-          <span class="chapter-eyebrow-ar" lang="ar" dir="rtl">فَهِمَ الدَّرْسَ</span>
-        </div>
-
-        <h1 class="editorial-h1">
-          Understand the <em>Duroos.</em><br>Beyond language.
-        </h1>
-
-        <p class="hero-lead-copy">
-          Listen to Islamic lectures in English and Bengali through carefully designed AI voice translation, with attention to classical Arabic and scholarly terminology.
-        </p>
-
-        <div class="hero-cta-row">
-          <a href="/dars-room" class="btn btn-gold btn-lg">Enter Dars Room &rarr;</a>
-          <a href="#voice-demo" class="btn btn-secondary btn-lg">Listen to a Demo</a>
-        </div>
-
-        <div class="hero-trust-row">
-          <span>Male narrators only</span>
-          <span>&middot;</span>
-          <span>214 verified Islamic KB entries</span>
-          <span>&middot;</span>
-          <span>$0 operating budget</span>
-          <span>&middot;</span>
-          <span>No ads or subscriptions</span>
-        </div>
-      </div>
-
-      <!-- Selective Warm Cream Manuscript Card -->
-      <aside class="manuscript-card" aria-label="Sample classical Arabic passage and translations">
-        <div class="manuscript-top">
-          <span class="manuscript-label">Classical Sample &middot; Tawheed</span>
-          <span class="manuscript-source-ar" lang="ar" dir="rtl">أصول العقيدة</span>
-        </div>
-        <p class="manuscript-ar" lang="ar" dir="rtl">
-          فَإِنَّ أَعْظَمَ مَا أَمَرَ اللَّهُ بِهِ هُوَ التَّوْحِيدُ، وَهُوَ إِفْرَادُ اللَّهِ تَعَالَى بِالْعِبَادَةِ.
-        </p>
-        <div class="manuscript-translations">
-          <p>
-            <strong>English Male Narration</strong>
-            &ldquo;Indeed, the greatest thing Allah has commanded is Tawheed, which is singling out Allah Almighty in worship.&rdquo;
-          </p>
-          <p lang="bn">
-            <strong>Bangladeshi Bengali Male Narration</strong>
-            &ldquo;নিশ্চয়ই আল্লাহ যে সবচেয়ে মহান বিষয়ের আদেশ দিয়েছেন তা হলো তাওহীদ, আর তা হলো একমাত্র আল্লাহ তাআলার জন্য ইবাদতকে একনিষ্ঠ করা।&rdquo;
-          </p>
-        </div>
-      </aside>
-    </section>
-
-    <!-- 2. Clear Explanation of DarsVoice -->
-    <section id="purpose" class="home-chapter">
-      <div class="editorial-split">
+    <!-- 1. AUDIO-FIRST CINEMATIC HERO (OBSIDIAN) -->
+    <section class="hero-section">
+      <div class="hero-grid">
         <div>
-          <div class="chapter-eyebrow">
-            <span>Voice First</span>
-            <span class="chapter-eyebrow-ar" lang="ar" dir="rtl">الترجمة الصوتية</span>
+          <div class="hero-badge hero-enter">
+            <span>Free Forever &middot; Sadaqah Jariyah</span>
+            <span class="hero-badge-ar" lang="ar" dir="rtl">فَهِمَ الدَّرْسَ</span>
           </div>
-          <h2 class="editorial-h2">Built for <em>listening,</em> not reading subtitles.</h2>
-          <p class="hero-lead-copy">
-            Most translation tools turn a two-hour scholarly lesson into scrolling captions. DarsVoice is a spoken voice studio designed so non-Arabic speakers can sit calmly and follow a lecture directly in clear English or Bangladeshi Bengali male narration.
+
+          <h1 class="display-h1 hero-enter hero-enter-d1">
+            Understand the <em>Duroos.</em><br>Beyond language.
+          </h1>
+
+          <p class="hero-sub hero-enter hero-enter-d2">
+            Paste any classical Arabic lecture from YouTube and listen directly in natural English or Bangladeshi Bengali male narration &mdash; calm, dignified, and built for listening.
+          </p>
+
+          <!-- HeyGen-inspired Instant Lecture Composer -->
+          <form id="hero-composer-form" class="hero-composer hero-enter hero-enter-d3" novalidate>
+            <div class="hero-composer-row">
+              <label for="hero-yt-input" class="visually-hidden">Paste YouTube lecture URL</label>
+              <input type="url" id="hero-yt-input" inputmode="url" autocomplete="off"
+                     placeholder="Paste any YouTube lecture URL to start...">
+              <button type="submit" class="btn btn-gold">Translate &rarr;</button>
+            </div>
+            <div class="hero-composer-meta">
+              <div class="hero-lang-pills" role="group" aria-label="Target language">
+                <button type="button" class="lang-chip" data-hero-lang="en" aria-pressed="true">English</button>
+                <button type="button" class="lang-chip" data-hero-lang="bn" aria-pressed="false" lang="bn">বাংলা</button>
+              </div>
+              <span class="field-hint" style="margin:0;">Supports Haramain streams &amp; any lecture link</span>
+            </div>
+            <p id="hero-composer-error" class="composer-error" hidden></p>
+          </form>
+
+          <div class="hero-trust-pills hero-enter hero-enter-d4">
+            <span class="trust-chip">Male narrators only</span>
+            <span class="trust-chip">Classical terminology guarded</span>
+            <span class="trust-chip">No ads or subscriptions</span>
+            <span class="trust-chip">Desktop &amp; Android</span>
+          </div>
+        </div>
+
+        <!-- ElevenLabs + Rask AI-inspired Interactive Acoustic Hero Centerpiece -->
+        <aside class="acoustic-stage hero-enter hero-enter-d2" aria-label="Interactive lecture voice preview">
+          <div class="acoustic-stage-top">
+            <span class="stage-live-label">
+              <span class="stage-dot" aria-hidden="true"></span>
+              <span>Hear the same passage in 3 languages</span>
+            </span>
+            <button type="button" id="orb-motion-btn" class="btn btn-ghost btn-xs">Pause Visual</button>
+          </div>
+
+          <div class="orb-arena">
+            <canvas id="hero-orb-canvas" width="520" height="240" aria-hidden="true"></canvas>
+            <button type="button" id="home-demo-play" class="orb-play-btn" aria-label="Play lecture sample">Play</button>
+          </div>
+
+          <!-- Inline Frosted Language Switcher -->
+          <div class="lang-switcher-bar" role="tablist" aria-label="Switch audio language at current timestamp">
+            <button type="button" class="ab-btn" data-home-track="arabic" role="tab" aria-selected="true">
+              <span class="ab-tag">AR</span><span>Original</span>
+            </button>
+            <button type="button" class="ab-btn" data-home-track="en" role="tab" aria-selected="false">
+              <span class="ab-tag">EN</span><span>English</span>
+            </button>
+            <button type="button" class="ab-btn" data-home-track="bn" role="tab" aria-selected="false">
+              <span class="ab-tag">BN</span><span lang="bn">বাংলা</span>
+            </button>
+          </div>
+
+          <div class="stage-phrase-box">
+            <p id="stage-phrase-text" class="ar-line" lang="ar" dir="rtl">
+              فَإِنَّ أَعْظَمَ مَا أَمَرَ اللَّهُ بِهِ هُوَ التَّوْحِيدُ، وَهُوَ إِفْرَادُ اللَّهِ تَعَالَى بِالْعِبَادَةِ.
+            </p>
+          </div>
+
+          <div class="stage-mini-scrubber">
+            <span id="home-demo-cur" class="num-val">0:00</span>
+            <input type="range" id="home-demo-seek" min="0" max="1000" value="0" aria-label="Seek audio sample">
+            <span id="home-demo-dur" class="num-val">0:43</span>
+          </div>
+
+          <div class="stage-foot-note">
+            <span id="home-demo-track-name">Original Classical Arabic Sample (Prerecorded)</span>
+            <a href="/dars-room" class="inline-link">Full Studio &rarr;</a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 2. WARM STONE CONTRAST BAND — INSTANT MALE VOICE SHOWCASE -->
+    <section id="voices" class="band-stone">
+      <div class="band-inner">
+        <div class="reveal-on-scroll">
+          <div class="band-eyebrow">
+            <span>Narrator Library</span>
+            <span class="band-eyebrow-ar" lang="ar" dir="rtl">أصوات رجالية موثقة</span>
+          </div>
+          <h2 class="display-h2">Calm, dignified <em>male voices.</em><br>Ready in one tap.</h2>
+          <p class="band-lead">
+            Every narrator is verified male, tuned for warm educational pacing, and strictly free of theatrical acting or unauthorized voice cloning.
           </p>
         </div>
 
-        <div class="principle-list">
-          <article class="principle-item">
-            <h3>Spoken Audio Primary</h3>
-            <p>Optional reference text stays collapsed so your attention remains on the lecture and calm narration.</p>
+        <div class="voices-showcase-grid">
+          <article class="voice-tile reveal-on-scroll" data-voice-card="george">
+            <div>
+              <div class="voice-tile-top">
+                <div>
+                  <span class="mini-kicker" style="color: var(--emerald-deep);">English Male</span>
+                  <h3>George</h3>
+                </div>
+                <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              </div>
+              <p class="voice-tile-desc">Mature, measured scholarly delivery ideal for long Aqidah and Tafsir lessons.</p>
+            </div>
+            <button type="button" class="voice-tile-play" data-sample-url="/demo/voices/kokoro_en_george.wav" data-sample-id="george">
+              Play Sample
+            </button>
           </article>
-          <article class="principle-item">
-            <h3>Verified Male Voices Only</h3>
-            <p>Every selectable live Gemini voice and local open-weight narrator is verified male, dignified, and license-audited.</p>
+
+          <article class="voice-tile reveal-on-scroll" data-voice-card="omar">
+            <div>
+              <div class="voice-tile-top">
+                <div>
+                  <span class="mini-kicker" style="color: var(--emerald-deep);">Bangla Male</span>
+                  <h3 lang="bn">ওমর (Omar)</h3>
+                </div>
+                <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              </div>
+              <p class="voice-tile-desc">Natural, clear Bangladeshi Bengali cadence with authentic pronunciation of Islamic names.</p>
+            </div>
+            <button type="button" class="voice-tile-play" data-sample-url="/demo/voices/libra_bn_omar.wav" data-sample-id="omar">
+              Play Sample
+            </button>
           </article>
-          <article class="principle-item">
-            <h3>Source-Book Grounding</h3>
-            <p>When a lecture teaches a known classical text, DarsVoice prioritizes that book&rsquo;s terminology over generic glossaries.</p>
-          </article>
-          <article class="principle-item">
-            <h3>Honest Security &amp; $0 Policy</h3>
-            <p>No paid subscriptions, no ads, and zero permanent API keys exposed to browsers. Every model runs free-tier or local open-weight.</p>
+
+          <article class="voice-tile reveal-on-scroll" data-voice-card="bob">
+            <div>
+              <div class="voice-tile-top">
+                <div>
+                  <span class="mini-kicker" style="color: var(--emerald-deep);">English Male</span>
+                  <h3>Bob</h3>
+                </div>
+                <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              </div>
+              <p class="voice-tile-desc">Warm documentary voice crafted for effortless two-hour lecture listening.</p>
+            </div>
+            <button type="button" class="voice-tile-play" data-sample-url="/demo/voices/libra_en_bob.wav" data-sample-id="bob">
+              Play Sample
+            </button>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 3. Arabic -> English / Bengali Terminology -->
-    <section id="terminology" class="home-chapter">
-      <div class="chapter-eyebrow">
-        <span>Classical Precision</span>
-        <span class="chapter-eyebrow-ar" lang="ar" dir="rtl">ضبط المصطلحات</span>
-      </div>
-      <h2 class="editorial-h2">Precision where a <em>single word</em> matters.</h2>
-      <p class="hero-lead-copy">
-        General translators routinely distort technical terms from Aqidah, Hadith, and Usul al-Fiqh. DarsVoice protects 14 critical Islamic terms with explicit safety gates before audio reaches your ears.
-      </p>
+    <!-- 3. OBSIDIAN BAND — PRECISION BENTO -->
+    <section id="precision" class="band-obsidian">
+      <div class="band-inner">
+        <div class="reveal-on-scroll">
+          <div class="band-eyebrow">
+            <span>Classical Accuracy</span>
+            <span class="band-eyebrow-ar" lang="ar" dir="rtl">ضبط المصطلحات</span>
+          </div>
+          <h2 class="display-h2">Careful where a <em>single word</em> matters.</h2>
+          <p class="band-lead">
+            Generic translators routinely twist foundational Islamic concepts. DarsVoice checks live speech against trusted classical terminology before narration plays.
+          </p>
+        </div>
 
-      <div class="term-grid">
-        <article class="term-card">
-          <span class="term-ar" lang="ar" dir="rtl">التوحيد</span>
-          <span class="term-en">Tawheed</span>
-          <span class="term-bn" lang="bn">তাওহীদ</span>
-          <span class="term-note">Singling out Allah alone in worship, lordship, and names &amp; attributes.</span>
-        </article>
-        <article class="term-card">
-          <span class="term-ar" lang="ar" dir="rtl">الوجوب</span>
-          <span class="term-en">Obligation (Wajib)</span>
-          <span class="term-bn" lang="bn">ওয়াজিব / আবশ্যক</span>
-          <span class="term-note">Safety gate blocks mis-translation as &ldquo;crime&rdquo; (অপরাধ).</span>
-        </article>
-        <article class="term-card">
-          <span class="term-ar" lang="ar" dir="rtl">إسناده</span>
-          <span class="term-en">Its Chain (Isnad)</span>
-          <span class="term-bn" lang="bn">তার সনদ / বর্ণনাশৃঙ্খলা</span>
-          <span class="term-note">Preserves Hadith transmission terminology rather than &ldquo;usage&rdquo;.</span>
-        </article>
-        <article class="term-card">
-          <span class="term-ar" lang="ar" dir="rtl">العبادة</span>
-          <span class="term-en">Worship (Ibadah)</span>
-          <span class="term-bn" lang="bn">ইবাদত</span>
-          <span class="term-note">Blocked from erroneous non-Islamic renderings such as পূজা.</span>
-        </article>
-      </div>
-    </section>
-
-    <!-- 4. How DarsVoice Works -->
-    <section id="how-it-works" class="home-chapter">
-      <div class="chapter-eyebrow">
-        <span>Workflow</span>
-        <span class="chapter-eyebrow-ar" lang="ar" dir="rtl">كيف يعمل</span>
-      </div>
-      <h2 class="editorial-h2">From official YouTube dars to <em>translated male voice.</em></h2>
-
-      <div class="steps-row">
-        <article class="step-card">
-          <span class="step-num">01</span>
-          <h3>Load Official Lecture</h3>
-          <p>Paste a YouTube watch, live, or short URL from Al-Masjid al-Haram, Al-Masjid an-Nabawi, or any scholarly lecture.</p>
-        </article>
-        <article class="step-card">
-          <span class="step-num">02</span>
-          <h3>Authorize Audio Capture</h3>
-          <p>Open the echo-free companion player tab (or use the Chrome/Edge extension) and consent to tab audio capture.</p>
-        </article>
-        <article class="step-card">
-          <span class="step-num">03</span>
-          <h3>Translate with Safety</h3>
-          <p>Choose Mode A (Direct Gemini Live) or Mode B (Modular ASR &rarr; Stage 2 KB &rarr; Safety Gate &rarr; Male Open-Weight TTS).</p>
-        </article>
-        <article class="step-card">
-          <span class="step-num">04</span>
-          <h3>Listen &amp; Mix Calmly</h3>
-          <p>Keep original Arabic subtle behind your English or Bengali male narrator with independent volume and speed controls.</p>
-        </article>
+        <div class="bento-precision">
+          <article class="term-tile reveal-on-scroll">
+            <span class="term-ar" lang="ar" dir="rtl">التوحيد</span>
+            <span class="term-en">Tawheed</span>
+            <span class="term-bn" lang="bn">তাওহীদ</span>
+            <span class="term-guard">Singling out Allah alone in worship.</span>
+          </article>
+          <article class="term-tile reveal-on-scroll">
+            <span class="term-ar" lang="ar" dir="rtl">الوجوب</span>
+            <span class="term-en">Obligation (Wajib)</span>
+            <span class="term-bn" lang="bn">ওয়াজিব / আবশ্যক</span>
+            <span class="term-guard">Protected from &ldquo;crime&rdquo; mistranslations.</span>
+          </article>
+          <article class="term-tile reveal-on-scroll">
+            <span class="term-ar" lang="ar" dir="rtl">إسناده</span>
+            <span class="term-en">Chain of Narration</span>
+            <span class="term-bn" lang="bn">সনদ / বর্ণনাশৃঙ্খলা</span>
+            <span class="term-guard">Preserves Hadith science terminology.</span>
+          </article>
+          <article class="term-tile reveal-on-scroll">
+            <span class="term-ar" lang="ar" dir="rtl">العبادة</span>
+            <span class="term-en">Worship (Ibadah)</span>
+            <span class="term-bn" lang="bn">ইবাদত</span>
+            <span class="term-guard">Grounded in authentic Aqidah usage.</span>
+          </article>
+        </div>
       </div>
     </section>
 
-    <!-- 5. Real Male Voice Listening Demonstration -->
-    <section id="voice-demo" class="home-chapter">
-      <div class="chapter-eyebrow">
-        <span>Audio Sample</span>
-        <span class="chapter-eyebrow-ar" lang="ar" dir="rtl">نماذج صوتية</span>
-      </div>
-      <h2 class="editorial-h2">Hear the <em>male narration</em> before entering Dars Room.</h2>
-      <p class="hero-lead-copy">
-        Switch between the original Classical Arabic sample and prerecorded English and Bangladeshi Bengali male narrations at the same position.
-      </p>
+    <!-- 4. WARM STONE BAND — 3-STEP PRODUCT STORY -->
+    <section id="how-it-works" class="band-stone">
+      <div class="band-inner">
+        <div class="reveal-on-scroll">
+          <div class="band-eyebrow">
+            <span>Effortless Flow</span>
+            <span class="band-eyebrow-ar" lang="ar" dir="rtl">ثلاث خطوات</span>
+          </div>
+          <h2 class="display-h2">Paste. Press <em>Translate.</em> Listen.</h2>
+          <p class="band-lead">
+            No cluttered caption walls, no juggling multiple apps on your phone. Keep your eyes on the lecture and your mind on the knowledge.
+          </p>
+        </div>
 
-      <div class="demo-workstation">
-        <div class="provenance-bar">
+        <div class="story-grid">
+          <article class="story-card reveal-on-scroll">
+            <span class="story-num">01</span>
+            <h3>Paste Any Lecture Link</h3>
+            <p>Drop a watch, live stream, or short link from Al-Masjid al-Haram, Al-Masjid an-Nabawi, or any Arabic teacher.</p>
+            <div class="story-mock">
+              <span>youtube.com/watch?v=...</span>
+              <span class="story-mock-pill">Loaded</span>
+            </div>
+          </article>
+
+          <article class="story-card reveal-on-scroll">
+            <span class="story-num">02</span>
+            <h3>Pick Language &amp; Narrator</h3>
+            <p>Choose English or Bangladeshi Bengali and your preferred calm male voice before starting playback.</p>
+            <div class="story-mock">
+              <span>English &middot; বাংলা &middot; Male</span>
+              <span class="story-mock-pill">Ready</span>
+            </div>
+          </article>
+
+          <article class="story-card reveal-on-scroll">
+            <span class="story-num">03</span>
+            <h3>Hear Live Spoken Audio</h3>
+            <p>Original Arabic softens politely into the background while translated narration plays clearly at full volume.</p>
+            <div class="story-mock">
+              <span>Original 5% &middot; Voice 100%</span>
+              <span class="story-mock-pill">Live</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. OBSIDIAN BAND — HARAMAIN CHANNELS & ANDROID COMPANION -->
+    <section id="sources" class="band-obsidian">
+      <div class="band-inner">
+        <div class="reveal-on-scroll">
+          <div class="band-eyebrow">
+            <span>Official Streams</span>
+            <span class="band-eyebrow-ar" lang="ar" dir="rtl">دروس الحرمين</span>
+          </div>
+          <h2 class="display-h2">Follow the <em>Haramain</em> live from anywhere.</h2>
+        </div>
+
+        <div class="dual-spotlight">
+          <article class="spotlight-card reveal-on-scroll">
+            <div class="spotlight-top">
+              <div>
+                <span class="mini-kicker">@twjehdm</span>
+                <h3>Al-Masjid al-Haram</h3>
+              </div>
+              <span class="spotlight-ar" lang="ar" dir="rtl">المسجد الحرام</span>
+            </div>
+            <p class="field-hint">Open live streams from Makkah, copy any lesson link, and listen directly inside Dars Room.</p>
+            <div class="spotlight-actions">
+              <a href="https://www.youtube.com/@twjehdm/streams" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Open Live Streams</a>
+              <a href="/dars-room" class="btn btn-gold btn-sm">Open Studio &rarr;</a>
+            </div>
+          </article>
+
+          <article class="spotlight-card reveal-on-scroll">
+            <div class="spotlight-top">
+              <div>
+                <span class="mini-kicker">@wmngovksa</span>
+                <h3>Al-Masjid an-Nabawi</h3>
+              </div>
+              <span class="spotlight-ar" lang="ar" dir="rtl">المسجد النبوي</span>
+            </div>
+            <p class="field-hint">Follow scholarly Duroos from Madinah with calm English or Bengali male narration.</p>
+            <div class="spotlight-actions">
+              <a href="https://www.youtube.com/@wmngovksa/streams" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Open Live Streams</a>
+              <a href="/dars-room" class="btn btn-gold btn-sm">Open Studio &rarr;</a>
+            </div>
+          </article>
+        </div>
+
+        <article class="android-spotlight reveal-on-scroll">
           <div>
-            <strong id="home-demo-title">Classical Arabic Lecture Demonstration &mdash; Tawheed, Shirk &amp; the Salaf</strong>
-            <p class="field-hint">Prerecorded verified demonstration (male narrators only). Live YouTube &amp; live model tests run inside Dars Room.</p>
+            <span class="mini-kicker" style="color: var(--emerald);">Single-Phone Android App</span>
+            <h3>Watch and translate on the same Android screen.</h3>
+            <p class="field-hint" style="max-width: 40rem;">
+              Mobile browsers cannot read audio from another video player directly. The DarsVoice Android app opens the same lecture link inside one calm screen and starts translation with one tap.
+            </p>
           </div>
-          <span class="pill pill-gold">Prerecorded Demo</span>
-        </div>
-
-        <div class="demo-ab-bar" role="tablist" aria-label="Compare Arabic, English male, and Bengali male demo audio">
-          <button type="button" class="ab-btn" data-home-track="arabic" role="tab" aria-selected="true">
-            <span class="ab-tag">A</span><span>Original Arabic</span>
-          </button>
-          <button type="button" class="ab-btn" data-home-track="en" role="tab" aria-selected="false">
-            <span class="ab-tag">B</span><span>English Male</span>
-          </button>
-          <button type="button" class="ab-btn" data-home-track="bn" role="tab" aria-selected="false">
-            <span class="ab-tag">C</span><span lang="bn">বাংলা পুরুষ কণ্ঠ</span>
-          </button>
-          <div class="demo-variant-picker">
-            <label for="home-demo-variant" class="visually-hidden">Choose male narrator</label>
-            <select id="home-demo-variant" aria-label="Choose male narrator variant"></select>
-          </div>
-        </div>
-
-        <div class="demo-player-deck">
-          <button type="button" id="home-demo-play" class="btn btn-gold btn-play-circle">Play</button>
-          <div class="demo-scrubber-col">
-            <div class="demo-time-row">
-              <span id="home-demo-track-name" class="demo-track-name">Original Classical Arabic Sample</span>
-              <span class="num-val demo-clock"><span id="home-demo-cur">0:00</span> / <span id="home-demo-dur">0:00</span></span>
-            </div>
-            <input type="range" id="home-demo-seek" min="0" max="1000" value="0" aria-label="Seek demo audio">
-            <canvas id="demo-waveform-canvas" width="640" height="44" aria-hidden="true"></canvas>
-          </div>
-          <div class="demo-vol-col">
-            <label for="home-demo-vol" class="mini-label">Volume</label>
-            <input type="range" id="home-demo-vol" min="0" max="100" value="95" aria-label="Demo volume">
-          </div>
-        </div>
-
-        <div class="demo-meta-grid">
-          <div><span>Mode</span><strong id="home-meta-mode">Prerecorded Verified Source</strong></div>
-          <div><span>Engine</span><strong id="home-meta-engine">Classical Arabic Sample (24 kHz)</strong></div>
-          <div><span>Voice</span><strong id="home-meta-voice">Male Narrator</strong></div>
-          <div><span>License</span><strong id="home-meta-license">Redistributable Demo</strong></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 6. Book-Centred Scholarly Context -->
-    <section id="scholarship" class="home-chapter">
-      <div class="chapter-eyebrow">
-        <span>Knowledge Base</span>
-        <span class="chapter-eyebrow-ar" lang="ar" dir="rtl">الكتب المعتمدة</span>
-      </div>
-      <h2 class="editorial-h2">Grounded in <em>61 verified</em> classical &amp; contemporary works.</h2>
-      <p class="hero-lead-copy">
-        DarsVoice&rsquo;s 214-entry Knowledge Base indexes 61 books, 48 scholars, and 105 Arabic&ndash;English&ndash;Bengali terms with source provenance &mdash; never unverified social-media quotes or pirated editions.
-      </p>
-
-      <div class="books-grid">
-        <article class="book-card">
-          <span class="book-ar" lang="ar" dir="rtl">كتاب التوحيد</span>
-          <h3 class="book-en">Kitab al-Tawheed</h3>
-          <p class="book-meta">Imam Muhammad ibn Abd al-Wahhab &middot; Aqidah &amp; Tawheed</p>
-        </article>
-        <article class="book-card">
-          <span class="book-ar" lang="ar" dir="rtl">العقيدة الواسطية</span>
-          <h3 class="book-en">Al-Aqidah al-Wasitiyyah</h3>
-          <p class="book-meta">Shaykh al-Islam Ibn Taymiyyah &middot; Aqidah &amp; Names/Attributes</p>
-        </article>
-        <article class="book-card">
-          <span class="book-ar" lang="ar" dir="rtl">صحيح البخاري</span>
-          <h3 class="book-en">Sahih al-Bukhari</h3>
-          <p class="book-meta">Imam al-Bukhari &middot; Primary Hadith Collection</p>
-        </article>
-        <article class="book-card">
-          <span class="book-ar" lang="ar" dir="rtl">جامع العلوم والحكم</span>
-          <h3 class="book-en">Jami&rsquo; al-Ulum wal-Hikam</h3>
-          <p class="book-meta">Ibn Rajab al-Hanbali &middot; Hadith Commentary</p>
-        </article>
-        <article class="book-card">
-          <span class="book-ar" lang="ar" dir="rtl">زاد المستقنع</span>
-          <h3 class="book-en">Zad al-Mustaqni&rsquo;</h3>
-          <p class="book-meta">Musa al-Hajjawi &middot; Fiqh &amp; Rulings</p>
-        </article>
-        <article class="book-card">
-          <span class="book-ar" lang="ar" dir="rtl">لسان العرب</span>
-          <h3 class="book-en">Lisan al-Arab</h3>
-          <p class="book-meta">Ibn Manzur &middot; Classical Arabic Lexicography</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- 7. Supported Lecture Sources -->
-    <section id="sources" class="home-chapter">
-      <div class="chapter-eyebrow">
-        <span>Haramain Streams</span>
-        <span class="chapter-eyebrow-ar" lang="ar" dir="rtl">دروس الحرمين</span>
-      </div>
-      <h2 class="editorial-h2">Official lecture channels <em>supported cleanly.</em></h2>
-
-      <div class="sources-grid">
-        <article class="source-card">
-          <div class="source-card-top">
-            <div>
-              <h3>Al-Masjid al-Haram</h3>
-              <span class="field-hint">@twjehdm</span>
-            </div>
-            <span class="source-ar" lang="ar" dir="rtl">المسجد الحرام</span>
-          </div>
-          <p class="field-hint">Open the official channel or its live streams, select a lecture video URL, and load it directly in Dars Room or translate via the Chrome/Edge extension.</p>
-          <div class="source-actions">
-            <a href="https://www.youtube.com/@twjehdm" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Official Channel</a>
-            <a href="https://www.youtube.com/@twjehdm/streams" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Live Dars</a>
-            <a href="/dars-room" class="btn btn-gold btn-sm">Open Dars Room &rarr;</a>
-          </div>
-        </article>
-
-        <article class="source-card">
-          <div class="source-card-top">
-            <div>
-              <h3>Al-Masjid an-Nabawi</h3>
-              <span class="field-hint">@wmngovksa</span>
-            </div>
-            <span class="source-ar" lang="ar" dir="rtl">المسجد النبوي</span>
-          </div>
-          <p class="field-hint">Translate scholarly lessons directly from the official Nabawi streams using user-consented browser tab audio capture &mdash; never downloading media.</p>
-          <div class="source-actions">
-            <a href="https://www.youtube.com/@wmngovksa" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Official Channel</a>
-            <a href="https://www.youtube.com/@wmngovksa/streams" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Live Dars</a>
-            <a href="/dars-room" class="btn btn-gold btn-sm">Open Dars Room &rarr;</a>
+          <div class="spotlight-actions">
+            <a href="/dars-room" class="btn btn-primary btn-lg">Try in Studio &rarr;</a>
           </div>
         </article>
       </div>
     </section>
 
-    <!-- 8. Accuracy, Limitations & Transparency -->
-    <section id="transparency" class="home-chapter">
-      <div class="chapter-eyebrow">
-        <span>Honest Limits</span>
-        <span class="chapter-eyebrow-ar" lang="ar" dir="rtl">الأمانة والشفافية</span>
+    <!-- 6. WARM STONE FINAL CTA -->
+    <section class="band-stone">
+      <div class="band-inner cta-band-box reveal-on-scroll">
+        <div class="band-eyebrow">
+          <span>Always Free</span>
+          <span class="band-eyebrow-ar" lang="ar" dir="rtl">صدقة جارية</span>
+        </div>
+        <h2 class="display-h2">Sit calmly. <em>Listen deeply.</em></h2>
+        <p class="band-lead" style="text-align:center;">
+          Open Dars Room to load any YouTube lecture, run a live audio test without signing in, and hear every male narrator.
+        </p>
+        <a href="/dars-room" class="btn btn-stone-primary btn-lg" style="margin-top:0.4rem;">Enter Dars Room &rarr;</a>
+        <p class="cta-disclaimer">
+          Transparency: All translated voices are AI-generated male narrators (never cloned from scholars). DarsVoice is a free educational aid and does not guarantee 100% accuracy; verify religious rulings, Qur&rsquo;an verses, and Hadith citations with primary texts and qualified scholars.
+        </p>
       </div>
-      <h2 class="editorial-h2">No claim of <em>perfection.</em> Only verifiable care.</h2>
-
-      <div class="transparency-grid">
-        <article class="principle-item">
-          <h3>Live AI Limitations</h3>
-          <p>Automated simultaneous interpretation can miss rapid expressions or unfamiliar names. Uncertain segments are flagged rather than invented.</p>
-        </article>
-        <article class="principle-item">
-          <h3>Bengali Routing Discipline</h3>
-          <p>Mode A (Direct Gemini Live) stays the active live Bengali baseline. Modular Bengali TTS remains clearly marked experimental with strict safety gates.</p>
-        </article>
-        <article class="principle-item">
-          <h3>Browser Capture Consent</h3>
-          <p>Because browsers isolate cross-origin YouTube iframes, live capture uses explicit user-approved tab audio sharing on desktop Chrome/Edge or the Manifest V3 extension.</p>
-        </article>
-      </div>
-      <div class="disclaimer-bar">
-        <strong>Educational-Use Disclaimer &amp; AI Narration Notice:</strong> Spoken voices are AI-generated male narrators (never cloned from any scholar). DarsVoice is a free study aid and does not guarantee 100% accuracy; verify rulings, verses, and citations against primary texts and qualified scholars. Zero lecture audio is stored by DarsVoice.
-      </div>
-    </section>
-
-    <!-- 9. Final Editorial CTA -->
-    <section class="final-cta-band">
-      <h2 class="editorial-h2">Begin listening in <em>Dars Room.</em></h2>
-      <p>Load any official YouTube lecture, run real live audio diagnostics, audition verified male voices, and follow classical Islamic scholarship calmly.</p>
-      <a href="/dars-room" class="btn btn-gold btn-lg">Enter Dars Room &rarr;</a>
     </section>
   </main>
 
@@ -418,10 +400,10 @@
     <div class="footer-links">
       <a href="/">Home</a>
       <a href="/dars-room">Dars Room</a>
-      <a href="#voice-demo">Voice Demo</a>
-      <a href="#sources">Haramain Sources</a>
+      <a href="#voices">Voices</a>
+      <a href="#sources">Haramain</a>
     </div>
-    <p>DarsVoice &middot; Sadaqah Jariyah ($0 Forever) &middot; Verified Male Narrators Only &middot; Official YouTube Player API &amp; Free-Tier / Open-Weight Architecture.</p>
+    <p>DarsVoice &middot; Free Forever ($0) &middot; Verified Male Narrators Only &middot; Official YouTube Player API.</p>
   </footer>
 
   <script src="/js/runtime-config.js"></script>

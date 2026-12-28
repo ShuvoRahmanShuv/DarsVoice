@@ -10,8 +10,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
@@ -32,8 +37,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -71,6 +74,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,7 +92,10 @@ fun DarsVoiceScreen(
     uiState: ServiceUiState,
     urlInput: String,
     personalGeminiKey: String,
+    showConsentHint: Boolean,
+    playerController: YouTubePlayerController,
     onUrlChange: (String) -> Unit,
+    onLoadLecture: () -> Unit,
     onPersonalKeyChange: (String) -> Unit,
     onSelectLanguage: (TargetLanguage) -> Unit,
     onSelectVoice: (MaleVoice) -> Unit,
@@ -96,9 +103,15 @@ fun DarsVoiceScreen(
     onStartClick: () -> Unit,
     onPauseResumeClick: () -> Unit,
     onStopClick: () -> Unit,
+    onOriginalVolumeChange: (Float) -> Unit,
     onVolumeChange: (Float) -> Unit,
     onToggleMute: () -> Unit,
     onToggleAutoDuck: (Boolean) -> Unit,
+    onPlayerReady: () -> Unit,
+    onPlayerState: (state: Int, currentTime: Double) -> Unit,
+    onVideoTitle: (title: String) -> Unit,
+    onPlayerError: (code: Int, message: String) -> Unit,
+    onDismissError: () -> Unit,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -153,60 +166,91 @@ fun DarsVoiceScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Compact Header
+            // Minimal Studio Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("DarsVoice", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = DvColors.Ivory)
-                    Text("Android Companion · Male Voices Only", fontSize = 11.sp, color = DvColors.Gold)
+                    Text(
+                        "DarsVoice",
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 26.sp,
+                        color = DvColors.Ivory,
+                    )
+                    Text(
+                        "Spoken Translation · Male Voices Only",
+                        fontSize = 11.sp,
+                        color = DvColors.Gold,
+                        letterSpacing = 0.2.sp,
+                    )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = DvColors.Elevated,
-                        border = BorderStroke(1.dp, statusColor),
+                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.65f)),
                     ) {
-                        Text(
-                            text = uiState.phase.label,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statusColor,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(statusColor))
+                            Text(
+                                text = uiState.phase.label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = statusColor,
+                            )
+                        }
                     }
                     IconButton(onClick = { showDiagnostics = true }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Filled.Info, contentDescription = "Live Diagnostics", tint = DvColors.Muted)
+                        Icon(Icons.Filled.Info, contentDescription = "Diagnostics", tint = DvColors.Muted)
                     }
                     IconButton(onClick = { showSettings = true }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Audio & Settings", tint = DvColors.Gold)
+                        Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = DvColors.Gold)
                     }
                 }
             }
 
-            // Warning / Error Banner
+            // Friendly Status / Alert Banners
             if (!uiState.errorMessage.isNullOrBlank()) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = DvColors.DangerBg),
-                    border = BorderStroke(1.dp, DvColors.Danger),
+                    border = BorderStroke(1.dp, DvColors.Danger.copy(alpha = 0.7f)),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = uiState.errorMessage,
-                        color = DvColors.Danger,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(12.dp),
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = uiState.errorMessage,
+                            color = DvColors.Danger,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onDismissError, modifier = Modifier.size(30.dp)) {
+                            Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = DvColors.Danger, modifier = Modifier.size(16.dp))
+                        }
+                    }
                 }
             } else if (!uiState.captureSilentWarning.isNullOrBlank()) {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = DvColors.Elevated),
-                    border = BorderStroke(1.dp, DvColors.Gold),
+                    colors = CardDefaults.cardColors(containerColor = DvColors.GoldSoft),
+                    border = BorderStroke(1.dp, DvColors.Gold.copy(alpha = 0.6f)),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -216,96 +260,222 @@ fun DarsVoiceScreen(
                         modifier = Modifier.padding(12.dp),
                     )
                 }
+            } else if (showConsentHint) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = DvColors.EmeraldSoft),
+                    border = BorderStroke(1.dp, DvColors.Emerald.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Android will ask once to allow listening to the lecture audio. Tap \"Start now\" or choose \"Entire screen\" to begin.",
+                        color = DvColors.Ivory,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
 
-            // Lecture Input Card
-            Card(
-                colors = CardDefaults.cardColors(containerColor = DvColors.Surface),
-                border = BorderStroke(1.dp, DvColors.Border),
-                shape = RoundedCornerShape(14.dp),
+            // Sleek Compact YouTube URL Input Bar
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("YOUTUBE LECTURE LINK", fontSize = 11.sp, color = DvColors.Gold, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(
-                        value = urlInput,
-                        onValueChange = onUrlChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text("Paste youtube.com/watch?v=... or youtu.be/...", color = DvColors.Muted, fontSize = 13.sp) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = DvColors.Gold,
-                            unfocusedBorderColor = DvColors.Border,
-                            focusedTextColor = DvColors.Ivory,
-                            unfocusedTextColor = DvColors.Ivory,
-                            cursorColor = DvColors.Gold,
-                        ),
-                    )
+                OutlinedTextField(
+                    value = urlInput,
+                    onValueChange = onUrlChange,
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    placeholder = {
+                        Text(
+                            "Paste YouTube lecture link...",
+                            color = DvColors.Muted,
+                            fontSize = 13.sp,
+                        )
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = DvColors.Gold,
+                        unfocusedBorderColor = DvColors.Border,
+                        focusedContainerColor = DvColors.Surface,
+                        unfocusedContainerColor = DvColors.Surface,
+                        focusedTextColor = DvColors.Ivory,
+                        unfocusedTextColor = DvColors.Ivory,
+                        cursorColor = DvColors.Gold,
+                    ),
+                )
+                Button(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onLoadLecture()
+                    },
+                    modifier = Modifier.height(52.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DvColors.Gold,
+                        contentColor = DvColors.GoldInk,
+                    ),
+                ) {
+                    Text("Load", fontWeight = FontWeight.Bold)
+                }
+            }
 
-                    when (parseResult) {
-                        is YouTubeParseResult.Video -> {
-                            Text("Ready: Video ID ${parseResult.videoId}", fontSize = 12.sp, color = DvColors.Emerald)
-                        }
-                        is YouTubeParseResult.Channel -> {
-                            Text("Official Channel (${parseResult.handle}) — tap below to pick a live lecture:", fontSize = 12.sp, color = DvColors.Gold)
+            if (parseResult is YouTubeParseResult.Channel) {
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(parseResult.streamsUrl)))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, DvColors.Gold),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Open ${parseResult.handle} Live Streams", color = DvColors.Gold)
+                }
+            }
+
+            // 16:9 Embedded Official YouTube Player (Same Screen!)
+            val activeVideoId = uiState.lectureVideoId
+            if (!activeVideoId.isNullOrBlank() && uiState.embedErrorMessage == null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, if (uiState.phase == SessionPhase.LIVE) DvColors.Emerald.copy(alpha = 0.7f) else DvColors.Border),
+                    color = DvColors.Obsidian,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    EmbeddedYouTubePlayer(
+                        controller = playerController,
+                        videoId = activeVideoId,
+                        onPlayerReady = onPlayerReady,
+                        onPlayerState = onPlayerState,
+                        onVideoTitle = onVideoTitle,
+                        onPlayerError = onPlayerError,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (uiState.lectureTitle.isNotBlank()) {
+                    Text(
+                        text = uiState.lectureTitle,
+                        color = DvColors.Ivory,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = DvColors.Surface,
+                    border = BorderStroke(1.dp, if (uiState.embedErrorMessage != null) DvColors.Gold.copy(alpha = 0.6f) else DvColors.Border),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        if (uiState.embedErrorMessage != null && !activeVideoId.isNullOrBlank()) {
+                            Text(
+                                text = uiState.embedErrorMessage,
+                                color = DvColors.Gold,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(10.dp))
                             OutlinedButton(
                                 onClick = {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(parseResult.streamsUrl)))
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$activeVideoId"))
+                                    )
                                 },
                                 border = BorderStroke(1.dp, DvColors.Gold),
                             ) {
-                                Text("Open ${parseResult.handle} Live Streams", color = DvColors.Gold)
+                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = DvColors.Gold, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open in YouTube", color = DvColors.Gold)
                             }
-                        }
-                        is YouTubeParseResult.Invalid -> {
-                            Text(parseResult.message, fontSize = 12.sp, color = DvColors.Danger)
-                        }
-                        null -> {
-                            Text("Share directly from YouTube or tap a Haramain channel below.", fontSize = 12.sp, color = DvColors.Muted)
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        YouTubeUrlParser.HARAMAIN_CHANNELS.forEach { (name, link) ->
-                            OutlinedButton(
-                                onClick = {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                                },
-                                modifier = Modifier.weight(1f),
-                                border = BorderStroke(1.dp, DvColors.Border),
-                            ) {
-                                Text(name.replace("Al-Masjid ", ""), fontSize = 11.sp, color = DvColors.Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-
-                    if (!uiState.sourceBookTitle.isNullOrBlank()) {
-                        Surface(
-                            color = DvColors.Elevated,
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, DvColors.Emerald),
-                        ) {
-                            Text(
-                                text = "Source Book Grounding: ${uiState.sourceBookTitle}",
-                                color = DvColors.Emerald,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        } else {
+                            Icon(
+                                Icons.Filled.GraphicEq,
+                                contentDescription = null,
+                                tint = DvColors.Emerald,
+                                modifier = Modifier.size(34.dp),
                             )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Paste a lecture link above",
+                                fontFamily = FontFamily.Serif,
+                                fontSize = 20.sp,
+                                color = DvColors.Ivory,
+                            )
+                            Text(
+                                "The video plays right here while you hear English or বাংলা.",
+                                fontSize = 12.sp,
+                                color = DvColors.Muted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                YouTubeUrlParser.HARAMAIN_CHANNELS.forEach { (name, link) ->
+                                    OutlinedButton(
+                                        onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        border = BorderStroke(1.dp, DvColors.Border),
+                                        shape = RoundedCornerShape(999.dp),
+                                    ) {
+                                        Text(
+                                            name.replace("Al-Masjid ", ""),
+                                            fontSize = 11.sp,
+                                            color = DvColors.Ivory,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Language & Male Narrator Controls
+            if (!uiState.sourceBookTitle.isNullOrBlank()) {
+                Surface(
+                    color = DvColors.EmeraldSoft,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, DvColors.Emerald.copy(alpha = 0.5f)),
+                ) {
+                    Text(
+                        text = "Grounded in ${uiState.sourceBookTitle}",
+                        color = DvColors.Emerald,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    )
+                }
+            }
+
+            // Primary Studio Control Surface
             Card(
                 colors = CardDefaults.cardColors(containerColor = DvColors.Surface),
                 border = BorderStroke(1.dp, DvColors.Border),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("TARGET LANGUAGE & MALE NARRATOR", fontSize = 11.sp, color = DvColors.Gold, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Language Segmented Pills + Male Voice Chip
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         TargetLanguage.entries.forEach { lang ->
                             val selected = uiState.targetLanguage == lang
                             Button(
@@ -313,113 +483,201 @@ fun DarsVoiceScreen(
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelectLanguage(lang)
                                 },
-                                modifier = Modifier.weight(1f).height(48.dp),
+                                modifier = Modifier.weight(1f).height(46.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (selected) DvColors.Gold else DvColors.Elevated,
                                     contentColor = if (selected) DvColors.GoldInk else DvColors.Ivory,
                                 ),
                                 border = if (selected) null else BorderStroke(1.dp, DvColors.Border),
                             ) {
-                                Text(lang.shortLabel, fontWeight = FontWeight.SemiBold)
+                                Text(lang.shortLabel, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                         }
                     }
 
                     OutlinedButton(
                         onClick = { showVoicePicker = true },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, DvColors.Border),
                     ) {
-                        Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = DvColors.Gold, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Male Voice: ${uiState.selectedVoice.displayName}", color = DvColors.Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-
-                    // Primary Start / Stop CTA (large touch target)
-                    Button(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            if (isActive) onStopClick() else onStartClick()
-                        },
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isActive) DvColors.Danger else DvColors.Emerald,
-                            contentColor = if (isActive) DvColors.GoldInk else DvColors.EmeraldInk,
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(if (isActive) Icons.Filled.Stop else Icons.Filled.PlayArrow, contentDescription = null)
+                        Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = DvColors.Emerald, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (isActive) "Stop Translation" else "Start Translation (Capture YouTube)",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                        )
-                    }
-
-                    if (parseResult is YouTubeParseResult.Video) {
-                        OutlinedButton(
-                            onClick = {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(parseResult.canonicalUrl)))
-                            },
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                            border = BorderStroke(1.dp, DvColors.Gold),
-                        ) {
-                            Text("Open Lecture in YouTube App", color = DvColors.Gold, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-
-            // Real Audio-Reactive Waveform Card
-            Card(
-                colors = CardDefaults.cardColors(containerColor = DvColors.Surface),
-                border = BorderStroke(1.dp, DvColors.Border),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("LIVE AUDIO MONITOR", fontSize = 11.sp, color = DvColors.Gold, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            text = if (uiState.isTranslatorSpeaking) "Speaking" else uiState.statusDetail.take(28),
-                            fontSize = 11.sp,
-                            color = if (uiState.isTranslatorSpeaking) DvColors.Emerald else DvColors.Muted,
+                            "Narrator: ${uiState.selectedVoice.displayName}",
+                            color = DvColors.Ivory,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+
+                    // Primary Translate CTA
+                    if (!isActive) {
+                        Button(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onStartClick()
+                            },
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = DvColors.Emerald,
+                                contentColor = DvColors.EmeraldInk,
+                            ),
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Translate", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        }
+                        Text(
+                            text = "Plays right here with original Arabic lowered gently behind the male narrator.",
+                            fontSize = 11.sp,
+                            color = DvColors.Muted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Button(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onPauseResumeClick()
+                                },
+                                modifier = Modifier.weight(1f).height(52.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = DvColors.Gold,
+                                    contentColor = DvColors.GoldInk,
+                                ),
+                            ) {
+                                Icon(
+                                    if (uiState.phase == SessionPhase.PAUSED) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                                    contentDescription = null,
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (uiState.phase == SessionPhase.PAUSED) "Resume" else "Pause", fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onStopClick()
+                                },
+                                modifier = Modifier.weight(1f).height(52.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = DvColors.DangerBg,
+                                    contentColor = DvColors.Danger,
+                                ),
+                                border = BorderStroke(1.dp, DvColors.Danger.copy(alpha = 0.6f)),
+                            ) {
+                                Icon(Icons.Filled.Stop, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Stop", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    // Mirrored Acoustic Waveform (Strictly Driven by Real RMS!)
                     RealRmsWaveform(
-                        inputRms = uiState.inputLastRms,
+                        inputRms = uiState.inputSentRms,
                         outputRms = uiState.outputLastRms,
                         reduceMotion = reduceMotion,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
                     )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Arabic Input RMS: ${"%.3f".format(uiState.inputLastRms)}", fontSize = 11.sp, color = DvColors.Muted)
-                        Text("Translated RMS: ${"%.3f".format(uiState.outputLastRms)}", fontSize = 11.sp, color = DvColors.Emerald)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (uiState.isTranslatorSpeaking) "Male narrator speaking" else uiState.statusDetail,
+                            fontSize = 11.sp,
+                            color = if (uiState.isTranslatorSpeaking) DvColors.Emerald else DvColors.Muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = uiState.firstAudioLatencyMs?.let { "${it} ms" } ?: "",
+                            fontSize = 11.sp,
+                            color = DvColors.Gold,
+                        )
                     }
-                    Text(uiState.quotaSummary, fontSize = 11.sp, color = DvColors.Muted)
+
+                    HorizontalDivider(color = DvColors.Border)
+
+                    // Direct Mix Sliders
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Translated Voice", fontSize = 12.sp, color = DvColors.Ivory, fontWeight = FontWeight.Medium)
+                            Text("${(uiState.translatedVolume * 100).toInt()}%", fontSize = 12.sp, color = DvColors.Emerald)
+                        }
+                        Slider(
+                            value = uiState.translatedVolume,
+                            onValueChange = onVolumeChange,
+                            colors = SliderDefaults.colors(
+                                thumbColor = DvColors.Emerald,
+                                activeTrackColor = DvColors.Emerald,
+                                inactiveTrackColor = DvColors.Elevated,
+                            ),
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Original Arabic Video", fontSize = 12.sp, color = DvColors.Muted, fontWeight = FontWeight.Medium)
+                            Text("${(uiState.originalVideoVolume * 100).toInt()}%", fontSize = 12.sp, color = DvColors.Gold)
+                        }
+                        Slider(
+                            value = uiState.originalVideoVolume,
+                            onValueChange = onOriginalVolumeChange,
+                            valueRange = if (isActive) 0.08f..1.0f else 0.0f..1.0f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = DvColors.Gold,
+                                activeTrackColor = DvColors.Gold,
+                                inactiveTrackColor = DvColors.Elevated,
+                            ),
+                        )
+                    }
+                }
+            }
+
+            if (!activeVideoId.isNullOrBlank()) {
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$activeVideoId"))
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    border = BorderStroke(1.dp, DvColors.Border),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = DvColors.Muted, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open This Video in YouTube App", color = DvColors.Muted, fontSize = 12.sp)
                 }
             }
 
             Text(
-                text = "Educational aid only — AI-generated male narration (never cloned from scholars). Verify rulings and verses with qualified scholars. Android Chrome blocks cross-app capture; use the native YouTube app with DarsVoice foreground capture.",
+                text = "Free educational aid · AI-generated male narration (never cloned from scholars). Verify rulings and verses with qualified scholars.",
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
                 color = DvColors.Muted,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
             )
-
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(6.dp))
         }
     }
 
     if (showVoicePicker) {
         ModalBottomSheet(onDismissRequest = { showVoicePicker = false }, containerColor = DvColors.Surface) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Select Verified Male Narrator", fontFamily = FontFamily.Serif, fontSize = 20.sp, color = DvColors.Ivory)
-                Text("Zero female voices exist in DarsVoice.", fontSize = 12.sp, color = DvColors.Gold)
+                Text("Select Male Narrator", fontFamily = FontFamily.Serif, fontSize = 22.sp, color = DvColors.Ivory)
+                Text("Every voice in DarsVoice is verified male.", fontSize = 12.sp, color = DvColors.Gold)
                 Spacer(Modifier.height(4.dp))
                 MaleVoice.entries.forEach { v ->
                     val chosen = v == uiState.selectedVoice
@@ -428,13 +686,13 @@ fun DarsVoiceScreen(
                             onSelectVoice(v)
                             showVoicePicker = false
                         },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = if (chosen) DvColors.Elevated else DvColors.Obsidian,
                         border = BorderStroke(1.dp, if (chosen) DvColors.Gold else DvColors.Border),
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(v.displayName, fontWeight = FontWeight.SemiBold, color = DvColors.Ivory)
-                            Text("${v.description} · ${v.licenseNote}", fontSize = 12.sp, color = DvColors.Muted)
+                            Text(v.description, fontSize = 12.sp, color = DvColors.Muted)
                         }
                     }
                 }
@@ -449,14 +707,7 @@ fun DarsVoiceScreen(
                 modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Audio & Backend Settings", fontFamily = FontFamily.Serif, fontSize = 20.sp, color = DvColors.Ivory)
-
-                Text("Translated Voice Volume: ${(uiState.translatedVolume * 100).toInt()}%", fontSize = 13.sp, color = DvColors.Ivory)
-                Slider(
-                    value = uiState.translatedVolume,
-                    onValueChange = onVolumeChange,
-                    colors = SliderDefaults.colors(thumbColor = DvColors.Gold, activeTrackColor = DvColors.Emerald),
-                )
+                Text("Audio & Advanced Settings", fontFamily = FontFamily.Serif, fontSize = 22.sp, color = DvColors.Ivory)
 
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Checkbox(
@@ -465,20 +716,14 @@ fun DarsVoiceScreen(
                         colors = CheckboxDefaults.colors(checkedColor = DvColors.Emerald, checkmarkColor = DvColors.EmeraldInk),
                     )
                     Text(
-                        "Request AudioFocus ducking while speaking (YouTube volume lowers where OS/app permits)",
-                        fontSize = 12.sp,
+                        "Softly lower other media when the male narrator speaks",
+                        fontSize = 13.sp,
                         color = DvColors.Ivory,
                     )
                 }
 
-                Text(
-                    "Note: Android does not expose independent per-app volume sliders to third-party apps; use YouTube/device volume for original audio when ducking is unsupported.",
-                    fontSize = 11.sp,
-                    color = DvColors.Muted,
-                )
-
                 HorizontalDivider(color = DvColors.Border)
-                Text("Translation Backend", fontSize = 12.sp, color = DvColors.Gold, fontWeight = FontWeight.SemiBold)
+                Text("Translation Server", fontSize = 12.sp, color = DvColors.Gold, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(
                         "Cloud ($0)" to ServiceUiState.DEFAULT_BACKEND_URL,
@@ -502,8 +747,14 @@ fun DarsVoiceScreen(
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     label = { Text("Optional Personal Gemini Key (RAM Only)") },
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = DvColors.Gold, unfocusedBorderColor = DvColors.Border, focusedTextColor = DvColors.Ivory, unfocusedTextColor = DvColors.Ivory),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = DvColors.Gold,
+                        unfocusedBorderColor = DvColors.Border,
+                        focusedTextColor = DvColors.Ivory,
+                        unfocusedTextColor = DvColors.Ivory,
+                    ),
                 )
+                Text(uiState.quotaSummary, fontSize = 11.sp, color = DvColors.Muted)
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -511,18 +762,23 @@ fun DarsVoiceScreen(
 
     if (showDiagnostics) {
         ModalBottomSheet(onDismissRequest = { showDiagnostics = false }, containerColor = DvColors.Surface) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Live Capture Diagnostics", fontFamily = FontFamily.Serif, fontSize = 20.sp, color = DvColors.Ivory)
-                    TextButton(onClick = { showDiagnostics = false }) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = DvColors.Muted) }
+                    Text("Live Audio Diagnostics", fontFamily = FontFamily.Serif, fontSize = 20.sp, color = DvColors.Ivory)
+                    TextButton(onClick = { showDiagnostics = false }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Close", tint = DvColors.Muted)
+                    }
                 }
-                Text("Input: ${uiState.inputFramesSent} frames / ${"%.1f".format(uiState.inputDurationSec)}s · Peak RMS ${"%.4f".format(uiState.inputPeakRms)}", fontSize = 12.sp, color = DvColors.Ivory)
-                Text("Output: ${uiState.outputBytesReceived / 1024} KB · ${uiState.outputDecodedSamples} samples (${"%.1f".format(uiState.outputDurationSec)}s) · Peak RMS ${"%.4f".format(uiState.outputPeakRms)}", fontSize = 12.sp, color = DvColors.Emerald)
-                Text("TTFA: ${uiState.firstAudioLatencyMs?.let { "${it} ms" } ?: "—"} · Renewals: ${uiState.renewalCount} · Online: ${uiState.networkOnline}", fontSize = 12.sp, color = DvColors.Muted)
+                Text("Isolation: ${uiState.audioUsageMode}", fontSize = 11.sp, color = DvColors.Gold)
+                Text("Player: ${uiState.playerState} · Online: ${uiState.networkOnline}", fontSize = 11.sp, color = DvColors.Muted)
+                Text("Input: ${uiState.inputFramesSent} frames / ${"%.1f".format(uiState.inputDurationSec)}s · rawRMS ${"%.4f".format(uiState.inputRawRms)} · sentRMS ${"%.4f".format(uiState.inputSentRms)} · peak ${"%.4f".format(uiState.inputPeakRms)}", fontSize = 11.sp, color = DvColors.Ivory)
+                Text("Feedback peak while paused & speaking: ${"%.4f".format(uiState.feedbackPeakWhilePaused)}", fontSize = 11.sp, color = if (uiState.feedbackPeakWhilePaused < 0.005f) DvColors.Emerald else DvColors.Danger)
+                Text("Output: ${uiState.outputBytesReceived / 1024} KB · ${uiState.outputDecodedSamples} samples (${"%.1f".format(uiState.outputDurationSec)}s) · peakRMS ${"%.4f".format(uiState.outputPeakRms)}", fontSize = 11.sp, color = DvColors.Emerald)
+                Text("TTFA: ${uiState.firstAudioLatencyMs?.let { "${it} ms" } ?: "—"} · Renewals: ${uiState.renewalCount}", fontSize = 11.sp, color = DvColors.Muted)
                 HorizontalDivider(color = DvColors.Border)
-                LazyColumn(modifier = Modifier.fillMaxWidth().height(220.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().height(210.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(uiState.events.reversed()) { ev ->
-                        Text("[${ev.timestamp}] ${ev.tag}: ${ev.detail}", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = DvColors.Muted)
+                        Text("[${ev.timestamp}] ${ev.tag}: ${ev.detail}", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = DvColors.Muted)
                     }
                 }
             }
@@ -542,7 +798,7 @@ private fun MiniPlayerBar(
 ) {
     Surface(
         color = DvColors.Surface,
-        shadowElevation = 10.dp,
+        shadowElevation = 12.dp,
         border = BorderStroke(1.dp, DvColors.Border),
     ) {
         Row(
@@ -553,11 +809,11 @@ private fun MiniPlayerBar(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(statusColor))
+                Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(statusColor))
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = if (isActive) state.phase.label else "DarsVoice Ready",
+                        text = if (isActive) state.phase.label else "Ready",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = DvColors.Ivory,
@@ -582,7 +838,7 @@ private fun MiniPlayerBar(
                 }
                 IconButton(onClick = onToggleMute, modifier = Modifier.size(44.dp)) {
                     Icon(
-                        if (state.translatedMuted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
+                        if (state.translatedMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = if (state.translatedMuted) "Unmute Voice" else "Mute Voice",
                         tint = if (state.translatedMuted) DvColors.Danger else DvColors.Ivory,
                     )
@@ -605,12 +861,12 @@ private fun RealRmsWaveform(
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val barCount = 24
-    Canvas(modifier = modifier.clip(RoundedCornerShape(8.dp)).background(DvColors.Obsidian)) {
+    val barCount = 30
+    Canvas(modifier = modifier.clip(RoundedCornerShape(10.dp)).background(DvColors.Obsidian)) {
         val step = size.width / barCount
         val centerY = size.height / 2f
-        val levelIn = (inputRms * 5.0f).coerceIn(0f, 1f)
-        val levelOut = (outputRms * 5.0f).coerceIn(0f, 1f)
+        val levelIn = (inputRms * 5.2f).coerceIn(0f, 1f)
+        val levelOut = (outputRms * 5.2f).coerceIn(0f, 1f)
         for (i in 0 until barCount) {
             val isOut = i >= barCount / 2
             val energy = if (isOut) levelOut else levelIn
@@ -618,13 +874,13 @@ private fun RealRmsWaveform(
                 0.08f
             } else {
                 val edge = 1f - (kotlin.math.abs((i % (barCount / 2)) - (barCount / 4f)) / (barCount / 4f))
-                (energy * (0.45f + 0.55f * edge)).coerceIn(0.08f, 0.92f)
+                (energy * (0.38f + 0.62f * edge)).coerceIn(0.08f, 0.90f)
             }
             val barH = size.height * shaped
             drawRoundRect(
                 color = if (isOut) DvColors.Emerald else DvColors.Gold,
-                topLeft = Offset(i * step + 3f, centerY - barH / 2f),
-                size = Size((step - 6f).coerceAtLeast(3f), barH),
+                topLeft = Offset(i * step + 2.5f, centerY - barH / 2f),
+                size = Size((step - 5f).coerceAtLeast(2.5f), barH),
                 cornerRadius = CornerRadius(3f, 3f),
             )
         }

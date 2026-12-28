@@ -11,18 +11,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object DvColors {
-    val Obsidian = Color(0xFF07120D)
-    val Surface = Color(0xFF0C1B14)
-    val Elevated = Color(0xFF12281D)
-    val Border = Color(0xFF203A2E)
-    val Gold = Color(0xFFD8B467)
-    val GoldInk = Color(0xFF140F05)
-    val Emerald = Color(0xFF1DA872)
+    val Obsidian = Color(0xFF060A08)
+    val Surface = Color(0xFF0E1512)
+    val Elevated = Color(0xFF15201B)
+    val Border = Color(0xFF23342C)
+    val Gold = Color(0xFFDFB868)
+    val GoldSoft = Color(0xFF2A2416)
+    val GoldInk = Color(0xFF141006)
+    val Emerald = Color(0xFF1EC283)
+    val EmeraldSoft = Color(0xFF0E291F)
     val EmeraldInk = Color(0xFF041710)
-    val Ivory = Color(0xFFF2EFE7)
-    val Muted = Color(0xFF9EB0A6)
-    val Danger = Color(0xFFF07B7B)
-    val DangerBg = Color(0xFF2B1414)
+    val Ivory = Color(0xFFF5F2EA)
+    val Muted = Color(0xFF9FB0A7)
+    val Danger = Color(0xFFF18181)
+    val DangerBg = Color(0xFF2D1515)
 }
 
 private val DarkScheme = darkColorScheme(

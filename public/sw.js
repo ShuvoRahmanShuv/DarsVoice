@@ -1,14 +1,16 @@
 /**
- * DarsVoice lightweight static-shell Service Worker.
- * Strictly bypasses all live API, WebSocket, YouTube, and WAV media traffic
- * so translation streams and security tokens are never stale-cached.
+ * DarsVoice static-shell Service Worker (v3.0).
+ *
+ * Fixes ERR_TOO_MANY_REDIRECTS on Cloudflare Pages clean URLs:
+ * - Precaches clean URLs ('/' and '/dars-room'), NEVER '/index.html' or
+ *   '/dars-room.html' (which return 308 redirects on Cloudflare Pages).
+ * - Never caches or serves redirected / non-200 navigation responses.
+ * - Bypasses all live API, WebSocket, YouTube, WAV/MP3 media, and external origins.
  */
-const CACHE_NAME = 'darsvoice-shell-v2-3';
+const CACHE_NAME = 'darsvoice-shell-v3-1';
 const SHELL_ASSETS = [
   '/',
   '/dars-room',
-  '/index.html',
-  '/dars-room.html',
   '/styles.css',
   '/manifest.webmanifest',
   '/assets/logo.svg',
@@ -16,6 +18,7 @@ const SHELL_ASSETS = [
   '/assets/icon-512.png',
   '/js/theme-init.js',
   '/js/runtime-config.js',
+  '/js/pwa-init.js',
   '/js/home.js',
   '/js/dars-room.js',
   '/js/youtube-url.js',
@@ -27,17 +30,31 @@ const SHELL_ASSETS = [
   '/js/modular-live-client.js',
 ];
 
+function isCacheableOkResponse(res) {
+  return Boolean(res && res.status === 200 && !res.redirected && res.type === 'basic');
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {})).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then(async (cache) => {
+        await Promise.all(
+          SHELL_ASSETS.map((asset) =>
+            fetch(asset, { cache: 'reload', redirect: 'manual' })
+              .then((res) => (isCacheableOkResponse(res) ? cache.put(asset, res) : null))
+              .catch(() => null)
+          )
+        );
+      })
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -50,41 +67,45 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/demo/') ||
+    url.pathname.startsWith('/.well-known/') ||
     url.pathname.endsWith('.wav') ||
-    url.pathname.endsWith('.mp3')
+    url.pathname.endsWith('.mp3') ||
+    url.pathname.endsWith('.apk')
   ) {
     return;
   }
 
-  // Network-first for HTML documents so deployments update promptly
+  // Network-first for document navigations; never cache/return redirected responses.
   if (req.mode === 'navigate' || url.pathname.endsWith('.html')) {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
+          if (isCacheableOkResponse(res)) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+            caches.open(CACHE_NAME).then((c) => c.put(url.pathname, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match('/dars-room')))
+        .catch(async () => {
+          const hit = await caches.match(url.pathname);
+          if (hit && !hit.redirected) return hit;
+          const fallback = await caches.match('/');
+          return fallback && !fallback.redirected ? fallback : Response.error();
+        })
     );
     return;
   }
 
-  // Stale-while-revalidate for static CSS/JS/icons
+  // Network-first for CSS/JS so visual deploys apply promptly, with clean offline fallback.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const network = fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
+    fetch(req)
+      .then((res) => {
+        if (isCacheableOkResponse(res)) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((hit) => (hit && !hit.redirected ? hit : Response.error())))
   );
 });

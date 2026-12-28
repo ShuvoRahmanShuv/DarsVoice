@@ -40,4 +40,24 @@ class YouTubeUrlParserTest {
         assertTrue(YouTubeUrlParser.parse("alharamdars") is YouTubeParseResult.Invalid)
         assertTrue(YouTubeUrlParser.parse("https://evil.example/watch?v=FqjswWGKFF4") is YouTubeParseResult.Invalid)
     }
+
+    @Test
+    fun parsesCustomAndHttpsDeepLinks() {
+        val custom = YouTubeUrlParser.parseDeepLink("darsvoice://open?v=FqjswWGKFF4&lang=bn&voice=Charon&autostart=1")
+        assertTrue(custom != null)
+        assertEquals("FqjswWGKFF4", custom?.videoId)
+        assertEquals("https://www.youtube.com/watch?v=FqjswWGKFF4", custom?.canonicalUrl)
+        assertEquals("bn", custom?.targetLangCode)
+        assertEquals("Charon", custom?.voiceId)
+        assertEquals(true, custom?.autoStart)
+
+        val web = YouTubeUrlParser.parseDeepLink(
+            "https://darsvoice.pages.dev/dars-room?url=https%3A%2F%2Fyoutu.be%2FFqjswWGKFF4&lang=en"
+        )
+        assertEquals("FqjswWGKFF4", web?.videoId)
+        assertEquals("en", web?.targetLangCode)
+        assertEquals(false, web?.autoStart)
+
+        assertEquals(null, YouTubeUrlParser.parseDeepLink("https://evil.example/dars-room?v=FqjswWGKFF4"))
+    }
 }

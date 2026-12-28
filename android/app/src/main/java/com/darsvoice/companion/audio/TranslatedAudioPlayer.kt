@@ -8,6 +8,8 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
+import com.darsvoice.companion.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,22 +18,35 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * Native 24 kHz mono AudioTrack player with:
+ * Native 24 kHz mono AudioTrack player engineered for same-player isolation:
+ * - Always applies AudioAttributes.ALLOW_CAPTURE_BY_NONE so our own translated
+ *   speech cannot be re-captured by MediaProjection/AudioPlaybackCapture.
  * - Bounded sequential queue (prevents overlapping voices & runaway lag).
- * - Independent translated volume (0..100%) + mute without changing source volume.
- * - Optional AudioFocus ducking (AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) so apps that
- *   honor audio focus gently lower their Arabic volume while translated male speech plays.
- * - Incoming call / transient focus loss callback so playback pauses cleanly.
+ * - Independent translated volume (0..100%) + mute + flush on seek.
+ * - AudioFocus ducking (AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) + call focus-loss pause.
  */
 class TranslatedAudioPlayer(
     context: Context,
     private val scope: CoroutineScope,
+    private val audioUsage: Int = AudioAttributes.USAGE_MEDIA,
     private val onSpeakingChange: (Boolean) -> Unit,
     private val onStats: (decodedSamples: Long, outputBytes: Long, outputSec: Double, lastRms: Float) -> Unit,
     private val onExternalFocusLoss: () -> Unit,
 ) {
+    companion object {
+        private const val TAG = "DarsVoicePlayer"
+
+        fun describeUsage(usage: Int): String = when (usage) {
+            AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY -> "USAGE_ASSISTANCE_ACCESSIBILITY + ALLOW_CAPTURE_BY_NONE"
+            else -> "USAGE_MEDIA + ALLOW_CAPTURE_BY_NONE"
+        }
+    }
+
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -54,6 +69,14 @@ class TranslatedAudioPlayer(
     private val totalSamples = AtomicLong(0L)
     @Volatile private var totalSeconds = 0.0
 
+    val usageDescription: String = describeUsage(audioUsage)
+
+    private val playbackAttributes: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(audioUsage)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
+        .build()
+
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS,
@@ -66,12 +89,7 @@ class TranslatedAudioPlayer(
     private val duckFocusRequest: AudioFocusRequest = AudioFocusRequest.Builder(
         AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
     )
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-        )
+        .setAudioAttributes(playbackAttributes)
         .setAcceptsDelayedFocusGain(false)
         .setOnAudioFocusChangeListener(focusListener, mainHandler)
         .build()
@@ -85,6 +103,9 @@ class TranslatedAudioPlayer(
         paused = false
         chunkChannel = Channel(capacity = 48)
         ensureTrack(PcmMath.OUTPUT_SAMPLE_RATE)
+        if (BuildConfig.DEBUG) {
+            Log.i(TAG, "Started player ($usageDescription)")
+        }
 
         writerJob = scope.launch(Dispatchers.IO) {
             for ((bytes, sr) in chunkChannel) {
@@ -124,15 +145,31 @@ class TranslatedAudioPlayer(
         if (!hasReceivedRealAudio.get() && PcmMath.isLeadingZeroPcmChunk(bytes)) return
         hasReceivedRealAudio.set(true)
         if (!chunkChannel.trySend(bytes to sampleRate).isSuccess) {
-            // Drop oldest queued chunk if backlog grew too deep (prevents stale lag)
             chunkChannel.tryReceive()
             chunkChannel.trySend(bytes to sampleRate)
         }
     }
 
+    /**
+     * Debug-only acoustic isolation probe: plays a 1.5s 440 Hz tone exclusively through
+     * this AudioTrack so emulator tests can verify ALLOW_CAPTURE_BY_NONE prevents loopback.
+     */
+    fun enqueueDebugIsolationTone(durationSec: Double = 1.5, freqHz: Double = 440.0) {
+        if (!BuildConfig.DEBUG) return
+        val sr = PcmMath.OUTPUT_SAMPLE_RATE
+        val n = (sr * durationSec).toInt()
+        val samples = ShortArray(n) { i ->
+            (sin(2.0 * PI * freqHz * i / sr) * 14000.0).roundToInt().toShort()
+        }
+        val bytes = PcmMath.shortsToPcm16LeBytes(samples)
+        hasReceivedRealAudio.set(true)
+        chunkChannel.trySend(bytes to sr)
+        Log.i(TAG, "Debug isolation tone enqueued (${durationSec}s @ ${freqHz}Hz, $usageDescription)")
+    }
+
     fun flush() {
         while (chunkChannel.tryReceive().isSuccess) {
-            // Drain stale chunks
+            // Drain stale chunks on seek or interruption
         }
         audioTrack?.let { tr ->
             runCatching {
@@ -172,12 +209,7 @@ class TranslatedAudioPlayer(
         ).coerceAtLeast(sampleRate / 5 * 2)
 
         val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-            )
+            .setAudioAttributes(playbackAttributes)
             .setAudioFormat(
                 AudioFormat.Builder()
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)

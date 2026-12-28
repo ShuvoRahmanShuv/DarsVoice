@@ -92,6 +92,23 @@ const ui = {
   // Telemetry
   networkStatusPill: $('network-status-pill'),
   mobileAndroidCard: $('mobile-android-card'),
+  desktopCaptureBox: $('desktop-capture-box'),
+  androidOpenAppBtn: $('android-open-app-btn'),
+  androidRunSampleBtn: $('android-run-sample-btn'),
+  androidHandoffDesc: $('android-handoff-desc'),
+  androidInstallDialog: $('android-install-dialog'),
+  androidDlgRetryBtn: $('android-dlg-retry-btn'),
+  androidDlgTestBtn: $('android-dlg-test-btn'),
+  androidDlgCloseBtn: $('android-dlg-close-btn'),
+  stageJumpDemoBtn: $('stage-jump-demo-btn'),
+  activeEngineBadge: $('active-engine-badge'),
+  langSegBtns: document.querySelectorAll('[data-lang-btn]'),
+  studioTabs: document.querySelectorAll('[data-studio-tab]'),
+  studioPanels: {
+    demo: $('panel-demo'),
+    voices: $('panel-voices'),
+    reference: $('panel-reference'),
+  },
   miniStatusDot: $('mini-status-dot'),
   miniStatusTitle: $('mini-status-title'),
   miniStatusSub: $('mini-status-sub'),
@@ -802,7 +819,10 @@ function loadYouTubeUrlFromInput() {
   ui.loadedLectureTitle.textContent = state.loadedTitle;
   ui.openCurrentYtLink.href = parsed.canonicalUrl;
   ui.openCurrentYtLink.hidden = false;
-  ui.ytUrlHint.textContent = `Loaded video ID ${parsed.videoId}. Open the Playing Companion Tab for echo-free capture, then press Start Translation.`;
+  ui.ytUrlHint.textContent = /Android/i.test(navigator.userAgent)
+    ? `Loaded video ${parsed.videoId}. Tap "Open & Translate in App" above to listen with background playback.`
+    : `Loaded video ID ${parsed.videoId}. Open the Playing Companion Tab for echo-free capture, then press Translate Lecture.`;
+  window.__darsvoiceSyncAndroidHandoff?.();
   state.usingIsolatedTab = false;
   mountOrLoadInlinePlayer(parsed.videoId);
   recordRecentSession();
@@ -1879,14 +1899,107 @@ async function bootstrap() {
   startLiveWaveformLoop();
 
   if (ui.captureCompatNote && (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function')) {
-    ui.captureCompatNote.hidden = false;
+    const isAndroidUa = /Android/i.test(navigator.userAgent);
+    ui.captureCompatNote.hidden = isAndroidUa;
   }
 
-  // Honest mobile/Android companion banner + live network/background status
-  const isMobileBrowser = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 768;
-  if (ui.mobileAndroidCard && isMobileBrowser) {
+  // Seamless Android app handoff (never show a dead-end "Browser Tab Capture Unavailable" card on Android!)
+  const isAndroidBrowser = /Android/i.test(navigator.userAgent);
+  const isMobileViewport = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 768;
+
+  const buildAndroidIntentUrl = () => {
+    const vid = state.loadedVideoId || '';
+    const rawUrl = state.loadedUrl || ui.ytUrlInput?.value.trim() || '';
+    const lang = ui.targetLangSelect?.value || 'en';
+    const voice = ui.voiceSelect?.value || 'auto';
+    const qp = new URLSearchParams();
+    if (vid) qp.set('v', vid);
+    if (rawUrl) qp.set('url', rawUrl);
+    qp.set('lang', lang);
+    if (voice && voice !== 'auto') qp.set('voice', voice);
+    qp.set('autostart', '1');
+
+    const fb = new URL('/dars-room', window.location.origin);
+    if (vid) fb.searchParams.set('v', vid);
+    if (lang) fb.searchParams.set('lang', lang);
+    if (voice && voice !== 'auto') fb.searchParams.set('voice', voice);
+    fb.searchParams.set('android_install', '1');
+    const encodedFb = encodeURIComponent(fb.toString());
+    return `intent://open?${qp.toString()}#Intent;scheme=darsvoice;package=com.darsvoice.companion;S.browser_fallback_url=${encodedFb};end;`;
+  };
+
+  const syncAndroidHandoffLinks = () => {
+    const href = buildAndroidIntentUrl();
+    if (ui.androidOpenAppBtn) ui.androidOpenAppBtn.href = href;
+    if (ui.androidDlgRetryBtn) ui.androidDlgRetryBtn.href = href;
+    if (ui.androidHandoffDesc) {
+      ui.androidHandoffDesc.textContent = state.loadedVideoId
+        ? `Ready to transfer video ${state.loadedVideoId} directly into the DarsVoice Android app (${(ui.targetLangSelect?.value || 'en').toUpperCase()}) — zero re-pasting.`
+        : 'Your video link and chosen language carry straight into the Android app — zero re-pasting, one screen.';
+    }
+  };
+  window.__darsvoiceSyncAndroidHandoff = syncAndroidHandoffLinks;
+
+  const switchStudioTab = (tabName) => {
+    ui.studioTabs.forEach((btn) => {
+      btn.setAttribute('aria-selected', btn.dataset.studioTab === tabName ? 'true' : 'false');
+    });
+    for (const [k, panel] of Object.entries(ui.studioPanels)) {
+      if (panel) panel.hidden = k !== tabName;
+    }
+  };
+  ui.studioTabs.forEach((btn) => {
+    btn.addEventListener('click', () => switchStudioTab(btn.dataset.studioTab));
+  });
+
+  // Sync segmented English / বাংলা buttons with underlying #target-language select
+  const syncLangSeg = () => {
+    const cur = ui.targetLangSelect?.value || 'en';
+    ui.langSegBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.langBtn === cur ? 'true' : 'false'));
+    syncAndroidHandoffLinks();
+  };
+  ui.langSegBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!ui.targetLangSelect) return;
+      ui.targetLangSelect.value = btn.dataset.langBtn || 'en';
+      ui.targetLangSelect.dispatchEvent(new Event('change'));
+      syncLangSeg();
+    });
+  });
+  ui.targetLangSelect?.addEventListener('change', syncLangSeg);
+  ui.voiceSelect?.addEventListener('change', syncAndroidHandoffLinks);
+  ui.ytUrlInput?.addEventListener('input', syncAndroidHandoffLinks);
+  ui.modeRadios.forEach((r) => {
+    r.addEventListener('change', () => {
+      if (ui.activeEngineBadge) {
+        ui.activeEngineBadge.textContent = r.value === 'modular-studio' && r.checked ? 'Studio Male TTS' : 'Direct Live';
+      }
+    });
+  });
+
+  const jumpToDemo = () => {
+    switchStudioTab('demo');
+    ui.studioPanels.demo?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  ui.stageJumpDemoBtn?.addEventListener('click', jumpToDemo);
+  ui.androidRunSampleBtn?.addEventListener('click', jumpToDemo);
+  ui.androidDlgTestBtn?.addEventListener('click', () => {
+    ui.androidInstallDialog?.close();
+    jumpToDemo();
+  });
+  ui.androidDlgCloseBtn?.addEventListener('click', () => ui.androidInstallDialog?.close());
+  ui.androidInstallDialog?.addEventListener('click', (ev) => {
+    if (ev.target === ui.androidInstallDialog) ui.androidInstallDialog.close();
+  });
+
+  if (ui.mobileAndroidCard && isMobileViewport) {
     ui.mobileAndroidCard.hidden = false;
   }
+  if (ui.desktopCaptureBox && isAndroidBrowser) {
+    ui.desktopCaptureBox.hidden = true;
+  }
+  syncLangSeg();
+
   const syncNetwork = () => {
     if (!ui.networkStatusPill) return;
     const online = navigator.onLine !== false;
@@ -1946,6 +2059,31 @@ async function bootstrap() {
     if (demoCat) {
       populateDemoVariants();
       await applyDemoTrack();
+    }
+
+    // Deep-link & homepage-composer URL query intake (?v=...&url=...&lang=en|bn&voice=...&android_install=1)
+    const params = new URLSearchParams(window.location.search);
+    const qLang = params.get('lang');
+    if (qLang === 'en' || qLang === 'bn') {
+      ui.targetLangSelect.value = qLang;
+      ui.targetLangSelect.dispatchEvent(new Event('change'));
+    }
+    const qVoice = params.get('voice');
+    if (qVoice && Array.from(ui.voiceSelect.options).some((o) => o.value === qVoice)) {
+      ui.voiceSelect.value = qVoice;
+    }
+    const qVid = params.get('v');
+    const qUrl = params.get('url');
+    const incomingUrl = qVid && isValidYouTubeVideoId(qVid)
+      ? `https://www.youtube.com/watch?v=${qVid}`
+      : qUrl || '';
+    if (incomingUrl && ui.ytUrlInput) {
+      ui.ytUrlInput.value = incomingUrl;
+      ui.ytForm?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    }
+    syncAndroidHandoffLinks();
+    if (params.get('android_install') === '1' && typeof ui.androidInstallDialog?.showModal === 'function') {
+      ui.androidInstallDialog.showModal();
     }
   } catch (err) {
     showError(`Could not reach local DarsVoice server: ${err.message}`);

@@ -6,7 +6,8 @@ import android.media.AudioFormat
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.projection.MediaProjection
-import android.os.Process
+import android.util.Log
+import com.darsvoice.companion.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -14,33 +15,50 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Captures permitted internal playback audio (e.g., official YouTube Android app)
- * using Android 10+ AudioPlaybackCaptureConfiguration while EXCLUDING DarsVoice's
- * own UID so translated narration can NEVER feed back into the capture stream.
+ * Captures permitted lecture playback audio from BOTH DarsVoice's embedded YouTube
+ * WebView (same UID — no excludeUid!) and the external YouTube app when needed.
+ *
+ * Feedback-loop isolation relies on TranslatedAudioPlayer setting
+ * AudioAttributes.ALLOW_CAPTURE_BY_NONE on its AudioTrack rather than excluding
+ * our whole app UID (which previously silenced embedded WebView capture).
  */
 class PlaybackCaptureEngine(
     private val scope: CoroutineScope,
-    private val onPcm16kFrame: (pcmBytes: ByteArray, rms: Float, durationSec: Double) -> Unit,
-    private val onSilenceWarning: (message: String) -> Unit,
+    private val onPcm16kFrame: (
+        pcmBytes: ByteArray,
+        rawRms: Float,
+        rawPeak: Float,
+        sentRms: Float,
+        durationSec: Double,
+    ) -> Unit,
+    private val onSilenceWarning: (friendlyMessage: String, technicalDetail: String) -> Unit,
     private val onError: (message: String) -> Unit,
 ) {
+    companion object {
+        private const val TAG = "DarsVoiceCapture"
+    }
+
     private var audioRecord: AudioRecord? = null
     private var captureJob: Job? = null
     @Volatile private var paused = false
+    @Volatile private var translatorSpeaking = false
+
+    fun setTranslatorSpeaking(speaking: Boolean) {
+        translatorSpeaking = speaking
+    }
 
     @SuppressLint("MissingPermission")
     fun start(mediaProjection: MediaProjection): Boolean {
         stop()
         paused = false
 
+        // Do NOT excludeUid(Process.myUid()): our embedded YouTube WebView runs under this UID.
+        // TranslatedAudioPlayer opts out of capture via ALLOW_CAPTURE_BY_NONE.
         val config = AudioPlaybackCaptureConfiguration.Builder(mediaProjection)
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
             .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-            // Critical zero-feedback invariant: never capture DarsVoice's own translated speech!
-            .excludeUid(Process.myUid())
             .build()
 
-        // Prefer direct 16 kHz capture; fall back to 48 kHz + box-average downsampling if device rejects 16 kHz.
         val candidateRates = listOf(16000, 48000)
         var chosenRecord: AudioRecord? = null
         var chosenRate = 16000
@@ -77,18 +95,22 @@ class PlaybackCaptureEngine(
         }
 
         if (chosenRecord == null) {
-            onError("Could not initialize AudioPlaybackCapture on this Android device.")
+            onError("Could not start audio capture on this phone.")
             return false
         }
 
         audioRecord = chosenRecord
         chosenRecord.startRecording()
+        if (BuildConfig.DEBUG) {
+            Log.i(TAG, "Capture started @ ${chosenRate}Hz (same-UID enabled, ALLOW_CAPTURE_BY_NONE isolates output)")
+        }
 
         captureJob = scope.launch(Dispatchers.IO) {
-            val frameSamplesIn = chosenRate / 10 // 100 ms per emitted frame
+            val frameSamplesIn = chosenRate / 10 // 100 ms per frame
             val readBuf = ShortArray(frameSamplesIn)
             var silentFrames = 0
             var warnedSilence = false
+            var frameIdx = 0L
 
             try {
                 while (isActive) {
@@ -96,21 +118,35 @@ class PlaybackCaptureEngine(
                     if (read <= 0) continue
                     if (paused) continue
 
-                    val pcm16k = PcmMath.downsampleTo16k(readBuf, read, chosenRate)
-                    if (pcm16k.isEmpty()) continue
-                    val rms = PcmMath.computeRmsShortArray(pcm16k)
-                    val bytes = PcmMath.shortsToPcm16LeBytes(pcm16k)
-                    val durSec = pcm16k.size.toDouble() / PcmMath.INPUT_SAMPLE_RATE.toDouble()
+                    val rawPcm16k = PcmMath.downsampleTo16k(readBuf, read, chosenRate)
+                    if (rawPcm16k.isEmpty()) continue
 
-                    onPcm16kFrame(bytes, rms, durSec)
+                    val rawRms = PcmMath.computeRmsShortArray(rawPcm16k)
+                    val rawPeak = PcmMath.computePeak(rawPcm16k)
+                    val normalized = PcmMath.applyAdaptiveGain(rawPcm16k, rawRms)
+                    val sentRms = if (normalized === rawPcm16k) rawRms else PcmMath.computeRmsShortArray(normalized)
+                    val bytes = PcmMath.shortsToPcm16LeBytes(normalized)
+                    val durSec = normalized.size.toDouble() / PcmMath.INPUT_SAMPLE_RATE.toDouble()
 
-                    if (rms < PcmMath.SILENCE_RMS_THRESHOLD) {
+                    frameIdx += 1
+                    if (BuildConfig.DEBUG && (frameIdx == 1L || frameIdx % 15L == 0L)) {
+                        Log.i(
+                            TAG,
+                            "frame=$frameIdx rate=$chosenRate rawRms=${"%.4f".format(rawRms)} " +
+                                "rawPeak=${"%.4f".format(rawPeak)} sentRms=${"%.4f".format(sentRms)} " +
+                                "translatorSpeaking=$translatorSpeaking"
+                        )
+                    }
+
+                    onPcm16kFrame(bytes, rawRms, rawPeak, sentRms, durSec)
+
+                    if (rawRms < PcmMath.SILENCE_RMS_THRESHOLD) {
                         silentFrames += 1
                         if (!warnedSilence && silentFrames >= 45) {
                             warnedSilence = true
                             onSilenceWarning(
-                                "Captured audio is silent (~4.5s). Press Play in the YouTube app (unmuted). " +
-                                    "If YouTube is playing loudly yet stays silent here, this video/app or Android build is restricting AudioPlaybackCapture (e.g., Chrome/WebView sets ALLOW_CAPTURE_BY_SYSTEM)."
+                                "Waiting for sound from the lecture. Make sure the video is playing and its volume is turned up.",
+                                "AudioPlaybackCapture received ~4.5s below RMS ${PcmMath.SILENCE_RMS_THRESHOLD} (same-UID WebView or protected stream may be silent)."
                             )
                         }
                     } else {

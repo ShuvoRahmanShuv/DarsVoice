@@ -42,4 +42,21 @@ class PcmMathTest {
         PcmMath.applyFadeIn(back, 24000)
         assertEquals(0.toShort(), back[0])
     }
+
+    @Test
+    fun adaptiveGainBoostsDuckedSpeechAndLeavesSilenceUntouched() {
+        val quietSpeech = ShortArray(1600) { i ->
+            (sin(2.0 * PI * 300.0 * i / 16000.0) * 700.0).roundToInt().toShort()
+        }
+        val rawRms = PcmMath.computeRmsShortArray(quietSpeech)
+        assertTrue("Expected ducked speech RMS ~0.015, got $rawRms", rawRms in 0.01f..0.025f)
+        val boosted = PcmMath.applyAdaptiveGain(quietSpeech, rawRms)
+        val boostedRms = PcmMath.computeRmsShortArray(boosted)
+        assertTrue("Expected boosted RMS > 0.08, got $boostedRms", boostedRms > 0.08f && boostedRms <= 0.16f)
+        assertTrue("Expected no clipping peak <= 1.0", PcmMath.computePeak(boosted) <= 1.0f)
+
+        val silence = ShortArray(1600) { 0 }
+        val silenceOut = PcmMath.applyAdaptiveGain(silence, PcmMath.computeRmsShortArray(silence))
+        assertEquals(0f, PcmMath.computeRmsShortArray(silenceOut), 0.0001f)
+    }
 }

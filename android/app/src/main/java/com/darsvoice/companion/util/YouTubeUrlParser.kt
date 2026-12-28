@@ -1,6 +1,15 @@
 package com.darsvoice.companion.util
 
 import java.net.URI
+import java.net.URLDecoder
+
+data class DeepLinkPayload(
+    val videoId: String?,
+    val canonicalUrl: String?,
+    val targetLangCode: String?,
+    val voiceId: String?,
+    val autoStart: Boolean,
+)
 
 sealed class YouTubeParseResult {
     data class Video(val videoId: String, val canonicalUrl: String) : YouTubeParseResult()
@@ -102,6 +111,43 @@ object YouTubeUrlParser {
         }
 
         return YouTubeParseResult.Invalid("Unsupported YouTube path. Paste a specific lecture video or live URL.")
+    }
+
+    fun parseDeepLink(rawUri: String?): DeepLinkPayload? {
+        if (rawUri.isNullOrBlank()) return null
+        val uri = runCatching { URI(rawUri.trim()) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        val host = uri.host?.lowercase().orEmpty()
+        val isCustom = scheme == "darsvoice" && host == "open"
+        val isWeb = scheme == "https" && host == "darsvoice.pages.dev" &&
+            uri.path.orEmpty().startsWith("/dars-room")
+        if (!isCustom && !isWeb) return null
+
+        val vParam = decodeParam(extractQueryParam(uri.rawQuery, "v"))
+        val urlParam = decodeParam(extractQueryParam(uri.rawQuery, "url"))
+        val resolvedVideo = when {
+            isValidVideoId(vParam) -> YouTubeParseResult.Video(vParam!!, "https://www.youtube.com/watch?v=$vParam")
+            !urlParam.isNullOrBlank() -> parse(urlParam) as? YouTubeParseResult.Video
+            else -> null
+        }
+        val langRaw = decodeParam(extractQueryParam(uri.rawQuery, "lang"))?.lowercase()
+        val lang = if (langRaw == "en" || langRaw == "bn") langRaw else null
+        val voice = decodeParam(extractQueryParam(uri.rawQuery, "voice"))?.takeIf { it.isNotBlank() }
+        val autoRaw = decodeParam(extractQueryParam(uri.rawQuery, "autostart"))?.lowercase()
+        val autoStart = autoRaw == "1" || autoRaw == "true"
+
+        return DeepLinkPayload(
+            videoId = resolvedVideo?.videoId,
+            canonicalUrl = resolvedVideo?.canonicalUrl,
+            targetLangCode = lang,
+            voiceId = voice,
+            autoStart = autoStart,
+        )
+    }
+
+    private fun decodeParam(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        return runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
     }
 
     private fun extractQueryParam(rawQuery: String?, key: String): String? {
