@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>DarsVoice — Isolated YouTube Lecture Player</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="player-page">
+  <header class="player-bar">
+    <div class="player-brand">
+      <img src="/assets/logo.svg" alt="" width="30" height="30" class="brand-mark">
+      <div>
+        <h1 id="video-title" class="player-title">DarsVoice — Isolated YouTube Lecture Player</h1>
+        <p id="player-status" class="field-hint" role="status" aria-live="polite">
+          Loading official YouTube player...
+        </p>
+      </div>
+    </div>
+    <form id="player-url-form" class="player-url-form" novalidate>
+      <label for="player-url-input" class="visually-hidden">YouTube URL</label>
+      <input
+        type="url"
+        id="player-url-input"
+        placeholder="Paste YouTube watch, live, or youtu.be URL..."
+      >
+      <button type="submit" class="btn btn-secondary btn-sm">Load</button>
+    </form>
+  </header>
+
+  <section id="player-autoplay-prompt" class="banner banner-gold player-fallback" hidden>
+    <p>Browser autoplay paused this lecture. Click below to start unmuted Arabic audio, then return to Dars Room to capture this tab.</p>
+    <button type="button" id="player-manual-play-btn" class="btn btn-primary btn-sm">Start Unmuted Lecture Audio</button>
+  </section>
+
+  <section id="player-fallback-bar" class="banner banner-warn player-fallback" hidden>
+    <p id="player-fallback-text"></p>
+    <a id="player-open-yt" class="btn btn-primary btn-sm" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" hidden>
+      Open on YouTube
+    </a>
+  </section>
+
+  <main class="player-stage">
+    <div id="yt-player" class="yt-embed-box"></div>
+  </main>
+
+  <footer class="player-footer">
+    <p>
+      Keep YouTube volume at 100% in this tab. Control original Arabic volume (0%&ndash;100%) and translated English or Bengali voice inside the main DarsVoice studio tab.
+    </p>
+  </footer>
+
+  <script type="module" src="/js/player-page.js"></script>
+</body>
+</html>

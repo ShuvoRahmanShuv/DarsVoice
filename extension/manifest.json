@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "DarsVoice — Islamic Dars Real-Time Voice Translator",
+  "version": "1.1.0",
+  "description": "Listen to live and recorded Arabic Islamic lectures on YouTube in real-time spoken English or Bangladeshi Bengali.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "DarsVoice — Translate YouTube Lecture",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "tabCapture",
+    "offscreen",
+    "tabs",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:3000/*",
+    "http://localhost:3000/*",
+    "https://darsvoice.pages.dev/*",
+    "https://*.workers.dev/*",
+    "https://www.youtube.com/*",
+    "https://m.youtube.com/*"
+  ]
+}

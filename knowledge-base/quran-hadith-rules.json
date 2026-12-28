@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "Strict translation fidelity rules for Qur'anic quotations, Prophetic Hadith, and scholarly references in Stage 3 contextual translation.",
+  "rules": [
+    {
+      "id": "preserve_speaker_intent",
+      "rule": "Translate strictly what the speaker states in the current Arabic segment while using prior context only to resolve pronouns, omitted subjects, and terminology consistency."
+    },
+    {
+      "id": "no_commentary_injection",
+      "rule": "Never inject independent theological commentary, legal rulings, or explanations that the speaker did not utter."
+    },
+    {
+      "id": "no_fabricated_citations",
+      "rule": "Never invent Surah numbers, Ayah numbers, or Hadith book numbers unless the speaker explicitly stated them or the exact match comes verbatim from the verified knowledge base."
+    },
+    {
+      "id": "quranic_quotation_fidelity",
+      "rule": "When the speaker recites a Qur'anic verse (typically cued by 'قال الله تعالى', 'قوله عز وجل', 'في كتابه الكريم'), translate its meaning reverently, accurately, and cleanly without inventing words."
+    },
+    {
+      "id": "hadith_quotation_fidelity",
+      "rule": "When the speaker quotes a Prophetic Hadith (typically cued by 'قال النبي صلى الله عليه وسلم', 'في الصحيحين', 'أخرجه البخاري'), preserve the narrator attribution and exact meaning without altering grading terms (sahih, hasan, da'if)."
+    },
+    {
+      "id": "ikhtilaf_neutrality",
+      "rule": "When a speaker cites scholarly differences (ikhtilaf) or terms with school-specific nuances (such as wajib vs fard, makruh, bid'ah), faithfully convey the speaker's framing without overriding it."
+    },
+    {
+      "id": "uncertainty_flagging",
+      "rule": "If the ASR transcript segment is garbled, truncated mid-phrase, or acoustically uncertain, translate only the clear words and emit a structured uncertainty flag rather than hallucinating missing theological clauses."
+    }
+  ]
+}

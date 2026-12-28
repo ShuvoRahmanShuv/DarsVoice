@@ -1,0 +1,1246 @@
+{
+  "schema_version": "2.0.0",
+  "purpose": "Source-verified primary classical Islamic books referenced in Al-Masjid al-Haram and Al-Masjid an-Nabawi lectures (Duroos). Metadata only — no copyrighted translations or pirated editions redistributed.",
+  "verification_standard": "Verified Arabic titles, authors, Hijri/Gregorian death dates, recognized critical Arabic print editions, and lawful open digital references.",
+  "books": [
+    {
+      "id": "kitab_al_tawheed",
+      "domain": "Aqidah",
+      "arabic_title": "كتاب التوحيد الذي هو حق الله على العبيد",
+      "transliteration": "Kitab al-Tawheed alladhi huwa Haqq Allah 'ala al-'Abid",
+      "english_title": "The Book of Islamic Monotheism",
+      "bengali_title": "কিতাবুত তাওহীদ",
+      "author_id": "muhammad_ibn_abd_al_wahhab",
+      "author_arabic": "الإمام محمد بن عبد الوهاب التميمي",
+      "author_death_ah": 1206,
+      "author_death_ce": 1792,
+      "verified_editions": [
+        "Critical Arabic edition edited by Dr. Dughash al-'Ajmi (Maktabat Ahl al-Athar, Kuwait)",
+        "Dar Ibn Khuzaymah / Ministry of Islamic Affairs (Saudi Arabia) standard print editions"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws — classical public-domain Arabic matn)",
+        "IslamHouse (islamhouse.com — freely licensed educational materials)"
+      ],
+      "copyright_status": "Classical Arabic matn is public domain; modern critical footnotes and commercial English/Bengali translations remain subject to publisher copyright unless explicitly open-licensed.",
+      "common_commentaries_taught_in_haramain": [
+        "Fath al-Majid by 'Abd al-Rahman ibn Hasan Al al-Shaykh",
+        "Al-Qawl al-Mufid by Shaykh Muhammad ibn Salih al-'Uthaymeen",
+        "Al-Mulakhkhas fi Sharh Kitab al-Tawheed by Shaykh Salih al-Fawzan",
+        "Sharh Kitab al-Tawheed audio lectures by Shaykh 'Abd al-Razzaq al-Badr"
+      ]
+    },
+    {
+      "id": "al_usool_al_thalatha",
+      "domain": "Aqidah",
+      "arabic_title": "الأصول الثلاثة وأدلتها",
+      "transliteration": "Al-Usool al-Thalatha wa Adillatuha",
+      "english_title": "The Three Fundamental Principles and Their Evidences",
+      "bengali_title": "আল-উসূলুস সালাসাহ (তিনটি মূলনীতি)",
+      "author_id": "muhammad_ibn_abd_al_wahhab",
+      "author_arabic": "الإمام محمد بن عبد الوهاب التميمي",
+      "author_death_ah": 1206,
+      "author_death_ce": 1792,
+      "verified_editions": [
+        "Ministry of Islamic Affairs, Dawah and Guidance (Riyadh) official distribution text",
+        "Dar al-Qasim / Dar al-Sumay'i Arabic text editions"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)",
+        "IslamHouse (islamhouse.com)"
+      ],
+      "copyright_status": "Classical Arabic matn is public domain."
+    },
+    {
+      "id": "kashf_al_shubuhat",
+      "domain": "Aqidah",
+      "arabic_title": "كشف الشبهات",
+      "transliteration": "Kashf al-Shubuhat",
+      "english_title": "Removal of the Doubts",
+      "bengali_title": "কাশফুশ শুবুহাত (সন্দেহসমূহের নিরসন)",
+      "author_id": "muhammad_ibn_abd_al_wahhab",
+      "author_arabic": "الإمام محمد بن عبد الوهاب التميمي",
+      "author_death_ah": 1206,
+      "author_death_ce": 1792,
+      "verified_editions": [
+        "Ministry of Islamic Affairs (Saudi Arabia) Arabic text printings",
+        "Edition accompanied by Shaykh Ibn 'Uthaymeen's Sharh (Dar al-Thurayya)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)",
+        "IslamHouse (islamhouse.com)"
+      ],
+      "copyright_status": "Classical Arabic matn is public domain."
+    },
+    {
+      "id": "al_aqidah_al_wasitiyyah",
+      "domain": "Aqidah",
+      "arabic_title": "العقيدة الواسطية",
+      "transliteration": "Al-'Aqidah al-Wasitiyyah",
+      "english_title": "The Wasitiyyah Creed",
+      "bengali_title": "আল-আকীদাতুল ওয়াসিতিয়্যাহ",
+      "author_id": "ibn_taymiyyah",
+      "author_arabic": "شيخ الإسلام أحمد بن عبد الحليم بن تيمية الحراني",
+      "author_death_ah": 728,
+      "author_death_ce": 1328,
+      "verified_editions": [
+        "Included in Majmu' al-Fatawa (Vol. 3), King Fahd Complex / Ministry of Islamic Affairs",
+        "Critical Arabic edition edited by Ashraf ibn 'Abd al-Maqsud (Adwa' al-Salaf) and Abu Muhammad Ashraf"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)",
+        "Majmu' al-Fatawa official public Saudi print distribution"
+      ],
+      "copyright_status": "Classical Arabic matn is public domain."
+    },
+    {
+      "id": "sharh_usul_itiqad",
+      "domain": "Aqidah",
+      "arabic_title": "شرح أصول اعتقاد أهل السنة والجماعة",
+      "transliteration": "Sharh Usul I'tiqad Ahl al-Sunnah wal-Jama'ah",
+      "english_title": "Explanation of the Foundations of the Creed of Ahl al-Sunnah wal-Jama'ah",
+      "bengali_title": "শারহু উসূলি ই'তিকাদি আহলিস সুন্নাহ ওয়াল জামাআহ",
+      "author_id": "al_lalakai",
+      "author_arabic": "الإمام هبة الله بن الحسن الطبري اللالكائي",
+      "author_death_ah": 418,
+      "author_death_ce": 1027,
+      "verified_editions": [
+        "Edited by Dr. Ahmad ibn Sa'd ibn Hamdan al-Ghamidi (Dar Taybah, Riyadh, 9 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws — reference Arabic catalog)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain; modern critical tahqiq notes belong to their editors/publishers."
+    },
+    {
+      "id": "sharh_al_sunnah_barbahari",
+      "domain": "Aqidah",
+      "arabic_title": "شرح السنة",
+      "transliteration": "Sharh al-Sunnah (al-Barbahari)",
+      "english_title": "Explanation of the Sunnah (by Imam al-Barbahari)",
+      "bengali_title": "শারহুস সুন্নাহ (ইমাম বারবাহারী)",
+      "author_id": "al_barbahari",
+      "author_arabic": "الإمام الحسن بن علي بن خلف البربهاري",
+      "author_death_ah": 329,
+      "author_death_ce": 941,
+      "verified_editions": [
+        "Edited by Khalid ibn Qasim al-Raddadi (Maktabat al-Ghuraba' al-Athariyyah, Madinah)",
+        "Note: Distinguish in lectures from Imam al-Muzani's Sharh al-Sunnah (d. 264 AH) and Imam al-Baghawi's Hadith work Sharh al-Sunnah (d. 516 AH)."
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "al_shariah_al_ajurri",
+      "domain": "Aqidah",
+      "arabic_title": "الشريعة",
+      "transliteration": "Al-Shari'ah (by Imam al-Ajurri)",
+      "english_title": "Al-Shari'ah (Book of Creed and Prophetic Way by Imam al-Ajurri)",
+      "bengali_title": "আশ-শারীআহ (ইমাম আজুররী)",
+      "author_id": "al_ajurri",
+      "author_arabic": "الإمام أبو بكر محمد بن الحسين الآجري",
+      "author_death_ah": 360,
+      "author_death_ce": 970,
+      "verified_editions": [
+        "Edited by Dr. 'Abdullah ibn 'Umar ibn Sulayman al-Dumayji (Dar al-Watan, Riyadh, 6 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain; modern editorial apparatus belongs to the publisher."
+    },
+    {
+      "id": "sahih_al_bukhari",
+      "domain": "Hadith",
+      "arabic_title": "الجامع المسند الصحيح المختصر من أمور رسول الله صلى الله عليه وسلم وسننه وأيامه (صحيح البخاري)",
+      "transliteration": "Sahih al-Bukhari",
+      "english_title": "Sahih al-Bukhari",
+      "bengali_title": "সহীহুল বুখারী",
+      "author_id": "al_bukhari",
+      "author_arabic": "الإمام أبو عبد الله محمد بن إسماعيل البخاري",
+      "author_death_ah": 256,
+      "author_death_ce": 870,
+      "verified_editions": [
+        "Al-Sultaniyyah edition (Bulaq, 1311 AH) with Muhammad Fu'ad 'Abd al-Baqi numbering (1–7563), Dar Tawq al-Najah"
+      ],
+      "lawful_digital_sources": [
+        "Sunnah.com (sunnah.com/bukhari — verified numbering reference)",
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "sahih_muslim",
+      "domain": "Hadith",
+      "arabic_title": "المسند الصحيح المختصر بنقل العدل عن العدل إلى رسول الله صلى الله عليه وسلم (صحيح مسلم)",
+      "transliteration": "Sahih Muslim",
+      "english_title": "Sahih Muslim",
+      "bengali_title": "সহীহ মুসলিম",
+      "author_id": "muslim_ibn_al_hajjaj",
+      "author_arabic": "الإمام أبو الحسين مسلم بن الحجاج القشيري النيسابوري",
+      "author_death_ah": 261,
+      "author_death_ce": 875,
+      "verified_editions": [
+        "Edited by Muhammad Fu'ad 'Abd al-Baqi (Dar Ihya' al-Turath al-'Arabi, 5 vols.; 3033 main hadith numbers)"
+      ],
+      "lawful_digital_sources": [
+        "Sunnah.com (sunnah.com/muslim)",
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "riyad_al_salihin",
+      "domain": "Hadith",
+      "arabic_title": "رياض الصالحين من كلام سيد المرسلين",
+      "transliteration": "Riyad al-Salihin",
+      "english_title": "Gardens of the Righteous",
+      "bengali_title": "রিয়াদুস সালিহীন",
+      "author_id": "al_nawawi",
+      "author_arabic": "الإمام يحيى بن شرف النووي الدمشقي",
+      "author_death_ah": 676,
+      "author_death_ce": 1277,
+      "verified_editions": [
+        "Edited by Dr. Mahir Yasin al-Fahl (Dar Ibn Kathir) / Shu'ayb al-Arna'ut (Mu'assasat al-Risalah)"
+      ],
+      "lawful_digital_sources": [
+        "Sunnah.com (sunnah.com/riyadussalihin)",
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "jami_al_ulum_wal_hikam",
+      "domain": "Hadith",
+      "arabic_title": "جامع العلوم والحكم في شرح خمسين حديثا من جوامع الكلم",
+      "transliteration": "Jami' al-'Ulum wal-Hikam",
+      "english_title": "The Compendium of Knowledge and Wisdom",
+      "bengali_title": "জামিউল উলূম ওয়াল হিকাম",
+      "author_id": "ibn_rajab",
+      "author_arabic": "الحافظ زين الدين عبد الرحمن بن أحمد بن رجب الحنبلي",
+      "author_death_ah": 795,
+      "author_death_ce": 1393,
+      "verified_editions": [
+        "Edited by Shu'ayb al-Arna'ut & Ibrahim Bajis (Mu'assasat al-Risalah, Beirut, 2 vols.)",
+        "Edited by Tariq ibn 'Awad Allah (Dar Ibn al-Jawzi)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "fath_al_bari",
+      "domain": "Hadith",
+      "arabic_title": "فتح الباري بشرح صحيح البخاري",
+      "transliteration": "Fath al-Bari bi-Sharh Sahih al-Bukhari",
+      "english_title": "Fath al-Bari (Commentary on Sahih al-Bukhari)",
+      "bengali_title": "ফাতহুল বারী (সহীহ বুখারীর ব্যাখ্যাগ্রন্থ)",
+      "author_id": "ibn_hajar",
+      "author_arabic": "الحافظ شهاب الدين أحمد بن علي بن حجر العسقلاني",
+      "author_death_ah": 852,
+      "author_death_ce": 1449,
+      "verified_editions": [
+        "Al-Matba'ah al-Salafiyyah edition (Cairo, 13 vols. + Muqaddimah Hady al-Sari), supervised by Muhibb al-Din al-Khatib with numbering by Muhammad Fu'ad 'Abd al-Baqi and notes by Shaykh 'Abd al-'Aziz ibn Baz"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "nukhbat_al_fikar",
+      "domain": "Mustalah al-Hadith",
+      "arabic_title": "نخبة الفكر في مصطلح أهل الأثر وشرحها نزهة النظر",
+      "transliteration": "Nukhbat al-Fikar & Nuzhat al-Nazar",
+      "english_title": "Nukhbat al-Fikar and Its Commentary Nuzhat al-Nazar (Hadith Terminology)",
+      "bengali_title": "নুখবাতুল ফিকার ও নুযহাতুন নাযার (হাদীস শাস্ত্রের পরিভাষা)",
+      "author_id": "ibn_hajar",
+      "author_arabic": "الحافظ أحمد بن علي بن حجر العسقلاني",
+      "author_death_ah": 852,
+      "author_death_ce": 1449,
+      "verified_editions": [
+        "Edited by 'Abdullah ibn Dayf Allah al-Ruhayli (Riyadh) / Nur al-Din 'Itr"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "al_bayquniyyah",
+      "domain": "Mustalah al-Hadith",
+      "arabic_title": "المنظومة البيقونية",
+      "transliteration": "Al-Manzumah al-Bayquniyyah",
+      "english_title": "The Bayquniyyah Poem in Hadith Terminology",
+      "bengali_title": "মানযূমাতুল বাইকূনিয়্যাহ",
+      "author_id": "al_bayquni",
+      "author_arabic": "عمر (أو طه) بن محمد بن فتوح البيقوني",
+      "author_death_ah": 1080,
+      "author_death_ce": 1669,
+      "verified_editions": [
+        "Widely taught introductory 34-line poem in Haramain sessions (e.g., commentaries by Shaykh Ibn 'Uthaymeen and Shaykh 'Abd al-Karim al-Khudayr)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic poem is public domain."
+    },
+    {
+      "id": "tafsir_ibn_kathir",
+      "domain": "Tafsir",
+      "arabic_title": "تفسير القرآن العظيم (تفسير ابن كثير)",
+      "transliteration": "Tafsir al-Qur'an al-'Azim (Tafsir Ibn Kathir)",
+      "english_title": "Tafsir Ibn Kathir",
+      "bengali_title": "তাফসীর ইবনে কাসীর",
+      "author_id": "ibn_kathir",
+      "author_arabic": "الحافظ عماد الدين إسماعيل بن عمر بن كثير الدمشقي",
+      "author_death_ah": 774,
+      "author_death_ce": 1373,
+      "verified_editions": [
+        "Edited by Sami ibn Muhammad al-Salamah (Dar Taybah, Riyadh, 8 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)",
+        "Quran.com / King Saud University Ayat project (open classical Arabic tafsir)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "tafsir_al_sadi",
+      "domain": "Tafsir",
+      "arabic_title": "تيسير الكريم الرحمن في تفسير كلام المنان",
+      "transliteration": "Taysir al-Karim al-Rahman (Tafsir al-Sa'di)",
+      "english_title": "Tafsir al-Sa'di",
+      "bengali_title": "তাফসীর আস-সা'দী",
+      "author_id": "al_sadi",
+      "author_arabic": "العلامة عبد الرحمن بن ناصر السعدي",
+      "author_death_ah": 1376,
+      "author_death_ce": 1956,
+      "verified_editions": [
+        "Edited by 'Abd al-Rahman ibn Mu'alla al-Luwaihiq (Mu'assasat al-Risalah / Dar al-Salam)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws — Arabic text)",
+        "Quran.com / KSU Ayat (open Arabic tafsir)"
+      ],
+      "copyright_status": "Verify local copyright status for contemporary translations; only metadata and original glossary concepts are stored here."
+    },
+    {
+      "id": "bulugh_al_maram",
+      "domain": "Fiqh",
+      "arabic_title": "بلوغ المرام من أدلة الأحكام",
+      "transliteration": "Bulugh al-Maram min Adillat al-Ahkam",
+      "english_title": "Attainment of the Objective According to Evidences of the Ordinances",
+      "bengali_title": "বুলূগুল মারাম",
+      "author_id": "ibn_hajar",
+      "author_arabic": "الحافظ أحمد بن علي بن حجر العسقلاني",
+      "author_death_ah": 852,
+      "author_death_ce": 1449,
+      "verified_editions": [
+        "Edited by Samir ibn Amin al-Zuhayri (Dar al-Falaq) / Mahir Yasin al-Fahl"
+      ],
+      "lawful_digital_sources": [
+        "Sunnah.com (sunnah.com/bulugh)",
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "zad_al_mustaqni",
+      "domain": "Fiqh",
+      "arabic_title": "زاد المستقنع في اختصار المقنع",
+      "transliteration": "Zad al-Mustaqni' fi Ikhtisar al-Muqni'",
+      "english_title": "Zad al-Mustaqni' (Hanbali Fiqh Primer)",
+      "bengali_title": "যাদুল মুসতাকনি'",
+      "author_id": "al_hajjawi",
+      "author_arabic": "شرف الدين موسى بن أحمد الحجاوي المقدسي",
+      "author_death_ah": 968,
+      "author_death_ce": 1560,
+      "verified_editions": [
+        "Edited by Dr. 'Abd al-Muhsin al-'Askar / Dar al-Watan (primary fiqh matn taught across Haramain)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "al_waraqat",
+      "domain": "Usul al-Fiqh",
+      "arabic_title": "الورقات في أصول الفقه",
+      "transliteration": "Al-Waraqat fi Usul al-Fiqh",
+      "english_title": "Al-Waraqat (Introductory Treatise in Legal Theory)",
+      "bengali_title": "আল-ওয়ারাকাত ফী উসূলিল ফিকহ",
+      "author_id": "al_juwayni",
+      "author_arabic": "إمام الحرمين عبد الملك بن عبد الله الجويني",
+      "author_death_ah": 478,
+      "author_death_ce": 1085,
+      "verified_editions": [
+        "Widely printed with Sharh Jalal al-Din al-Mahalli and contemporary Haramain audio commentaries (e.g., Shaykh 'Abdullah al-Fawzan)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "al_usul_min_ilm_al_usul",
+      "domain": "Usul al-Fiqh",
+      "arabic_title": "الأصول من علم الأصول",
+      "transliteration": "Al-Usul min 'Ilm al-Usul",
+      "english_title": "Foundations from the Science of Usul al-Fiqh",
+      "bengali_title": "আল-উসূল মিন ইলমিল উসূল",
+      "author_id": "ibn_uthaymeen",
+      "author_arabic": "الشيخ محمد بن صالح العثيمين",
+      "author_death_ah": 1421,
+      "author_death_ce": 2001,
+      "verified_editions": [
+        "Mu'assasat al-Shaykh Muhammad ibn Salih al-'Uthaymeen al-Khayriyyah (Unaizah, official charitable foundation edition)"
+      ],
+      "lawful_digital_sources": [
+        "Official Shaykh Ibn 'Uthaymeen Charitable Foundation (binothaimeen.net)"
+      ],
+      "copyright_status": "Published for free educational distribution by the author's charitable foundation; only bibliographic metadata is stored here."
+    },
+    {
+      "id": "kitab_al_sunnah_abdullah",
+      "domain": "Aqidah",
+      "work_type": "primary_classical_text",
+      "arabic_title": "كتاب السنة لعبد الله بن الإمام أحمد",
+      "transliteration": "Kitab al-Sunnah ('Abdullah ibn Ahmad ibn Hanbal)",
+      "english_title": "Kitab al-Sunnah (by 'Abdullah ibn Ahmad ibn Hanbal)",
+      "bengali_title": "কিতাবুস সুন্নাহ (আবদুল্লাহ ইবনু ইমাম আহমাদ)",
+      "author_id": "abdullah_ibn_ahmad",
+      "author_arabic": "أبو عبد الرحمن عبد الله بن الإمام أحمد بن حنبل الشيباني",
+      "author_death_ah": 290,
+      "author_death_ce": 903,
+      "verified_editions": [
+        "Edited by Dr. Muhammad ibn Sa'id al-Qahtani (Dar Ibn al-Qayyim, Dammam, 2 vols.)",
+        "Note: Contains narrations attributed to Imam Ahmad and early Salaf; Hadith scholars grade individual isnads separately."
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws — public-domain classical Arabic text)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain; modern editorial apparatus belongs to its publisher."
+    },
+    {
+      "id": "as_sunnah_al_khallal",
+      "domain": "Aqidah",
+      "work_type": "primary_classical_text",
+      "arabic_title": "السنة لأبي بكر الخلال",
+      "transliteration": "Al-Sunnah (Abu Bakr al-Khallal)",
+      "english_title": "Al-Sunnah (by Abu Bakr al-Khallal)",
+      "bengali_title": "আস-সুন্নাহ (আবূ বকর আল-খাল্লাল)",
+      "author_id": "al_khallal",
+      "author_arabic": "الإمام أبو بكر أحمد بن محمد بن هارون الخلال",
+      "author_death_ah": 311,
+      "author_death_ce": 923,
+      "verified_editions": [
+        "Edited by Dr. 'Atiyyah al-Zahrani (Dar al-Rayah, Riyadh, 7 vols. from the extant British Library manuscript)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "al_ibanah_al_kubra",
+      "domain": "Aqidah",
+      "work_type": "primary_classical_text",
+      "arabic_title": "الإبانة الكبرى (الإبانة عن شريعة الفرقة الناجية)",
+      "transliteration": "Al-Ibanah al-Kubra (Ibn Battah al-'Ukbari)",
+      "english_title": "Al-Ibanah al-Kubra (by Ibn Battah)",
+      "bengali_title": "আল-ইবানাতুল কুবরা (ইবনু বাত্তাহ)",
+      "author_id": "ibn_battah",
+      "author_arabic": "الإمام أبو عبد الله عبيد الله بن محمد بن بطة العكبري",
+      "author_death_ah": 387,
+      "author_death_ce": 997,
+      "verified_editions": [
+        "Edited by Rida Mu'ti, 'Uthman al-Athbuyi, Yusuf al-Wabil, and others (Dar al-Rayah, Riyadh, 9 vols.)",
+        "Note: Distinguish from his shorter treatise Al-Ibanah al-Sughra and from al-Ash'ari's Al-Ibanah."
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "kitab_al_tawhid_ibn_khuzaymah",
+      "domain": "Aqidah",
+      "work_type": "primary_classical_text",
+      "arabic_title": "كتاب التوحيد وإثبات صفات الرب عز وجل",
+      "transliteration": "Kitab al-Tawhid wa Ithbat Sifat al-Rabb (Ibn Khuzaymah)",
+      "english_title": "Kitab al-Tawhid (by Imam Ibn Khuzaymah)",
+      "bengali_title": "কিতাবুত তাওহীদ (ইমাম ইবনু খুযাইমাহ)",
+      "author_id": "ibn_khuzaymah",
+      "author_arabic": "إمام الأئمة أبو بكر محمد بن إسحاق بن خزيمة النيسابوري",
+      "author_death_ah": 311,
+      "author_death_ce": 924,
+      "verified_editions": [
+        "Edited by 'Abd al-'Aziz ibn Ibrahim al-Shahwan (Maktabat al-Rushd, Riyadh, 2 vols.)",
+        "Note: Distinguish in lectures from Imam Muhammad ibn 'Abd al-Wahhab's Kitab al-Tawheed (focused on Tawheed al-Uluhiyyah)."
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "lumat_al_itiqad",
+      "domain": "Aqidah",
+      "work_type": "primary_classical_text",
+      "arabic_title": "لمعة الاعتقاد الهادي إلى سبيل الرشاد",
+      "transliteration": "Lum'at al-I'tiqad al-Hadi ila Sabil al-Rashad",
+      "english_title": "Sufficiency in Creed (Lum'at al-I'tiqad)",
+      "bengali_title": "লুমআতুল ই'তিকাদ",
+      "author_id": "ibn_qudamah",
+      "author_arabic": "الإمام موفق الدين عبد الله بن أحمد بن قدامة المقدسي",
+      "author_death_ah": 620,
+      "author_death_ce": 1223,
+      "verified_editions": [
+        "Edited by Badr al-Badr (al-Dar al-Salafiyyah) and widely taught with Sharh Shaykh Ibn 'Uthaymeen and Shaykh Salih al-Fawzan"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic matn is public domain."
+    },
+    {
+      "id": "al_hamawiyyah",
+      "domain": "Aqidah",
+      "work_type": "primary_classical_text",
+      "arabic_title": "الفتوى الحموية الكبرى",
+      "transliteration": "Al-Fatwa al-Hamawiyyah al-Kubra",
+      "english_title": "The Great Hamawiyyah Fatwa",
+      "bengali_title": "আল-ফাতাওয়াল হামাওয়িয়্যাতুল কুবরা",
+      "author_id": "ibn_taymiyyah",
+      "author_arabic": "شيخ الإسلام أحمد بن عبد الحليم بن تيمية الحراني",
+      "author_death_ah": 728,
+      "author_death_ce": 1328,
+      "verified_editions": [
+        "Edited by Dr. Hamad ibn 'Abd al-Muhsin al-Tuwayjiri (Dar al-Sumay'i, Riyadh); also in Majmu' al-Fatawa Vol. 5"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "at_tadmuriyyah",
+      "domain": "Aqidah",
+      "work_type": "primary_classical_text",
+      "arabic_title": "الرسالة التدمرية",
+      "transliteration": "Al-Risalah al-Tadmuriyyah",
+      "english_title": "The Tadmuriyyah Treatise (Attributes and Decree)",
+      "bengali_title": "আর-রিসালাতুত তাদমুরিয়্যাহ",
+      "author_id": "ibn_taymiyyah",
+      "author_arabic": "شيخ الإسلام أحمد بن عبد الحليم بن تيمية الحراني",
+      "author_death_ah": 728,
+      "author_death_ce": 1328,
+      "verified_editions": [
+        "Edited by Dr. Muhammad ibn 'Awdah al-Sa'awi (Maktabat al-'Ubaykan, Riyadh); also in Majmu' al-Fatawa Vol. 3"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "al_qawaid_al_arba",
+      "domain": "Aqidah",
+      "work_type": "primary_classical_text",
+      "arabic_title": "القواعد الأربع",
+      "transliteration": "Al-Qawa'id al-Arba'",
+      "english_title": "The Four Fundamental Rules",
+      "bengali_title": "আল-কাওয়ায়েদুল আরবা' (চারটি মূলনীতি)",
+      "author_id": "muhammad_ibn_abd_al_wahhab",
+      "author_arabic": "الإمام محمد بن عبد الوهاب التميمي",
+      "author_death_ah": 1206,
+      "author_death_ce": 1792,
+      "verified_editions": [
+        "Ministry of Islamic Affairs (Saudi Arabia) standard matn; taught regularly in Masjid an-Nabawi"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)",
+        "IslamHouse (islamhouse.com)"
+      ],
+      "copyright_status": "Classical Arabic matn is public domain."
+    },
+    {
+      "id": "nawaqid_al_islam",
+      "domain": "Aqidah",
+      "work_type": "primary_classical_text",
+      "arabic_title": "نواقض الإسلام",
+      "transliteration": "Nawaqid al-Islam",
+      "english_title": "The Nullifiers of Islam",
+      "bengali_title": "নাওয়াকিদুল ইসলাম (ইসলাম ভঙ্গের কারণসমূহ)",
+      "author_id": "muhammad_ibn_abd_al_wahhab",
+      "author_arabic": "الإمام محمد بن عبد الوهاب التميمي",
+      "author_death_ah": 1206,
+      "author_death_ce": 1792,
+      "verified_editions": [
+        "Included in Mu'allafat al-Shaykh al-Imam Muhammad ibn 'Abd al-Wahhab (Imam Muhammad ibn Saud University, Riyadh)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic matn is public domain."
+    },
+    {
+      "id": "fath_al_majid",
+      "domain": "Aqidah",
+      "work_type": "classical_commentary",
+      "arabic_title": "فتح المجيد لشرح كتاب التوحيد",
+      "transliteration": "Fath al-Majid li-Sharh Kitab al-Tawheed",
+      "english_title": "Fath al-Majid (Commentary on Kitab al-Tawheed)",
+      "bengali_title": "ফাতহুল মাজীদ (কিতাবুত তাওহীদের ব্যাখ্যাগ্রন্থ)",
+      "author_id": "abd_al_rahman_ibn_hasan",
+      "author_arabic": "العلامة عبد الرحمن بن حسن آل الشيخ",
+      "author_death_ah": 1285,
+      "author_death_ce": 1869,
+      "verified_editions": [
+        "Edited by Muhammad Hamid al-Fiqi with notes by Shaykh 'Abd al-'Aziz ibn Baz (al-Matba'ah al-Salafiyyah / Dar al-Sumay'i)",
+        "Edited by Dr. al-Walid ibn 'Abd al-Rahman al-Faryaan (Dar al-Sumay'i, 2 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic commentary is public domain; modern editorial notes remain under publisher copyright."
+    },
+    {
+      "id": "ad_durar_as_saniyyah",
+      "domain": "Aqidah",
+      "work_type": "epistle_and_fatwa_compilation",
+      "arabic_title": "الدرر السنية في الأجوبة النجدية",
+      "transliteration": "Al-Durar al-Saniyyah fi al-Ajwibah al-Najdiyyah",
+      "english_title": "Al-Durar al-Saniyyah (Compilation of Najdi Scholarly Epistles and Fatwas)",
+      "bengali_title": "আদ-দুরারুস সানিয়্যাহ ফিল আজউইবাতিন নাজদিয়্যাহ",
+      "author_id": "ibn_qasim_al_najdi",
+      "author_arabic": "جمع وترتيب الشيخ عبد الرحمن بن محمد بن قاسم العاصمي النجدي",
+      "author_death_ah": 1392,
+      "author_death_ce": 1972,
+      "verified_editions": [
+        "16 volumes (standard Riyadh print, 6th edition 1417 AH / 1996 CE): Vol. 1-4 Aqidah/Tawheed, Vol. 5-8 Fiqh, Vol. 9-16 Jihad/Radd/Tarikh/Indexes.",
+        "Provenance note: Multi-author compilation of writings by Muhammad ibn 'Abd al-Wahhab, his sons, grandsons, and Najdi scholars; always verify individual author attribution per epistle."
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws — cataloged reference)"
+      ],
+      "copyright_status": "Compilation edited in 20th century; only bibliographic metadata is indexed here."
+    },
+    {
+      "id": "usul_al_sunnah_ahmad",
+      "domain": "Aqidah",
+      "work_type": "primary_classical_text",
+      "arabic_title": "أصول السنة للإمام أحمد بن حنبل",
+      "transliteration": "Usul al-Sunnah (Imam Ahmad ibn Hanbal)",
+      "english_title": "Foundations of the Sunnah (by Imam Ahmad ibn Hanbal)",
+      "bengali_title": "উসূলুস সুন্নাহ (ইমাম আহমাদ ইবনু হাম্বল)",
+      "author_id": "imam_ahmad",
+      "author_arabic": "الإمام أحمد بن حنبل الشيباني",
+      "author_death_ah": 241,
+      "author_death_ce": 855,
+      "verified_editions": [
+        "Narrated via 'Abdus ibn Malik al-'Attar, preserved in al-Lalaka'i's Sharh Usul I'tiqad (Vol. 1) and Tabaqat al-Hanabilah; edited by Dr. al-Walid al-Faryaan"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "madarij_al_salikin",
+      "domain": "Aqidah",
+      "work_type": "classical_commentary",
+      "arabic_title": "مدارج السالكين بين منازل إياك نعبد وإياك نستعين",
+      "transliteration": "Madarij al-Salikin",
+      "english_title": "Ranks of the Divine Seekers (Madarij al-Salikin)",
+      "bengali_title": "মাদারিজুস সালিকীন",
+      "author_id": "ibn_al_qayyim",
+      "author_arabic": "الإمام شمس الدين محمد بن أبي بكر ابن قيم الجوزية",
+      "author_death_ah": 751,
+      "author_death_ce": 1350,
+      "verified_editions": [
+        "Edited by Muhammad al-Mu'tasim Billah al-Baghdadi (Dar al-Kitab al-'Arabi, 3 vols.) / Dar 'Alam al-Fawa'id"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "sunan_abi_dawud",
+      "domain": "Hadith",
+      "work_type": "primary_hadith_collection",
+      "arabic_title": "سنن أبي داود",
+      "transliteration": "Sunan Abi Dawud",
+      "english_title": "Sunan Abi Dawud",
+      "bengali_title": "সুনান আবূ দাঊদ",
+      "author_id": "abu_dawud",
+      "author_arabic": "الإمام أبو داود سليمان بن الأشعث السجستاني",
+      "author_death_ah": 275,
+      "author_death_ce": 889,
+      "verified_editions": [
+        "Edited by Shu'ayb al-Arna'ut & Muhammad Kamil Qurrah Balali (Dar al-Risalah al-'Alamiyyah, 7 vols., 5274 hadiths)"
+      ],
+      "lawful_digital_sources": [
+        "Sunnah.com (sunnah.com/abudawud)",
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "jami_al_tirmidhi",
+      "domain": "Hadith",
+      "work_type": "primary_hadith_collection",
+      "arabic_title": "جامع الترمذي (السنن)",
+      "transliteration": "Jami' al-Tirmidhi",
+      "english_title": "Jami' al-Tirmidhi",
+      "bengali_title": "জামে আত-তিরমিযী",
+      "author_id": "al_tirmidhi",
+      "author_arabic": "الإمام أبو عيسى محمد بن عيسى الترمذي",
+      "author_death_ah": 279,
+      "author_death_ce": 892,
+      "verified_editions": [
+        "Edited by Ahmad Shakir et al. (Mustafa al-Babi al-Halabi, 5 vols.) / Dr. Bashshar 'Awwad Ma'ruf (Dar al-Gharb al-Islami, 6 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Sunnah.com (sunnah.com/tirmidhi)",
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "sunan_al_nasai",
+      "domain": "Hadith",
+      "work_type": "primary_hadith_collection",
+      "arabic_title": "المجتبى من السنن (سنن النسائي الصغرى)",
+      "transliteration": "Sunan al-Nasa'i (Al-Mujtaba)",
+      "english_title": "Sunan al-Nasa'i",
+      "bengali_title": "সুনান আন-নাসাঈ",
+      "author_id": "al_nasai",
+      "author_arabic": "الإمام أبو عبد الرحمن أحمد بن شعيب النسائي",
+      "author_death_ah": 303,
+      "author_death_ce": 915,
+      "verified_editions": [
+        "Edited by 'Abd al-Fattah Abu Ghuddah (Maktab al-Matbu'at al-Islamiyyah, Aleppo, 8 vols., 5758 hadiths)"
+      ],
+      "lawful_digital_sources": [
+        "Sunnah.com (sunnah.com/nasai)",
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "sunan_ibn_majah",
+      "domain": "Hadith",
+      "work_type": "primary_hadith_collection",
+      "arabic_title": "سنن ابن ماجه",
+      "transliteration": "Sunan Ibn Majah",
+      "english_title": "Sunan Ibn Majah",
+      "bengali_title": "সুনান ইবনু মাজাহ",
+      "author_id": "ibn_majah",
+      "author_arabic": "الإمام أبو عبد الله محمد بن يزيد بن ماجه القزويني",
+      "author_death_ah": 273,
+      "author_death_ce": 887,
+      "verified_editions": [
+        "Edited by Muhammad Fu'ad 'Abd al-Baqi (2 vols., 4341 hadiths) / Shu'ayb al-Arna'ut (Dar al-Risalah al-'Alamiyyah, 5 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Sunnah.com (sunnah.com/ibnmajah)",
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "muwatta_malik",
+      "domain": "Hadith",
+      "work_type": "primary_hadith_collection",
+      "arabic_title": "موطأ الإمام مالك",
+      "transliteration": "Al-Muwatta' (Imam Malik ibn Anas)",
+      "english_title": "Muwatta' Imam Malik",
+      "bengali_title": "মুয়াত্তা ইমাম মালিক",
+      "author_id": "imam_malik",
+      "author_arabic": "الإمام مالك بن أنس الأصبحي المدني",
+      "author_death_ah": 179,
+      "author_death_ce": 795,
+      "verified_editions": [
+        "Recension of Yahya ibn Yahya al-Laythi edited by Muhammad Fu'ad 'Abd al-Baqi / Muhammad Mustafa al-A'zami (Zayed Foundation, 8 vols.)",
+        "Note: Multiple historical recensions exist (Yahya al-Laythi, Abu Mus'ab al-Zuhri, Muhammad al-Shaybani); preserve recension noted by speaker."
+      ],
+      "lawful_digital_sources": [
+        "Sunnah.com (sunnah.com/malik)",
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "musnad_ahmad",
+      "domain": "Hadith",
+      "work_type": "primary_hadith_collection",
+      "arabic_title": "مسند الإمام أحمد بن حنبل",
+      "transliteration": "Musnad al-Imam Ahmad ibn Hanbal",
+      "english_title": "Musnad Imam Ahmad",
+      "bengali_title": "মুসনাদ ইমাম আহমাদ",
+      "author_id": "imam_ahmad",
+      "author_arabic": "الإمام أحمد بن حنبل الشيباني (وبزيادات ابنه عبد الله)",
+      "author_death_ah": 241,
+      "author_death_ce": 855,
+      "verified_editions": [
+        "Edited by Shu'ayb al-Arna'ut et al. (Mu'assasat al-Risalah, Beirut, 50 vols., ~27,647 narrations including Zawa'id 'Abdullah)"
+      ],
+      "lawful_digital_sources": [
+        "Sunnah.com (sunnah.com/ahmad)",
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "sharh_sahih_muslim_nawawi",
+      "domain": "Hadith",
+      "work_type": "hadith_commentary",
+      "arabic_title": "المنهاج شرح صحيح مسلم بن الحجاج",
+      "transliteration": "Al-Minhaj Sharh Sahih Muslim (Imam al-Nawawi)",
+      "english_title": "Sharh Sahih Muslim (by Imam al-Nawawi)",
+      "bengali_title": "শারহু সহীহ মুসলিম (ইমাম নববী)",
+      "author_id": "al_nawawi",
+      "author_arabic": "الإمام محيي الدين يحيى بن شرف النووي الشافعي",
+      "author_death_ah": 676,
+      "author_death_ce": 1277,
+      "verified_editions": [
+        "Dar Ihya' al-Turath al-'Arabi (Beirut, 18 vols. in 9)",
+        "Scholarly attribution note: Classical Shafi'i jurist and Hadith commentator (not Athari/Salafi in Sifat theology; widely referenced for Hadith fiqh & linguistics while Salafi lecturers note differences on Attributes)."
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "awn_al_mabud",
+      "domain": "Hadith",
+      "work_type": "hadith_commentary",
+      "arabic_title": "عون المعبود شرح سنن أبي داود",
+      "transliteration": "'Awn al-Ma'bud Sharh Sunan Abi Dawud",
+      "english_title": "'Awn al-Ma'bud (Commentary on Sunan Abi Dawud)",
+      "bengali_title": "আওনুল মা'বূদ (সুনান আবূ দাঊদের ব্যাখ্যা)",
+      "author_id": "al_azimabadi",
+      "author_arabic": "العلامة أبو الطيب محمد شمس الحق العظيم آبادي",
+      "author_death_ah": 1329,
+      "author_death_ce": 1911,
+      "verified_editions": [
+        "Dar al-Kutub al-'Ilmiyyah / al-Maktabah al-Salafiyyah (Madinah, 14 vols., often printed with Ibn al-Qayyim's Tahdhib)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical/early-modern Arabic commentary is public domain."
+    },
+    {
+      "id": "tuhfat_al_ahwadhi",
+      "domain": "Hadith",
+      "work_type": "hadith_commentary",
+      "arabic_title": "تحفة الأحوذي بشرح جامع الترمذي",
+      "transliteration": "Tuhfat al-Ahwadhi bi-Sharh Jami' al-Tirmidhi",
+      "english_title": "Tuhfat al-Ahwadhi (Commentary on Jami' al-Tirmidhi)",
+      "bengali_title": "তুহফাতুল আহওয়াযী (জামে তিরমিযীর ব্যাখ্যা)",
+      "author_id": "al_mubarakfuri",
+      "author_arabic": "العلامة أبو العلا محمد عبد الرحمن المباركفوري",
+      "author_death_ah": 1353,
+      "author_death_ce": 1935,
+      "verified_editions": [
+        "Dar al-Kutub al-'Ilmiyyah / al-Maktabah al-Salafiyyah (Madinah, 10 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Early-modern Arabic commentary metadata only."
+    },
+    {
+      "id": "umdat_al_qari",
+      "domain": "Hadith",
+      "work_type": "hadith_commentary",
+      "arabic_title": "عمدة القاري شرح صحيح البخاري",
+      "transliteration": "'Umdat al-Qari Sharh Sahih al-Bukhari",
+      "english_title": "'Umdat al-Qari (Commentary on Sahih al-Bukhari by al-'Ayni)",
+      "bengali_title": "উমদাতুল কারী (সহীহ বুখারীর ব্যাখ্যা)",
+      "author_id": "al_ayni",
+      "author_arabic": "الإمام بدر الدين محمود بن أحمد العيني الحنفي",
+      "author_death_ah": 855,
+      "author_death_ce": 1451,
+      "verified_editions": [
+        "Dar Ihya' al-Turath al-'Arabi (Beirut, 25 vols.)",
+        "Scholarly attribution note: Major classical Hanafi Hadith commentary (not Salafi/Athari; frequently cited comparatively alongside Fath al-Bari)."
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "taysir_mustalah_al_hadith",
+      "domain": "Mustalah al-Hadith",
+      "work_type": "contemporary_manual",
+      "arabic_title": "تيسير مصطلح الحديث",
+      "transliteration": "Taysir Mustalah al-Hadith",
+      "english_title": "Taysir Mustalah al-Hadith (Facilitating Hadith Terminology)",
+      "bengali_title": "তাইসীরু মুসতালাহিল হাদীস",
+      "author_id": "mahmud_al_tahhan",
+      "author_arabic": "الدكتور محمود الطحان",
+      "author_death_ah": 1444,
+      "author_death_ce": 2022,
+      "verified_editions": [
+        "Maktabat al-Ma'arif (Riyadh, 10th ed. 1425 AH / 2004 CE); standard university primer"
+      ],
+      "lawful_digital_sources": [
+        "Bibliographic reference only (contemporary copyrighted textbook)"
+      ],
+      "copyright_status": "Contemporary copyrighted work — bibliographic metadata only."
+    },
+    {
+      "id": "tafsir_al_tabari",
+      "domain": "Tafsir",
+      "work_type": "primary_classical_tafsir",
+      "arabic_title": "جامع البيان عن تأويل آي القرآن (تفسير الطبري)",
+      "transliteration": "Jami' al-Bayan (Tafsir al-Tabari)",
+      "english_title": "Tafsir al-Tabari",
+      "bengali_title": "তাফসীর আত-তাবারী",
+      "author_id": "al_tabari",
+      "author_arabic": "إمام المفسرين أبو جعفر محمد بن جرير الطبري",
+      "author_death_ah": 310,
+      "author_death_ce": 923,
+      "verified_editions": [
+        "Edited by Dr. 'Abdullah ibn 'Abd al-Muhsin al-Turki (Dar Hajar, 26 vols.)",
+        "Edited by Mahmud & Ahmad Shakir (incomplete through Surah Ibrahim, 16 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)",
+        "King Saud University Ayat project"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "adwa_al_bayan",
+      "domain": "Tafsir",
+      "work_type": "modern_classical_tafsir",
+      "arabic_title": "أضواء البيان في إيضاح القرآن بالقرآن",
+      "transliteration": "Adwa' al-Bayan fi Idah al-Qur'an bil-Qur'an",
+      "english_title": "Adwa' al-Bayan (by Shaykh al-Shinqiti)",
+      "bengali_title": "আদওয়াউল বায়ান (শাইখ শানকীতী)",
+      "author_id": "al_shinqiti",
+      "author_arabic": "العلامة محمد الأمين بن محمد المختار الشنقيطي",
+      "author_death_ah": 1393,
+      "author_death_ce": 1973,
+      "verified_editions": [
+        "Dar 'Alam al-Fawa'id (Makkah, 9 vols., completed after Surah al-Mujadalah by his student Shaykh 'Atiyyah Muhammad Salim)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws — reference metadata)"
+      ],
+      "copyright_status": "20th-century Arabic work — metadata only."
+    },
+    {
+      "id": "muqaddimah_usul_al_tafsir",
+      "domain": "Tafsir",
+      "work_type": "primary_classical_text",
+      "arabic_title": "مقدمة في أصول التفسير",
+      "transliteration": "Muqaddimah fi Usul al-Tafsir (Ibn Taymiyyah)",
+      "english_title": "Introduction to the Principles of Tafsir",
+      "bengali_title": "মুকাদ্দিমাহ ফী উসূলিত তাফসীর",
+      "author_id": "ibn_taymiyyah",
+      "author_arabic": "شيخ الإسلام أحمد بن عبد الحليم بن تيمية الحراني",
+      "author_death_ah": 728,
+      "author_death_ce": 1328,
+      "verified_editions": [
+        "Edited by Dr. 'Adnan Zarzur (Beirut) / included in Majmu' al-Fatawa Vol. 13; widely taught with Sharh Shaykh Ibn 'Uthaymeen"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "al_mughni",
+      "domain": "Fiqh",
+      "work_type": "primary_classical_fiqh",
+      "arabic_title": "المغني لابن قدامة",
+      "transliteration": "Al-Mughni (Ibn Qudamah)",
+      "english_title": "Al-Mughni (Comparative Fiqh Encyclopedia by Ibn Qudamah)",
+      "bengali_title": "আল-মুগনী (ইবনু কুদামাহ)",
+      "author_id": "ibn_qudamah",
+      "author_arabic": "الإمام موفق الدين عبد الله بن أحمد بن قدامة المقدسي",
+      "author_death_ah": 620,
+      "author_death_ce": 1223,
+      "verified_editions": [
+        "Edited by Dr. 'Abdullah al-Turki & Dr. 'Abd al-Fattah al-Hilu (Dar 'Alam al-Kutub, Riyadh, 15 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "umdat_al_fiqh",
+      "domain": "Fiqh",
+      "work_type": "primary_classical_fiqh",
+      "arabic_title": "عمدة الفقه لابن قدامة",
+      "transliteration": "'Umdat al-Fiqh (Ibn Qudamah)",
+      "english_title": "'Umdat al-Fiqh (Concise Hanbali Fiqh Primer)",
+      "bengali_title": "উমদাতুল ফিকহ",
+      "author_id": "ibn_qudamah",
+      "author_arabic": "الإمام موفق الدين عبد الله بن أحمد بن قدامة المقدسي",
+      "author_death_ah": 620,
+      "author_death_ce": 1223,
+      "verified_editions": [
+        "Edited by Ahmad Muhammad 'Azzuz / widely taught in Al-Masjid an-Nabawi"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic matn is public domain."
+    },
+    {
+      "id": "ar_rawd_al_murbi",
+      "domain": "Fiqh",
+      "work_type": "classical_commentary",
+      "arabic_title": "الروض المربع بشرح زاد المستقنع",
+      "transliteration": "Al-Rawd al-Murbi' bi-Sharh Zad al-Mustaqni'",
+      "english_title": "Al-Rawd al-Murbi' (Commentary on Zad al-Mustaqni')",
+      "bengali_title": "আর-রওদুল মুরবি'",
+      "author_id": "al_buhuti",
+      "author_arabic": "العلامة منصور بن يونس البهوتي الحنبلي",
+      "author_death_ah": 1051,
+      "author_death_ce": 1641,
+      "verified_editions": [
+        "Edited by Dr. 'Abdullah al-Tayyar / standard Riyadh print with Hashiyat Ibn Qasim (7 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "ash_sharh_al_mumti",
+      "domain": "Fiqh",
+      "work_type": "contemporary_commentary",
+      "arabic_title": "الشرح الممتع على زاد المستقنع",
+      "transliteration": "Al-Sharh al-Mumti' 'ala Zad al-Mustaqni'",
+      "english_title": "Al-Sharh al-Mumti' (by Shaykh Ibn 'Uthaymeen)",
+      "bengali_title": "আশ-শারহুল মুমতি' (শাইখ ইবনু উসাইমীন)",
+      "author_id": "ibn_uthaymeen",
+      "author_arabic": "الشيخ محمد بن صالح العثيمين",
+      "author_death_ah": 1421,
+      "author_death_ce": 2001,
+      "verified_editions": [
+        "Dar Ibn al-Jawzi (Dammam, 15 vols., authorized by Shaykh Ibn 'Uthaymeen Charitable Foundation)"
+      ],
+      "lawful_digital_sources": [
+        "Official Shaykh Ibn 'Uthaymeen Foundation (binothaimeen.net) — metadata only"
+      ],
+      "copyright_status": "Contemporary published commentary — bibliographic metadata only."
+    },
+    {
+      "id": "al_mulakhkhas_al_fiqhi",
+      "domain": "Fiqh",
+      "work_type": "contemporary_manual",
+      "arabic_title": "الملخص الفقهي",
+      "transliteration": "Al-Mulakhkhas al-Fiqhi",
+      "english_title": "A Summary of Islamic Jurisprudence (Al-Mulakhkhas al-Fiqhi)",
+      "bengali_title": "আল-মুলাখখাসুল ফিকহী",
+      "author_id": "salih_al_fawzan",
+      "author_arabic": "الشيخ صالح بن فوزان الفوزان",
+      "author_death_ah": null,
+      "author_death_ce": null,
+      "verified_editions": [
+        "Dar al-'Asimah / General Presidency of Scholarly Research and Ifta (Riyadh, 2 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Official alfawzan.af.org.sa — metadata only"
+      ],
+      "copyright_status": "Contemporary work — metadata only."
+    },
+    {
+      "id": "rawdat_al_nazir",
+      "domain": "Usul al-Fiqh",
+      "work_type": "primary_classical_text",
+      "arabic_title": "روضة الناظر وجنة المناظر في أصول الفقه",
+      "transliteration": "Rawdat al-Nazir wa Junnat al-Munazir",
+      "english_title": "Rawdat al-Nazir (Usul al-Fiqh by Ibn Qudamah)",
+      "bengali_title": "রওদাতুন নাযির ওয়া জান্নাতুল মুনাযির",
+      "author_id": "ibn_qudamah",
+      "author_arabic": "الإمام موفق الدين عبد الله بن أحمد بن قدامة المقدسي",
+      "author_death_ah": 620,
+      "author_death_ce": 1223,
+      "verified_editions": [
+        "Edited by Dr. 'Abd al-Karim al-Namlah (Maktabat al-Rushd, Riyadh, 3 vols.) / Mu'assasat al-Rayyan"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "al_ajurrumiyyah",
+      "domain": "Arabic Grammar",
+      "work_type": "primary_classical_grammar",
+      "arabic_title": "المقدمة الآجرومية في مبادئ علم العربية",
+      "transliteration": "Al-Muqaddimah al-Ajurrumiyyah",
+      "english_title": "Al-Ajurrumiyyah (Foundational Arabic Grammar)",
+      "bengali_title": "আল-আজরূমিয়্যাহ (আরবি ব্যাকরণ)",
+      "author_id": "ibn_ajurrum",
+      "author_arabic": "أبو عبد الله محمد بن محمد بن داود الصنهاجي (ابن آجروم)",
+      "author_death_ah": 723,
+      "author_death_ce": 1323,
+      "verified_editions": [
+        "Widely taught with Al-Tuhfah al-Saniyyah (Muhammad Muhyi al-Din 'Abd al-Hamid) & Sharh Shaykh Ibn 'Uthaymeen"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic matn is public domain."
+    },
+    {
+      "id": "alfiyyat_ibn_malik",
+      "domain": "Arabic Grammar",
+      "work_type": "primary_classical_grammar",
+      "arabic_title": "ألفية ابن مالك (الخلاصة في النحو والتصريف)",
+      "transliteration": "Alfiyyat Ibn Malik",
+      "english_title": "Alfiyyat Ibn Malik (Thousand-Line Arabic Grammar Poem)",
+      "bengali_title": "আলফিয়্যাতু ইবনু মালিক",
+      "author_id": "ibn_malik",
+      "author_arabic": "الإمام جمال الدين محمد بن عبد الله بن مالك الطائي الجياني",
+      "author_death_ah": 672,
+      "author_death_ce": 1274,
+      "verified_editions": [
+        "Standard 1002-line verse text with Sharh Ibn 'Aqil and Sharh al-Ashmuni"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic poem is public domain."
+    },
+    {
+      "id": "qatr_an_nada",
+      "domain": "Arabic Grammar",
+      "work_type": "primary_classical_grammar",
+      "arabic_title": "قطر الندى وبل الصدى",
+      "transliteration": "Qatr al-Nada wa Ball al-Sada",
+      "english_title": "Qatr al-Nada (Intermediate Arabic Syntax by Ibn Hisham)",
+      "bengali_title": "কাতরুন নাদা ওয়া বাল্লুস সাদা",
+      "author_id": "ibn_hisham_al_ansari",
+      "author_arabic": "الإمام جمال الدين عبد الله بن يوسف بن هشام الأنصاري",
+      "author_death_ah": 761,
+      "author_death_ce": 1360,
+      "verified_editions": [
+        "Edited by Muhammad Muhyi al-Din 'Abd al-Hamid (Cairo)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "mughni_al_labib",
+      "domain": "Arabic Grammar",
+      "work_type": "primary_classical_grammar",
+      "arabic_title": "مغني اللبيب عن كتب الأعاريب",
+      "transliteration": "Mughni al-Labib 'an Kutub al-A'arib",
+      "english_title": "Mughni al-Labib (Particles, Ellipsis & Syntax by Ibn Hisham)",
+      "bengali_title": "মুগনিল লাবীব",
+      "author_id": "ibn_hisham_al_ansari",
+      "author_arabic": "الإمام جمال الدين عبد الله بن يوسف بن هشام الأنصاري",
+      "author_death_ah": 761,
+      "author_death_ce": 1360,
+      "verified_editions": [
+        "Edited by Dr. Mazin al-Mubarak & Muhammad 'Ali Hamd Allah (Dar al-Fikr, Damascus)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic text is public domain."
+    },
+    {
+      "id": "shadha_al_arf",
+      "domain": "Arabic Grammar",
+      "work_type": "classical_morphology",
+      "arabic_title": "شذا العرف في فن الصرف",
+      "transliteration": "Shadha al-'Arf fi Fann al-Sarf",
+      "english_title": "Shadha al-'Arf (Arabic Morphology)",
+      "bengali_title": "শাযাল আরফ ফী ফান্নিস সারফ",
+      "author_id": "ahmad_al_hamalawi",
+      "author_arabic": "الشيخ أحمد بن محمد الحملاوي",
+      "author_death_ah": 1351,
+      "author_death_ce": 1932,
+      "verified_editions": [
+        "Standard Cairo / Dar al-Kiyan / Dar Ibn al-Jawzi Arabic morphology textbook"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Early-20th-century Arabic text — metadata only."
+    },
+    {
+      "id": "maqayis_al_lughah",
+      "domain": "Arabic Lexicography",
+      "work_type": "classical_lexicon",
+      "arabic_title": "معجم مقاييس اللغة",
+      "transliteration": "Mu'jam Maqayis al-Lughah",
+      "english_title": "Maqayis al-Lughah (Root Semantics Lexicon by Ibn Faris)",
+      "bengali_title": "মু'জামু মাকায়ীসিল লুগাহ",
+      "author_id": "ibn_faris",
+      "author_arabic": "أبو الحسين أحمد بن فارس بن زكريا القزويني",
+      "author_death_ah": 395,
+      "author_death_ce": 1004,
+      "verified_editions": [
+        "Edited by 'Abd al-Salam Muhammad Harun (Dar al-Fikr, 6 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic lexicon is public domain."
+    },
+    {
+      "id": "lisan_al_arab",
+      "domain": "Arabic Lexicography",
+      "work_type": "classical_lexicon",
+      "arabic_title": "لسان العرب",
+      "transliteration": "Lisan al-'Arab",
+      "english_title": "Lisan al-'Arab (Encyclopedic Classical Arabic Dictionary)",
+      "bengali_title": "লিসানুল আরব",
+      "author_id": "ibn_manzur",
+      "author_arabic": "جمال الدين محمد بن مكرم بن منظور الأفريقي",
+      "author_death_ah": 711,
+      "author_death_ce": 1311,
+      "verified_editions": [
+        "Dar Sadir (Beirut, 15 vols.) based on the Bulaq edition"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic lexicon is public domain."
+    },
+    {
+      "id": "taj_al_arus",
+      "domain": "Arabic Lexicography",
+      "work_type": "classical_lexicon",
+      "arabic_title": "تاج العروس من جواهر القاموس",
+      "transliteration": "Taj al-'Arus min Jawahir al-Qamus",
+      "english_title": "Taj al-'Arus (Classical Arabic Lexicon by al-Zabidi)",
+      "bengali_title": "তাজুল আরূস",
+      "author_id": "al_zabidi",
+      "author_arabic": "محمد مرتضى الحسيني الزبيدي",
+      "author_death_ah": 1205,
+      "author_death_ce": 1791,
+      "verified_editions": [
+        "Ministry of Guidance & Information (Kuwait National Council for Culture, 40 vols.)"
+      ],
+      "lawful_digital_sources": [
+        "Al-Maktaba al-Shamela (shamela.ws)"
+      ],
+      "copyright_status": "Classical Arabic lexicon is public domain."
+    }
+  ]
+}

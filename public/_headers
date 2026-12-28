@@ -1,0 +1,12 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), display-capture=(self)
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https://darsvoice-api.bayan-studio.workers.dev wss://generativelanguage.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https://i.ytimg.com https://i9.ytimg.com https://yt3.ggpht.com; media-src 'self' blob: data:; worker-src 'self'
+
+/demo/*.wav
+  Cache-Control: public, max-age=604800
+
+/demo/voices/*.wav
+  Cache-Control: public, max-age=604800

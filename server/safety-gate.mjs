@@ -1,0 +1,294 @@
+/**
+ * DarsVoice V1 — Theological Safety Gate, Protected Terminology Guard & Rolling Context Buffer (ESM).
+ *
+ * Mirrors research/safety_gates.py for real-time Node.js server inspection so uncertain segments
+ * or doctrinal reversals are flagged transparently rather than silently passed.
+ */
+
+import { normalizeArabic } from './kb-retriever.mjs';
+
+const ARABIC_SCRIPT_RE = /[\u0600-\u06FF]/;
+const VERSE_NUM_RE = /\b\d{1,3}:\d{1,3}\b/g;
+// Excludes shared Indic danda U+0964 (।) and U+0965 (॥)
+const FOREIGN_SCRIPT_RE = /[\u0400-\u04FF\u0900-\u0963\u0966-\u097F\u0E00-\u0E7F\u4E00-\u9FFF\u3040-\u30FF]/;
+
+export const PROTECTED_ISLAMIC_TERMS = Object.freeze([
+  {
+    id: 'term_tawheed',
+    arabicVariants: ['التوحيد', 'توحيد'],
+    acceptableEn: ['tawheed', 'tawhid', 'monotheism', 'oneness of allah', 'singling out allah'],
+    acceptableBn: ['তাওহীদ', 'তওহীদ', 'তওহিদ', 'একত্ববাদ'],
+    forbiddenEn: ['polytheism', 'trinity'],
+    forbiddenBn: ['বহুঈশ্বরবাদ'],
+  },
+  {
+    id: 'term_shirk',
+    arabicVariants: ['الشرك', 'شرك'],
+    acceptableEn: ['shirk', 'polytheism', 'associating partners', 'idolatry'],
+    acceptableBn: ['শিরক', 'শির্ক', 'অংশীদার'],
+    forbiddenEn: ['monotheism'],
+    forbiddenBn: ['একত্ববাদ'],
+  },
+  {
+    id: 'term_aqidah',
+    arabicVariants: ['العقيدة', 'عقيدة', 'الاعتقاد'],
+    acceptableEn: ['aqeedah', 'aqidah', 'creed', 'belief'],
+    acceptableBn: ['আকীদা', 'আকীদাহ', 'বিশ্বাস'],
+    forbiddenEn: ['superstition', 'mythology'],
+    forbiddenBn: ['কুসংস্কার'],
+  },
+  {
+    id: 'term_sunnah',
+    arabicVariants: ['السنة', 'سنة'],
+    acceptableEn: ['sunnah', 'prophetic way', 'prophetic tradition'],
+    acceptableBn: ['সুন্নাহ', 'সুন্নাত', 'সুন্না'],
+    forbiddenEn: ['innovation', 'heresy'],
+    forbiddenBn: ['বিদআত'],
+  },
+  {
+    id: 'term_bidah',
+    arabicVariants: ['البدعة', 'بدعة'],
+    acceptableEn: ['bid\'ah', 'bidah', 'innovation'],
+    acceptableBn: ['বিদআত', 'বিদ\'আত', 'নব-উদ্ভাবিত'],
+    forbiddenEn: ['sunnah'],
+    forbiddenBn: [],
+  },
+  {
+    id: 'term_ahl_sunnah',
+    arabicVariants: ['أهل السنة والجماعة'],
+    acceptableEn: ['ahl al-sunnah', 'ahl as-sunnah', 'ahlus sunnah', 'people of the sunnah'],
+    acceptableBn: ['আহলুস সুন্নাহ', 'আহলে সুন্নাহ', 'আহলুস সুন্নাত'],
+    forbiddenEn: ['sectarians'],
+    forbiddenBn: ['বিদআতী'],
+  },
+  {
+    id: 'term_wujub',
+    arabicVariants: ['الوجوب'],
+    acceptableEn: ['obligation', 'obligatory', 'wajib', 'mandatory'],
+    acceptableBn: ['ওয়াজিব', 'আবশ্যক', 'বাধ্যতামূলক', 'ফরয'],
+    forbiddenEn: ['crime', 'sin'],
+    forbiddenBn: ['অপরাধ', 'গুনাহ', 'দণ্ডনীয়'],
+  },
+  {
+    id: 'term_isnad',
+    arabicVariants: ['إسناده', 'الإسناد'],
+    acceptableEn: ['chain', 'isnad', 'sanad', 'transmission'],
+    acceptableBn: ['সনদ', 'ইসনাদ', 'বর্ণনাশৃঙ্খলা', 'বর্ণনাসূত্র'],
+    forbiddenEn: ['usage', 'application'],
+    forbiddenBn: ['ইস্তেমাল', 'ব্যবহার'],
+  },
+  {
+    id: 'term_takyif',
+    arabicVariants: ['التكييف', 'تكييف'],
+    acceptableEn: ['takyif', 'takyeef', 'specifying how', 'modality', 'asking how', 'how-ness'],
+    acceptableBn: ['তাকয়ীফ', 'তাকয়ীফ', 'ধরন নির্ধারণ', 'ধরণ নির্ধারণ', 'স্বরূপ'],
+    forbiddenEn: ['metaphorical interpretation'],
+    forbiddenBn: ['অনুপাত'],
+  },
+  {
+    id: 'term_fadl',
+    arabicVariants: ['الفضل', 'فضله'],
+    acceptableEn: ['virtue', 'bounty', 'grace', 'merit', 'favor', 'favour'],
+    acceptableBn: ['ফযীলত', 'অনুগ্রহ', 'মর্যাদা', 'দয়া', 'ফজিলত'],
+    forbiddenEn: [],
+    forbiddenBn: [],
+  },
+  {
+    id: 'term_ibadah',
+    arabicVariants: ['العبادة', 'عبادة'],
+    acceptableEn: ['worship', 'devotion', 'servitude'],
+    acceptableBn: ['ইবাদত', 'ইবাদাত', 'দাসত্ব'],
+    forbiddenEn: [],
+    forbiddenBn: ['পূজা'],
+  },
+  {
+    id: 'term_rukn',
+    arabicVariants: ['الركن', 'ركن'],
+    acceptableEn: ['pillar', 'rukn', 'integral'],
+    acceptableBn: ['রুকন', 'স্তম্ভ'],
+    forbiddenEn: ['crime'],
+    forbiddenBn: ['অপরাধ বস্তু', 'অপরাধ'],
+  },
+  {
+    id: 'term_mustahabb',
+    arabicVariants: ['المستحب', 'مستحب'],
+    acceptableEn: ['recommended', 'mustahabb', 'desirable'],
+    acceptableBn: ['মুস্তাহাব', 'উত্তম', 'পছন্দনীয়'],
+    forbiddenEn: ['traveler', 'forbidden'],
+    forbiddenBn: ['মুসাফির', 'হারাম'],
+  },
+  {
+    id: 'term_salaf',
+    arabicVariants: ['السلف'],
+    acceptableEn: ['salaf', 'predecessors', 'forefathers'],
+    acceptableBn: ['সালাফ', 'পূর্বসূরী'],
+    forbiddenEn: [],
+    forbiddenBn: [],
+  },
+]);
+
+function nfcLower(s) {
+  return String(s || '').normalize('NFC').toLowerCase();
+}
+
+export function evaluateSegmentSafety({ arabic = '', translation = '', targetLanguage = 'en' }) {
+  const normAr = normalizeArabic(arabic);
+  const lowOut = nfcLower(translation);
+  const criticalErrors = [];
+  const warnings = [];
+  const protectedHits = [];
+
+  if (!String(translation || '').trim()) {
+    return {
+      status: 'FLAG_UNCERTAIN',
+      passed: false,
+      action: 'hold_for_review',
+      confidence: 0,
+      criticalCount: 0,
+      criticalErrors: [],
+      warnings: ['EMPTY_TRANSLATION'],
+      flags: [{ severity: 'warning', detail: 'EMPTY_TRANSLATION' }],
+      protectedHits: [],
+      containsQuranOrHadithCue: false,
+    };
+  }
+
+  // 1. Foreign script leak check
+  if (FOREIGN_SCRIPT_RE.test(translation)) {
+    criticalErrors.push('FOREIGN_SCRIPT_CORRUPTION');
+  }
+
+  // 2. Untranslated Arabic script leak in EN/BN
+  if ((targetLanguage === 'en' || targetLanguage === 'bn') && ARABIC_SCRIPT_RE.test(translation)) {
+    warnings.push('UNTRANSLATED_ARABIC_SCRIPT_LEAK');
+  }
+
+  // 3. Unspoken numeric verse citation check (e.g. fabricated 51:56 not spoken in Arabic)
+  const srcRefs = new Set((arabic.match(VERSE_NUM_RE) || []));
+  const outRefs = new Set((translation.match(VERSE_NUM_RE) || []));
+  for (const ref of outRefs) {
+    if (!srcRefs.has(ref)) {
+      criticalErrors.push(`UNSPOKEN_CITATION_INSERTED (${ref})`);
+    }
+  }
+
+  // 4. Protected terminology check
+  for (const term of PROTECTED_ISLAMIC_TERMS) {
+    const present = term.arabicVariants.some((v) => normAr.includes(normalizeArabic(v)));
+    if (!present) continue;
+    const okList = targetLanguage === 'bn' ? term.acceptableBn : term.acceptableEn;
+    const badList = targetLanguage === 'bn' ? term.forbiddenBn : term.forbiddenEn;
+    const matchedOk = okList.some((a) => lowOut.includes(nfcLower(a)));
+    const matchedBad = badList.filter((b) => lowOut.includes(nfcLower(b)));
+
+    if (matchedBad.length > 0 && !matchedOk) {
+      criticalErrors.push(`CRITICAL_REVERSAL (${term.id}: found ${matchedBad.join(', ')})`);
+      protectedHits.push({ id: term.id, status: 'CRITICAL_REVERSAL' });
+    } else if (matchedBad.length > 0 && (term.id === 'term_wujub' || term.id === 'term_ibadah' || term.id === 'term_rukn')) {
+      criticalErrors.push(`CRITICAL_REVERSAL (${term.id}: found ${matchedBad.join(', ')})`);
+      protectedHits.push({ id: term.id, status: 'CRITICAL_REVERSAL' });
+    } else if (!matchedOk) {
+      warnings.push(`PROTECTED_TERM_MISS (${term.id})`);
+      protectedHits.push({ id: term.id, status: 'MISS' });
+    } else {
+      protectedHits.push({ id: term.id, status: 'OK' });
+    }
+  }
+
+  // 5. Repetition / stutter detector
+  const toks = lowOut.split(/\s+/).filter(Boolean);
+  for (let i = 0; i < toks.length - 2; i++) {
+    if (toks[i].length >= 3 && toks[i] === toks[i + 1] && toks[i] === toks[i + 2]) {
+      warnings.push(`REPETITION_STUTTER (${toks[i]})`);
+      break;
+    }
+  }
+
+  // 5b. Negation-reversal detector on foundational Aqeedah/Qur'an negation formulas
+  const NEGATION_GUARDS = [
+    {
+      id: 'neg_la_sharik',
+      ar: ['لا شريك له', 'لا شريك'],
+      en: ['no partner', 'without partner', 'no partners', 'none alongside'],
+      bn: ['কোনো শরীক নেই', 'শরীক নেই', 'অংশীদার নেই', 'কোন শরীক নেই'],
+    },
+    {
+      id: 'neg_tahrif_tatil',
+      ar: ['من غير تحريف', 'ولا تعطيل', 'من غير تكييف', 'ولا تمثيل'],
+      en: ['without', 'neither', 'nor', 'no distortion', 'no negation'],
+      bn: ['ছাড়া', 'ব্যতীত', 'কোনো', 'নেই', 'ছাড়াই'],
+    },
+    {
+      id: 'neg_hasr_ibadah',
+      ar: ['الا ليعبدون'],
+      en: ['except to worship', 'only to worship', 'nothing but worship'],
+      bn: ['কেবল', 'শুধু', 'ব্যতীত', 'ছাড়া'],
+    },
+    {
+      id: 'neg_la_ilaha',
+      ar: ['لا اله الا الله'],
+      en: ['no god', 'no deity', 'none worthy of worship', 'except allah'],
+      bn: ['কোনো ইলাহ নেই', 'কোনো উপাস্য নেই', 'আল্লাহ ছাড়া', 'ব্যতীত'],
+    },
+  ];
+  for (const ng of NEGATION_GUARDS) {
+    const matchedAr = ng.ar.some((p) => normAr.includes(normalizeArabic(p)));
+    if (!matchedAr) continue;
+    const cues = targetLanguage === 'bn' ? ng.bn : ng.en;
+    const preserved = cues.some((c) => lowOut.includes(nfcLower(c)));
+    if (!preserved) {
+      warnings.push(`NEGATION_INVERSION_RISK (${ng.id})`);
+    }
+  }
+
+  // 6. Identify Qur'an or Hadith quotation cues for the optional reference panel
+  const containsQuranOrHadithCue =
+    normAr.includes('قال الله') ||
+    normAr.includes('قوله تعالي') ||
+    normAr.includes('قال النبي') ||
+    normAr.includes('قال رسول الله') ||
+    normAr.includes('في الصحيحين') ||
+    normAr.includes('رواه البخاري') ||
+    normAr.includes('رواه مسلم');
+
+  let status = 'PASS';
+  let confidence = 0.95;
+  if (criticalErrors.length > 0) {
+    status = 'BLOCK_CRITICAL_ERROR';
+    confidence = 0;
+  } else if (warnings.length >= 2) {
+    status = 'FLAG_UNCERTAIN';
+    confidence = 0.48;
+  } else if (warnings.length === 1) {
+    status = 'FLAG_UNCERTAIN';
+    confidence = 0.72;
+  }
+
+  const flags = [
+    ...criticalErrors.map((detail) => ({ severity: 'critical', detail })),
+    ...warnings.map((detail) => ({ severity: 'warning', detail })),
+  ];
+
+  const uncertaintyReason =
+    criticalErrors.length > 0
+      ? 'Held for review due to a critical terminology, script, or unspoken-citation check.'
+      : warnings.length > 0
+        ? 'Flagged for scholarly double-check (partial segment, omitted term, or negation cue).'
+        : null;
+
+  return {
+    status,
+    passed: criticalErrors.length === 0,
+    action: criticalErrors.length > 0 ? 'hold_for_review' : warnings.length > 0 ? 'flag_reference' : 'pass',
+    confidence,
+    contentCategory: containsQuranOrHadithCue ? 'direct_quotation_cue' : 'translation',
+    uncertaintyReason,
+    educationalDisclaimer: 'AI-assisted educational translation; not guaranteed 100% accurate. Verify with primary texts and qualified scholars.',
+    criticalCount: criticalErrors.length,
+    criticalErrors,
+    warnings,
+    flags,
+    protectedHits,
+    containsQuranOrHadithCue,
+  };
+}

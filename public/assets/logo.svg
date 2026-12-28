@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="DarsVoice">
+  <defs>
+    <linearGradient id="dv-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#176650"/>
+      <stop offset="100%" stop-color="#0e4234"/>
+    </linearGradient>
+    <linearGradient id="dv-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e5c174"/>
+      <stop offset="100%" stop-color="#b98a35"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#dv-bg)"/>
+  <rect x="2.75" y="2.75" width="42.5" height="42.5" rx="11.25" fill="none" stroke="url(#dv-gold)" stroke-opacity="0.45" stroke-width="1.5"/>
+  <!-- Scholarly arch + balanced acoustic voice bars -->
+  <path d="M12 31.5 C16.5 29.5 20.5 29.8 24 32.5 C27.5 29.8 31.5 29.5 36 31.5" fill="none" stroke="url(#dv-gold)" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M12 35.5 C16.5 33.8 20.5 34.1 24 36.4 C27.5 34.1 31.5 33.8 36 35.5" fill="none" stroke="url(#dv-gold)" stroke-opacity="0.65" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="15.5" y="18" width="2.8" height="8" rx="1.4" fill="#eef6f2" fill-opacity="0.88"/>
+  <rect x="20" y="13.5" width="2.8" height="14" rx="1.4" fill="#ffffff"/>
+  <rect x="24.6" y="11" width="2.8" height="17" rx="1.4" fill="url(#dv-gold)"/>
+  <rect x="29.2" y="15.5" width="2.8" height="11.5" rx="1.4" fill="#ffffff"/>
+</svg>

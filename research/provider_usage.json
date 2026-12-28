@@ -1,0 +1,242 @@
+{
+  "schema_version": "1.0.0",
+  "last_updated_utc": "2026-12-27T13:54:56Z",
+  "policy": {
+    "budget_usd": 0.0,
+    "allow_paid_overages": false,
+    "allow_card_activation": false,
+    "production_serving_on_research_providers": false,
+    "colab_max_ccu_fraction": 0.25
+  },
+  "providers": {
+    "kaggle": {
+      "url": "https://www.kaggle.com/",
+      "account_status": "SIGNED_IN_PHONE_UNVERIFIED (shuvorahmanshuv — GPU T4 x2 & Internet locked until phone verified)",
+      "verified_at_utc": "2026-12-27T09:51:00Z",
+      "gpu_models": [
+        "GPU T4 x2 (locked until phone verified; P100 & single T4 not listed)",
+        "TPU v5e-8 (locked until phone + identity verified)"
+      ],
+      "free_allocation": "30 GPU hrs/week (00:00 / 30 hrs remaining); 20 TPU hrs/week",
+      "reset_schedule": "Weekly — Saturday 00:00 UTC",
+      "max_session_hours": 12,
+      "persistent_storage": "20 GB (/kaggle/working); ephemeral /kaggle/tmp",
+      "card_required": false,
+      "verification_required": "Phone verification required to unlock GPU T4 x2 and Internet; Persona identity verification for TPU",
+      "actual_remaining_quota": "30 hrs remaining (00:00 / 30 hrs) — LOCKED until phone verification is completed",
+      "used_hours_this_period": 0.0,
+      "recommended_role": "PRIMARY_FREE_GPU_WORKHORSE_AFTER_PHONE_VERIFICATION"
+    },
+    "colab": {
+      "url": "https://colab.research.google.com/",
+      "account_status": "SIGNED_IN_FREE_TIER (samshamim686@gmail.com — You are not subscribed)",
+      "verified_at_utc": "2026-12-25T04:31:00Z",
+      "gpu_models": [
+        "NVIDIA T4 (~15 GB VRAM, ~12.7 GB RAM)",
+        "CPU",
+        "v5e-1 TPU"
+      ],
+      "locked_gpu_models": [
+        "L4",
+        "A100",
+        "G4",
+        "H100",
+        "v6e-1 TPU",
+        "High-RAM"
+      ],
+      "free_allocation": "Free Tier dynamic T4 quota; 0.00 CCUs currently available on this account",
+      "reset_schedule": "Dynamic (Free Tier)",
+      "max_session_hours": 12,
+      "persistent_storage": "Ephemeral /content (~78-112 GB) + optional Google Drive mount",
+      "card_required": false,
+      "verification_required": "Google account only",
+      "actual_remaining_quota": "0.00 CCU (Free T4 GPU selectable)",
+      "ccu_before": 0.0,
+      "ccu_after": 0.0,
+      "used_hours_this_period": 1.2342,
+      "recommended_role": "PRIMARY_READY_NOW_T4_LAB (0.00 CCUs spent; sequential 4-bit T4 experiments)"
+    },
+    "modal": {
+      "url": "https://modal.com/",
+      "account_status": "NOT_SIGNED_IN_IN_BROWSER",
+      "verified_at_utc": "2026-12-27T09:35:00Z",
+      "gpu_models": [
+        "T4",
+        "L4",
+        "A10G",
+        "A100",
+        "H100 (serverless per-second billing)"
+      ],
+      "free_allocation": "$30/month Starter compute credits (Functions & Sandboxes ONLY; excludes token-based Model APIs effective Sept 1, 2026)",
+      "reset_schedule": "Monthly",
+      "max_session_hours": 1,
+      "persistent_storage": "Modal Volumes (up to 1 TiB/month free on Starter)",
+      "card_required": true,
+      "verification_required": "Payment method required on file; must configure Workspace hard spend limit before use",
+      "actual_remaining_quota": "UNVERIFIED (signed out + blocked by no-card-activation policy unless user already enabled Starter with $0 overage cap)",
+      "used_credits_usd_this_period": 0.0,
+      "recommended_role": "CONDITIONAL_ON_DEMAND_T4_L4_JOBS (only if user already has card-backed Starter + hard $0 overage cap)"
+    },
+    "huggingface_zerogpu": {
+      "url": "https://huggingface.co/docs/hub/spaces-zerogpu",
+      "account_status": "NOT_SIGNED_IN_IN_BROWSER",
+      "verified_at_utc": "2026-12-27T09:35:00Z",
+      "gpu_models": [
+        "NVIDIA RTX Pro 6000 Blackwell slices: Large 48 GB (1x quota), Xlarge 96 GB (2x quota)"
+      ],
+      "free_allocation": "~5 GPU-minutes/day; up to 2 ZeroGPU Gradio Spaces for verified personal accounts >30 days old",
+      "reset_schedule": "Rolling 24 hours from first GPU usage",
+      "max_session_hours": 0.08,
+      "persistent_storage": "Ephemeral Space container disk only",
+      "card_required": false,
+      "verification_required": "Verified email + personal HF account older than 30 days; Gradio SDK only",
+      "actual_remaining_quota": "UNVERIFIED (sign in to Hugging Face to check account age & ZeroGPU eligibility)",
+      "used_minutes_today": 0.0,
+      "recommended_role": "SHORT_BURST_GRADIO_TESTS_ONLY (30s ASR / single-model sanity checks; never long lectures or public serving)"
+    },
+    "lightning": {
+      "url": "https://lightning.ai/",
+      "account_status": "GEO_RESTRICTED_HTTP_403 (Bangladesh — Coming soon)",
+      "verified_at_utc": "2026-12-27T09:35:00Z",
+      "gpu_models": [
+        "Free CPU Studio (16 GB RAM, 4h restarts); GPUs require promotional credits (T4 ~$0.55/hr, L4 ~$0.79/hr)"
+      ],
+      "free_allocation": "1 free CPU Studio + 10 GB free storage (in supported regions only); GPUs are NOT permanently free",
+      "reset_schedule": "N/A (unavailable from Bangladesh)",
+      "max_session_hours": 4,
+      "persistent_storage": "10 GB free Studio Drive (overage $0.10/GB/mo)",
+      "card_required": false,
+      "verification_required": "Region availability (currently blocked in Bangladesh with HTTP 403)",
+      "actual_remaining_quota": "UNAVAILABLE_IN_REGION",
+      "used_credits_usd": 0.0,
+      "recommended_role": "UNAVAILABLE_FROM_BANGLADESH (CPU-only preprocessing if region opens later)"
+    },
+    "nvidia_nim": {
+      "url": "https://build.nvidia.com/",
+      "account_status": "NOT_SIGNED_IN_IN_BROWSER",
+      "verified_at_utc": "2026-12-27T09:35:00Z",
+      "gpu_models": [
+        "Hosted API endpoints only (no raw GPU notebooks/containers)"
+      ],
+      "free_allocation": "Per-model RPM rate-limited developer prototyping endpoints (legacy credit wallet phased out)",
+      "reset_schedule": "Rolling RPM rate limits",
+      "max_session_hours": null,
+      "persistent_storage": "None (stateless API)",
+      "card_required": false,
+      "verification_required": "NVIDIA Developer Program account",
+      "actual_remaining_quota": "UNVERIFIED (sign in to build.nvidia.com; strictly prototyping/research license only)",
+      "requests_made": 0,
+      "recommended_role": "RESEARCH_API_COMPARISON_ONLY (legally prohibited for public production without paid NVAIE license)"
+    },
+    "local_cpu": {
+      "url": "local://hp-elitebook-840-g6",
+      "account_status": "ACTIVE_VERIFIED",
+      "verified_at_utc": "2026-12-27T09:33:00Z",
+      "gpu_models": [
+        "None (Intel UHD 620 integrated graphics only; no CUDA)"
+      ],
+      "free_allocation": "Unlimited local CPU (Intel Core i5-8265U 4C/8T, 15.72 GB RAM, 229 GB free SSD)",
+      "reset_schedule": "N/A",
+      "max_session_hours": null,
+      "persistent_storage": "Local SSD",
+      "card_required": false,
+      "verification_required": "None",
+      "actual_remaining_quota": "Unlimited",
+      "runs_executed": 1,
+      "recommended_role": "KB_RETRIEVAL_EVAL_METRICS_AND_PIPER_ONNX_CPU_BENCHMARKS"
+    }
+  },
+  "session_history": [
+    {
+      "timestamp_utc": "2026-12-27T09:39:37Z",
+      "provider": "local_cpu",
+      "gpu": "CPU",
+      "tasks_executed": [
+        "kb_retrieval"
+      ],
+      "statuses": {
+        "kb_retrieval": "completed"
+      },
+      "total_runtime_sec": 0.022
+    },
+    {
+      "timestamp_utc": "2026-12-27T10:08:58Z",
+      "provider": "colab",
+      "gpu": "Tesla T4 (14.56 GB VRAM, CUDA 13.0)",
+      "ccu_before": 0.0,
+      "ccu_after": 0.0,
+      "tasks_skipped_from_checkpoint": [
+        "kb_retrieval"
+      ],
+      "tasks_executed": [
+        "asr_cohere_nano",
+        "asr_whisper_turbo",
+        "mt_qwen3_4b_4bit"
+      ],
+      "statuses": {
+        "asr_cohere_nano": "completed",
+        "asr_whisper_turbo": "completed",
+        "mt_qwen3_4b_4bit": "completed"
+      },
+      "total_runtime_sec": 729.619,
+      "checkpoint_bundle": "test-artifacts/darsvoice_ckpt_gpu3.zip"
+    },
+    {
+      "timestamp_utc": "2026-12-27T11:46:39Z",
+      "provider": "colab",
+      "gpu": "Tesla T4 (14.56 GB VRAM, CUDA 13.0)",
+      "ccu_before": 0.0,
+      "ccu_after": 0.0,
+      "tasks_skipped_from_checkpoint": [
+        "kb_retrieval",
+        "asr_cohere_nano",
+        "asr_whisper_turbo",
+        "mt_qwen3_4b_4bit"
+      ],
+      "tasks_executed": [
+        "mt_qwen3_8b_4bit_wave2",
+        "asr_whisper_turbo_5min",
+        "tts_wave2_eval"
+      ],
+      "statuses": {
+        "mt_qwen3_8b_4bit_wave2": "completed",
+        "asr_whisper_turbo_5min": "completed",
+        "tts_wave2_eval": "completed"
+      },
+      "total_runtime_sec": 1131.7,
+      "checkpoint_bundle": "test-artifacts/darsvoice_ckpt_wave2.zip"
+    },
+    {
+      "timestamp_utc": "2026-12-27T13:54:56Z",
+      "provider": "colab",
+      "gpu": "Tesla T4 (14.56 GB VRAM, CUDA 13.0)",
+      "ccu_before": 0.0,
+      "ccu_after": 0.0,
+      "tasks_skipped_from_checkpoint": [
+        "kb_retrieval",
+        "asr_cohere_nano",
+        "asr_whisper_turbo",
+        "mt_qwen3_4b_4bit",
+        "mt_qwen3_8b_4bit_wave2",
+        "asr_whisper_turbo_5min",
+        "tts_wave2_eval"
+      ],
+      "tasks_executed": [
+        "wave3a_qwen3_llamacpp",
+        "wave3a_alt_mt_models",
+        "wave3b_vad_whisper_long",
+        "wave3c_pronunciation_tts",
+        "wave3d_realtime_e2e"
+      ],
+      "statuses": {
+        "wave3a_qwen3_llamacpp": "completed",
+        "wave3a_alt_mt_models": "completed",
+        "wave3b_vad_whisper_long": "completed",
+        "wave3c_pronunciation_tts": "completed",
+        "wave3d_realtime_e2e": "completed"
+      },
+      "total_runtime_sec": 2581.43,
+      "checkpoint_bundle": "test-artifacts/darsvoice_ckpt_wave3.zip"
+    }
+  ]
+}

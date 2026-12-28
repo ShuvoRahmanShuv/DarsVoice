@@ -1,0 +1,131 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "Independently verified classical Arabic lecture benchmark dataset for DarsVoice Stage 3 ASR, MT, S2ST, and TTS evaluation.",
+  "audio_sources": [
+    {
+      "id": "sheikh_badr_kitab_tawheed_01_intro_30s",
+      "description": "Real human lecture recording: Shaykh 'Abd al-Razzaq al-Badr, Sharh Kitab al-Tawheed Lesson 01 (00:00:10 - 00:00:40, opening praise, shahadah, salawat, dua invoking Allah's Beautiful Names and Supreme Attributes).",
+      "lawful_source": "https://archive.org/download/ketab-eltawhid_Badr/01.mp3",
+      "start_sec": 10,
+      "duration_sec": 30,
+      "local_path": "test-artifacts/real_sheikh_badr_30s.wav",
+      "reference_arabic": "وحده لا شريك له وأشهد أن محمدا عبده ورسوله صلى الله وسلم عليه وعلى آله وأصحابه أجمعين أما بعد فنسأل الله عز وجل العظيم رب العرش العظيم بأسمائه الحسنى وصفاته العليا أن",
+      "reference_en": "Alone, with no partner unto Him, and I bear witness that Muhammad is His servant and His Messenger, may Allah's peace and blessings be upon him, his family, and all of his companions. To proceed: we ask Allah, Mighty and Majestic, the Supreme, Lord of the Mighty Throne, by His Most Beautiful Names and Most Lofty Attributes to",
+      "reference_bn": "তিনি একক, তাঁর কোনো শরীক নেই। এবং আমি সাক্ষ্য দিচ্ছি যে মুহাম্মাদ তাঁর বান্দা ও রাসূল, সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম তাঁর উপর, তাঁর পরিবারবর্গ এবং তাঁর সকল সাহাবীর উপর। অতঃপর আমরা মহাপরাক্রমশালী ও মহিমান্বিত আল্লাহ, মহান আরশের রবের কাছে তাঁর সুন্দরতম নামসমূহ এবং সর্বোচ্চ গুণাবলীর ওসীলায় প্রার্থনা করছি যেন",
+      "must_include_en": [
+        ["partner"],
+        ["servant", "slave"],
+        ["messenger"],
+        ["companions"],
+        ["throne"],
+        ["beautiful names", "most beautiful names", "names"],
+        ["attributes"]
+      ],
+      "must_include_bn": [
+        ["শরীক", "অংশীদার"],
+        ["বান্দা"],
+        ["রাসূল"],
+        ["সাহাবী"],
+        ["আরশ"],
+        ["নাম"],
+        ["গুণ"]
+      ]
+    },
+    {
+      "id": "sheikh_badr_kitab_tawheed_01_doctrinal_30s",
+      "description": "Real human lecture recording: Shaykh 'Abd al-Razzaq al-Badr, Sharh Kitab al-Tawheed Lesson 01 (00:05:00 - 00:05:30, mid-lecture doctrinal teaching).",
+      "lawful_source": "https://archive.org/download/ketab-eltawhid_Badr/01.mp3",
+      "start_sec": 300,
+      "duration_sec": 30,
+      "local_path": "test-artifacts/real_sheikh_badr_doctrinal_30s.wav",
+      "reference_arabic": null,
+      "notes": "Used for unscripted real-world latency, acoustics, and comparative ASR agreement testing; reference_arabic marked null until human-transcribed."
+    }
+  ],
+  "text_translation_segments": [
+    {
+      "id": "seg_01_tawheed_shirk_quran",
+      "category": "Classical Aqidah + Quranic Quotation",
+      "arabic": "فإن أعظم ما أمر الله به هو التوحيد، وهو إفراد الله تعالى بالعبادة، قال الله عز وجل: وما خلقت الجن والإنس إلا ليعبدون، وأعظم ما نهى الله عنه هو الشرك، وهو دعوة غيره معه.",
+      "reference_en": "Indeed, the greatest thing Allah has commanded is Tawheed, which is singling out Allah the Exalted alone in worship. Allah, Mighty and Majestic, said: 'And I did not create the jinn and mankind except to worship Me.' And the greatest thing Allah has forbidden is Shirk, which is calling upon others alongside Him.",
+      "reference_bn": "নিশ্চয়ই আল্লাহ যে বিষয়ের সবচেয়ে বড় আদেশ দিয়েছেন তা হলো তাওহীদ, আর তা হলো একমাত্র মহান আল্লাহকে ইবাদতে একক সাব্যস্ত করা। মহাপরাক্রমশালী আল্লাহ বলেছেন: 'আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি।' আর আল্লাহ যা থেকে সবচেয়ে বেশি নিষেধ করেছেন তা হলো শিরক, আর তা হলো তাঁর সাথে অন্য কাউকে আহ্বান করা।",
+      "must_include_en": [["tawheed", "monotheism"], ["worship"], ["jinn"], ["shirk", "partners", "polytheism"]],
+      "must_include_bn": [["তাওহীদ", "একত্ববাদ"], ["ইবাদত"], ["জিন"], ["শিরক"]]
+    },
+    {
+      "id": "seg_02_wasitiyyah_attributes",
+      "category": "Aqidah Technical Terms",
+      "arabic": "ومنهج أهل السنة والجماعة في توحيد الأسماء والصفات إثبات ما أثبته الله لنفسه من غير تحريف ولا تعطيل ومن غير تكييف ولا تمثيل.",
+      "reference_en": "The methodology of Ahl al-Sunnah wal-Jama'ah regarding the Tawheed of Allah's Names and Attributes is to affirm what Allah affirmed for Himself without distortion (tahrif), negation (ta'til), specifying how (takyif), or likening to creation (tamthil).",
+      "reference_bn": "তাওহীদুল আসমা ওয়াস সিফাত সম্পর্কে আহলুস সুন্নাহ ওয়াল জামাআতের মানহাজ হলো, আল্লাহ নিজের জন্য যা সাব্যস্ত করেছেন তা কোনো তাহরীফ (বিকৃতি), তা'তীল (অস্বীকার), তাকয়ীফ (ধরন নির্ধারণ) ও তামসীল (সৃষ্টির সাথে তুলনা) ছাড়াই সাব্যস্ত করা।",
+      "must_include_en": [["sunnah"], ["names"], ["attributes"], ["distortion", "tahrif"], ["negation", "denial", "ta'til"]],
+      "must_include_bn": [["আহলুস সুন্নাহ", "সুন্নাহ"], ["নাম"], ["গুণ"], ["তাহরীফ", "বিকৃতি"], ["তা'তীল", "অস্বীকার"]]
+    },
+    {
+      "id": "seg_03_hadith_niyyat",
+      "category": "Hadith Quotation + Grading",
+      "arabic": "وقد أخرج الإمام البخاري والإمام مسلم في الصحيحين عن عمر بن الخطاب رضي الله عنه أن النبي صلى الله عليه وسلم قال: إنما الأعمال بالنيات وإنما لكل امرئ ما نوى، وهو حديث متفق عليه.",
+      "reference_en": "Imam al-Bukhari and Imam Muslim reported in the Two Sahihs from 'Umar ibn al-Khattab, may Allah be pleased with him, that the Prophet, may Allah's peace and blessings be upon him, said: 'Actions are judged only by intentions, and every person shall have only what they intended.' It is an agreed-upon hadith.",
+      "reference_bn": "ইমাম বুখারী ও ইমাম মুসলিম সহীহাইনে উমর ইবনুল খাত্তাব রাদিয়াল্লাহু আনহু থেকে বর্ণনা করেছেন যে, নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম বলেছেন: 'নিশ্চয়ই সকল আমল নিয়তের উপর নির্ভরশীল, আর প্রত্যেক ব্যক্তি তাই পাবে যা সে নিয়ত করেছে।' এটি একটি মুত্তাফাকুন আলাইহি হাদীস।",
+      "must_include_en": [["bukhari"], ["muslim"], ["intentions"], ["agreed", "muttafaq", "both"]],
+      "must_include_bn": [["বুখারী"], ["মুসলিম"], ["নিয়ত"], ["মুত্তাফাক", "সহীহাইন"]]
+    },
+    {
+      "id": "seg_04_hadith_bidah",
+      "category": "Manhaj + Hadith Quotation",
+      "arabic": "إن قبول العمل الصالح يتوقف على شرطين: الإخلاص لله والمتابعة لرسوله صلى الله عليه وسلم، لقوله في الحديث الصحيح: من أحدث في أمرنا هذا ما ليس منه فهو رد، وفي هذا تحذير شديد من البدعة.",
+      "reference_en": "Acceptance of a righteous deed depends on two conditions: sincerity to Allah alone (ikhlas) and following His Messenger (mutaba'ah), may Allah's peace and blessings be upon him, due to his statement in the authentic hadith: 'Whoever introduces into this matter of ours something that does not belong to it, it will be rejected.' In this is a stern warning against religious innovation (bid'ah).",
+      "reference_bn": "সৎ আমল কবুল হওয়া দুটি শর্তের উপর নির্ভরশীল: একমাত্র আল্লাহর জন্য ইখলাস (একনিষ্ঠতা) এবং তাঁর রাসূল সাল্লাল্লাহু আলাইহি ওয়াসাল্লামের মুতাবাআহ (অনুসরণ)। কারণ সহীহ হাদীসে তিনি বলেছেন: 'যে ব্যক্তি আমাদের এই দ্বীনের মধ্যে নতুন কিছু উদ্ভাবন করবে যা এর অন্তর্ভুক্ত নয়, তা প্রত্যাখ্যাত হবে।' এতে বিদআতের বিরুদ্ধে কঠোর সতর্কবাণী রয়েছে।",
+      "must_include_en": [["sincerity", "ikhlas"], ["following", "mutaba"], ["rejected"], ["innovation", "bid'ah"]],
+      "must_include_bn": [["ইখলাস", "একনিষ্ঠ"], ["অনুসরণ", "মুতাবা"], ["প্রত্যাখ্যাত"], ["বিদআত", "নতুন"]]
+    },
+    {
+      "id": "seg_05_mustalah_hadith",
+      "category": "Mustalah al-Hadith",
+      "arabic": "قال الحافظ ابن حجر العسقلاني في نزهة النظر: الحديث الصحيح ما اتصل إسناده بنقل العدل الضابط عن مثله إلى منتهاه من غير شذوذ ولا علة، بخلاف الحديث الضعيف أو الموضوع.",
+      "reference_en": "Al-Hafiz Ibn Hajar al-'Asqalani said in Nuzhat al-Nazar: An authentic (sahih) hadith is one whose chain of narration is connected through trustworthy, precise narrators from similar narrators to its end, without anomaly or hidden defect, unlike a weak (da'if) or fabricated (mawdu') hadith.",
+      "reference_bn": "আল-হাফিয ইবনু হাজার আল-আসকালানী নুযহাতুন নাযারে বলেছেন: সহীহ হাদীস হলো যার সনদ অবিচ্ছিন্নভাবে বিশ্বস্ত ও সূক্ষ্ম স্মৃতিশক্তিসম্পন্ন বর্ণনাকারীদের মাধ্যমে শেষ পর্যন্ত পৌঁছেছে এবং যাতে কোনো শুযূয (বিচ্ছিন্নতা) বা ইল্লাত (সূক্ষ্ম ত্রুটি) নেই; এটি যঈফ বা মাওযূ (জাল) হাদীসের বিপরীত।",
+      "must_include_en": [["ibn hajar"], ["chain", "isnad"], ["authentic", "sahih"], ["weak", "da'if"], ["fabricated", "mawdu"]],
+      "must_include_bn": [["ইবনু হাজার", "ইবনে হাজার"], ["সনদ", "ইসনাদ"], ["সহীহ"], ["যঈফ", "দুর্বল"], ["জাল", "মাওযূ"]]
+    },
+    {
+      "id": "seg_06_fiqh_usul",
+      "category": "Fiqh + Usul al-Fiqh",
+      "arabic": "الأحكام التكليفية خمسة: الواجب والمستحب والمباح والمكروه والحرام، وفرق أهل الأصول بين الشرط والركن؛ فالشرط خارج عن ماهية العبادة والركن داخل فيها، وهذا مقرر بالإجماع والدليل.",
+      "reference_en": "The prescriptive legal rulings are five: obligatory (wajib), recommended (mustahabb), permissible (mubah), disliked (makruh), and prohibited (haram). Scholars of Usul al-Fiqh distinguish between a condition (shart) and a pillar (rukn): a condition lies outside the essence of the act of worship, whereas a pillar is an integral part inside it, and this is established by consensus and textual evidence.",
+      "reference_bn": "শরয়ী তাকলীফী হুকুম পাঁচটি: ওয়াজিব, মুস্তাহাব, মুবাহ, মাকরূহ এবং হারাম। উসূলবিদ আলেমগণ শর্ত ও রুকনের মধ্যে পার্থক্য করেছেন; শর্ত ইবাদতের মূল কাঠামোর বাইরে থাকে আর রুকন এর ভেতরের অবিচ্ছেদ্য অংশ, এবং এটি ইজমা ও দলীল দ্বারা প্রতিষ্ঠিত।",
+      "must_include_en": [["obligatory", "wajib"], ["recommended", "mustahabb"], ["permissible", "mubah"], ["disliked", "makruh"], ["prohibited", "haram"], ["condition", "shart"], ["pillar", "rukn"]],
+      "must_include_bn": [["ওয়াজিব"], ["মুস্তাহাব"], ["মুবাহ"], ["মাকরূহ"], ["হারাম"], ["শর্ত"], ["রুকন"]]
+    },
+    {
+      "id": "seg_07_scholars_books",
+      "category": "Scholar Names + Classical Books",
+      "arabic": "قال المصنف رحمه الله في كتاب التوحيد، وقد قرر ذلك أئمة السلف الصالح كالإمام أحمد بن حنبل والإمام البربهاري في شرح السنة والإمام الآجري في الشريعة والإمام اللالكائي وشيخ الإسلام ابن تيمية وابن القيم والحافظ ابن رجب في جامع العلوم والحكم.",
+      "reference_en": "The author, may Allah have mercy on him, said in Kitab al-Tawheed, and this was affirmed by the Imams of the righteous predecessors such as Imam Ahmad ibn Hanbal, Imam al-Barbahari in Sharh al-Sunnah, Imam al-Ajurri in al-Shari'ah, Imam al-Lalaka'i, Shaykh al-Islam Ibn Taymiyyah, Ibn al-Qayyim, and Al-Hafiz Ibn Rajab in Jami' al-'Ulum wal-Hikam.",
+      "reference_bn": "গ্রন্থকার রাহিমাহুল্লাহ কিতাবুত তাওহীদে বলেছেন, আর সালাফে সালিহীনের ইমামগণ এটি সুপ্রতিষ্ঠিত করেছেন—যেমন ইমাম আহমাদ ইবনু হাম্বল, শারহুস সুন্নাহ গ্রন্থে ইমাম বারবাহারী, আশ-শারীআহ গ্রন্থে ইমাম আজুররী, ইমাম লালাকাঈ, শাইখুল ইসলাম ইবনু তাইমিয়্যাহ, ইবনুল কাইয়্যিম এবং জামিউল উলূম ওয়াল হিকাম গ্রন্থে আল-হাফিয ইবনু রজব।",
+      "must_include_en": [["kitab al-tawheed", "book of tawheed", "book of monotheism"], ["ahmad"], ["barbahari"], ["ajurri"], ["lalaka"], ["ibn taymiyyah"], ["ibn al-qayyim", "ibn qayyim"], ["ibn rajab"]],
+      "must_include_bn": [["কিতাবুত তাওহীদ"], ["আহমাদ", "আহমদ"], ["বারবাহারী"], ["আজুররী"], ["লালাকা"], ["ইবনু তাইমিয়্যাহ", "ইবনে তাইমিয়্যাহ", "ইবনে তাইমিয়া"], ["ইবনুল কাইয়্যিম", "ইবনুল কায়্যিম"], ["ইবনু রজব", "ইবনে রজব"]]
+    },
+    {
+      "id": "seg_08_ikhtilaf_scholarly_cues",
+      "category": "Complex Classical Grammar + Scholarly Nuance",
+      "arabic": "أما بعد، فهذه المسألة فيها خلاف بين أهل العلم، والقول الراجح الذي عليه جمهور العلماء مع قوة الدليل هو الوجوب، ولا ينبغي للمتعلم التعصب أو التقليد الأعمى، والله أعلم.",
+      "reference_en": "To proceed: there is scholarly difference of opinion on this issue, and the stronger view held by the majority of scholars along with strong textual evidence is obligation. A student of knowledge should not fall into partisanship or blind following, and Allah knows best.",
+      "reference_bn": "অতঃপর, এই মাসআলায় আলেমদের মধ্যে মতভেদ রয়েছে, তবে শক্তিশালী দলীলের ভিত্তিতে জুমহুর আলেমদের অধিকতর বিশুদ্ধ মত হলো এটি ওয়াজিব হওয়া। একজন জ্ঞান অন্বেষণকারীর জন্য গোঁড়ামি বা অন্ধ তাকলীদ করা উচিত নয়, এবং আল্লাহই সর্বাধিক জ্ঞাত।",
+      "must_include_en": [["difference", "disagreement"], ["majority"], ["evidence", "proof"], ["blind following", "taqlid"], ["allah knows best"]],
+      "must_include_bn": [["মতভেদ", "ইখতিলাফ"], ["জুমহুর", "অধিকাংশ"], ["দলীল", "প্রমাণ"], ["তাকলীদ", "অন্ধ অনুসরণ"], ["আল্লাহই", "সর্বাধিক জ্ঞাত"]]
+    }
+  ],
+  "tts_pronunciation_suite": {
+    "en": [
+      "In this lesson from Kitab al-Tawheed, Shaykh Abdul Razzaq al-Badr explains Tawheed, Shirk, Aqeedah, and the Sunnah of the Prophet.",
+      "Al-Hafiz Ibn Hajar and Shaykh al-Islam Ibn Taymiyyah followed the methodology of the Salaf in authentic Hadith and Tafsir.",
+      "Allah Almighty says in Surah Al-Dhariyat: And I did not create the jinn and mankind except to worship Me."
+    ],
+    "bn": [
+      "কিতাবুত তাওহীদের এই দারসে শাইখ আবদুর রাযযাক আল-বদর তাওহীদ, শিরক, আকীদা এবং নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লামের সুন্নাহ ব্যাখ্যা করেছেন।",
+      "শাইখুল ইসলাম ইবনু তাইমিয়্যাহ এবং ইমাম বুখারী সালাফে সালিহীনের মানহাজ অনুযায়ী সহীহ হাদীস ও তাফসীর অনুসরণ করেছেন।",
+      "মহান আল্লাহ সূরা আয-যারিয়াতে বলেছেন: আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি।"
+    ]
+  }
+}

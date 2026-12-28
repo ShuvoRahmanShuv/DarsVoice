@@ -1,0 +1,16 @@
+.env
+.env.local
+.env.*
+!.env.example
+.venv-tts/
+data/
+models/
+node_modules/
+test-artifacts/
+.wrangler/
+__pycache__/
+*.wav
+*.pcm
+*.onnx
+*.zip
+*.log

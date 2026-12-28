@@ -1,0 +1,460 @@
+import { bytesToBase64, base64ToBytes } from './pcm-utils.js';
+
+const MIN_SPEECH_BUFFER_SEC = 5.0;
+const MAX_SPEECH_BUFFER_SEC = 9.0;
+const PAUSE_FLUSH_FRAMES = 6; // 600 ms pause triggers chunk flush (~<=13 RPM safe under 15 RPM Free Tier)
+const SPEECH_RMS_THRESHOLD = 0.008;
+const INITIAL_LEAD_SEC = 0.06;
+
+/**
+ * Mode B — Real Modular Studio Translation Client.
+ *
+ * Buffers incoming 100 ms 16 kHz Int16 LE mono PCM frames into natural speech
+ * chunks, sends real audio to /api/modular/translate-chunk (Gemini Flash-Lite
+ * ASR + Stage 2 Islamic KB + Theological Safety Gate + Gemini 3.8 Studio Male TTS
+ * or local ONNX male TTS), decodes returned WAV via AudioContext.decodeAudioData(),
+ * and plays through: BufferSource -> GainNode -> AnalyserNode -> destination.
+ */
+export class ModularStudioTranslateClient {
+  constructor({
+    translateChunk,
+    onStatusChange,
+    onResult,
+    onSpeakingChange,
+    onPlaybackStarted,
+    onPlaybackCompleted,
+    onError,
+    onDiagnostic,
+    onMeter,
+  }) {
+    this.translateChunk = translateChunk;
+    this.onStatusChange = onStatusChange || (() => {});
+    this.onResult = onResult || (() => {});
+    this.onSpeakingChange = onSpeakingChange || (() => {});
+    this.onPlaybackStarted = onPlaybackStarted || (() => {});
+    this.onPlaybackCompleted = onPlaybackCompleted || (() => {});
+    this.onError = onError || (() => {});
+    this.onDiagnostic = onDiagnostic || (() => {});
+    this.onMeter = onMeter || (() => {});
+
+    this.state = 'idle'; // idle | live | paused | error
+    this.targetLanguage = 'en';
+    this.voiceId = 'gemini_charon';
+    this.speed = 1.0;
+    this.style = 'calm';
+    this.lectureTitle = '';
+    this.activeBookId = null;
+
+    this.pcmFrames = [];
+    this.bufferedSec = 0;
+    this.speechFramesInBuf = 0;
+    this.quietStreak = 0;
+    this.rollingArabicContext = [];
+
+    this.queue = [];
+    this.inFlight = false;
+    this.generation = 0;
+    this.firstSpeechSentAtMs = null;
+    this.firstAudioLatencyMs = null;
+    this.totalOutputBytes = 0;
+    this.totalDecodedSamples = 0;
+    this.totalOutputSeconds = 0;
+    this.lastDestinationRms = 0;
+    this.peakDestinationRms = 0;
+
+    // Dedicated Web Audio playback graph (native sample rate + post-gain AnalyserNode)
+    this.ctx = null;
+    this.gainNode = null;
+    this.analyser = null;
+    this.timeDomainBuf = null;
+    this.volume = 1.0;
+    this.muted = false;
+    this.playbackRate = 1.0;
+    this.nextStartTime = 0;
+    this.activeSources = new Set();
+    this.isPlaying = false;
+  }
+
+  _initGraphSync() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+      this.gainNode = this.ctx.createGain();
+      this.gainNode.gain.value = this.muted ? 0 : this.volume;
+
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 256;
+      this.analyser.smoothingTimeConstant = 0.72;
+      this.timeDomainBuf = new Float32Array(this.analyser.fftSize);
+
+      this.gainNode.connect(this.analyser);
+      this.analyser.connect(this.ctx.destination);
+      this.ctx.onstatechange = () => this.onDiagnostic('audio_context', this.ctx?.state || 'closed');
+    }
+  }
+
+  unlockSync() {
+    try {
+      this._initGraphSync();
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      this.onDiagnostic('audio_context', this.ctx.state);
+      return this.ctx.state;
+    } catch {
+      return 'error';
+    }
+  }
+
+  async ensureAudioContext() {
+    this._initGraphSync();
+    if (this.ctx.state === 'suspended') {
+      await this.ctx.resume();
+    }
+    this.onDiagnostic('audio_context', this.ctx.state);
+    return this.ctx.state;
+  }
+
+  setVolume(val) {
+    const clamped = Math.max(0, Math.min(1, Number(val) || 0));
+    this.volume = clamped;
+    this._applyGain();
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    this._applyGain();
+  }
+
+  _applyGain() {
+    if (this.gainNode && this.ctx) {
+      const target = this.muted ? 0 : this.volume;
+      this.gainNode.gain.setTargetAtTime(target, this.ctx.currentTime, 0.015);
+    }
+  }
+
+  setPlaybackRate(rate) {
+    const clamped = Math.max(0.75, Math.min(1.35, Number(rate) || 1.0));
+    this.playbackRate = clamped;
+    this.speed = clamped;
+    for (const src of this.activeSources) {
+      try {
+        src.playbackRate.value = clamped;
+      } catch {}
+    }
+  }
+
+  getOutputDestinationRms() {
+    if (!this.analyser || !this.timeDomainBuf || !this.isPlaying) return 0;
+    this.analyser.getFloatTimeDomainData(this.timeDomainBuf);
+    let sq = 0;
+    for (let i = 0; i < this.timeDomainBuf.length; i += 1) {
+      sq += this.timeDomainBuf[i] * this.timeDomainBuf[i];
+    }
+    const rms = Math.sqrt(sq / this.timeDomainBuf.length);
+    this.lastDestinationRms = rms;
+    if (rms > this.peakDestinationRms) this.peakDestinationRms = rms;
+    return rms;
+  }
+
+  getFrequencyData(targetArray) {
+    if (!this.analyser || !targetArray || !this.isPlaying) return false;
+    this.analyser.getByteFrequencyData(targetArray);
+    return true;
+  }
+
+  async start({ targetLanguage, voiceId, style = 'calm', speed = 1.0, lectureTitle = '', activeBookId = null }) {
+    this.generation += 1;
+    this._resetBuffers();
+    this.flushPlayback();
+    await this.ensureAudioContext();
+
+    this.targetLanguage = targetLanguage === 'bn' ? 'bn' : 'en';
+    this.voiceId = voiceId || (this.targetLanguage === 'bn' ? 'gemini_charon' : 'gemini_charon');
+    this.style = style || 'calm';
+    this.speed = Math.max(0.75, Math.min(1.35, Number(speed) || 1.0));
+    this.playbackRate = this.speed;
+    this.lectureTitle = lectureTitle || '';
+    this.activeBookId = activeBookId || null;
+    this.rollingArabicContext = [];
+    this.firstSpeechSentAtMs = null;
+    this.firstAudioLatencyMs = null;
+    this.totalOutputBytes = 0;
+    this.totalDecodedSamples = 0;
+    this.totalOutputSeconds = 0;
+    this.lastDestinationRms = 0;
+    this.peakDestinationRms = 0;
+    this.state = 'live';
+
+    this.onStatusChange({
+      state: 'waiting',
+      detail: `Mode B ready (${this.targetLanguage.toUpperCase()} · ${this.voiceId}) — waiting for Arabic speech...`,
+    });
+    this.onDiagnostic('api_accepted', `Modular Studio ready: target=${this.targetLanguage}, male voice=${this.voiceId}`);
+  }
+
+  async stop(reason = 'Stopped') {
+    this.generation += 1;
+    this._resetBuffers();
+    this.flushPlayback();
+    this.state = 'idle';
+    this.onStatusChange({ state: 'idle', detail: reason });
+  }
+
+  async setPaused(paused) {
+    if (paused) {
+      this.state = 'paused';
+      if (this.ctx && this.ctx.state === 'running') {
+        await this.ctx.suspend();
+      }
+      this.onStatusChange({ state: 'paused', detail: 'Modular Studio paused.' });
+    } else if (this.state === 'paused') {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        await this.ctx.resume();
+      }
+      this.state = 'live';
+      this.onStatusChange({ state: 'waiting', detail: `Resumed Mode B (${this.voiceId}) — listening...` });
+    }
+  }
+
+  pushPcm16kChunk(int16Buffer, rms = 0) {
+    if (this.state !== 'live') return;
+    const bytes =
+      int16Buffer instanceof Uint8Array
+        ? int16Buffer
+        : new Uint8Array(
+            int16Buffer instanceof ArrayBuffer ? int16Buffer : int16Buffer.buffer,
+            int16Buffer.byteOffset || 0,
+            int16Buffer.byteLength
+          );
+    if (bytes.byteLength === 0) return;
+
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    const durSec = copy.byteLength / (16000 * 2);
+
+    this.pcmFrames.push(copy);
+    this.bufferedSec += durSec;
+
+    if (rms >= SPEECH_RMS_THRESHOLD) {
+      this.speechFramesInBuf += 1;
+      this.quietStreak = 0;
+      if (!this.inFlight && this.speechFramesInBuf % 6 === 0 && !this.isPlaying) {
+        this.onStatusChange({
+          state: 'buffering',
+          detail: `Buffering Arabic phrase (${this.bufferedSec.toFixed(1)}s captured)...`,
+        });
+      }
+    } else {
+      this.quietStreak += 1;
+    }
+
+    const pauseReady =
+      this.bufferedSec >= MIN_SPEECH_BUFFER_SEC &&
+      this.speechFramesInBuf >= 5 &&
+      this.quietStreak >= PAUSE_FLUSH_FRAMES;
+    const maxReady = this.bufferedSec >= MAX_SPEECH_BUFFER_SEC && this.speechFramesInBuf >= 5;
+
+    if (pauseReady || maxReady) {
+      this._enqueueBufferedChunk();
+    } else if (this.bufferedSec >= MAX_SPEECH_BUFFER_SEC && this.speechFramesInBuf < 5) {
+      this.pcmFrames = [];
+      this.bufferedSec = 0;
+      this.speechFramesInBuf = 0;
+      this.quietStreak = 0;
+    }
+  }
+
+  flushPendingSpeech() {
+    if (this.state === 'live' && this.speechFramesInBuf >= 4 && this.bufferedSec >= 1.2) {
+      this._enqueueBufferedChunk();
+    }
+  }
+
+  _resetBuffers() {
+    this.pcmFrames = [];
+    this.bufferedSec = 0;
+    this.speechFramesInBuf = 0;
+    this.quietStreak = 0;
+    this.queue = [];
+    this.inFlight = false;
+  }
+
+  _enqueueBufferedChunk() {
+    const totalBytes = this.pcmFrames.reduce((acc, f) => acc + f.byteLength, 0);
+    const merged = new Uint8Array(totalBytes);
+    let off = 0;
+    for (const f of this.pcmFrames) {
+      merged.set(f, off);
+      off += f.byteLength;
+    }
+    this.pcmFrames = [];
+    this.bufferedSec = 0;
+    this.speechFramesInBuf = 0;
+    this.quietStreak = 0;
+
+    if (this.queue.length >= 2) this.queue.shift();
+    this.queue.push(merged);
+    this._drainQueue();
+  }
+
+  async _drainQueue() {
+    if (this.inFlight || this.queue.length === 0 || this.state !== 'live') return;
+    const myGen = this.generation;
+    const pcmBytes = this.queue.shift();
+    this.inFlight = true;
+
+    if (this.firstSpeechSentAtMs === null) {
+      this.firstSpeechSentAtMs = performance.now();
+    }
+
+    this.onStatusChange({
+      state: 'buffering',
+      detail: `ASR -> Stage 2 KB -> Safety Gate -> ${this.voiceId}...`,
+    });
+
+    try {
+      const res = await this.translateChunk({
+        pcm16kBase64: bytesToBase64(pcmBytes),
+        targetLanguage: this.targetLanguage,
+        voiceId: this.voiceId,
+        speed: this.speed,
+        style: this.style,
+        activeBookId: this.activeBookId,
+        lectureTitle: this.lectureTitle,
+        rollingArabicContext: this.rollingArabicContext.slice(-4),
+      });
+
+      if (myGen !== this.generation || this.state !== 'live') return;
+
+      if (res.skippedSilent) {
+        this.onStatusChange({ state: 'waiting', detail: res.reason || 'Waiting for Arabic speech...' });
+        return;
+      }
+
+      if (res.arabic) {
+        this.rollingArabicContext.push(res.arabic);
+        if (this.rollingArabicContext.length > 8) this.rollingArabicContext.shift();
+      }
+
+      this.onResult(res);
+
+      if (res.blocked || !res.audioBase64) {
+        this.onStatusChange({
+          state: 'waiting',
+          detail: `Safety Gate held uncertain segment (${res.safety?.status || 'REVIEW'}). Original audio kept available.`,
+        });
+        return;
+      }
+
+      const wavBytes = base64ToBytes(res.audioBase64);
+      if (this.firstAudioLatencyMs === null && this.firstSpeechSentAtMs !== null) {
+        this.firstAudioLatencyMs = Math.round(performance.now() - this.firstSpeechSentAtMs);
+      }
+      this.totalOutputBytes += wavBytes.byteLength;
+
+      const decoded = await this._scheduleWavPlayback(wavBytes, myGen);
+      this.onDiagnostic('output_audio_chunk', {
+        bytes: wavBytes.byteLength,
+        samples: decoded?.samples || 0,
+        durationSec: decoded?.durationSec || 0,
+        firstAudioLatencyMs: this.firstAudioLatencyMs,
+      });
+
+      this.onStatusChange({
+        state: 'live',
+        detail: `Playing ${res.engine?.voiceId} (${res.timings?.totalMs} ms · ${(decoded?.durationSec || 0).toFixed(1)}s audio)`,
+        firstAudioLatencyMs: this.firstAudioLatencyMs,
+      });
+    } catch (err) {
+      if (myGen !== this.generation) return;
+      this.onError(`Modular pipeline error: ${err.message}`, { fatal: false });
+      this.onDiagnostic('error', err.message);
+    } finally {
+      this.inFlight = false;
+      if (myGen === this.generation && this.queue.length > 0 && this.state === 'live') {
+        this._drainQueue();
+      }
+    }
+  }
+
+  async _scheduleWavPlayback(wavUint8, myGen) {
+    await this.ensureAudioContext();
+    if (this.ctx.state !== 'running') {
+      this.onError(
+        'Browser blocked audio playback (AudioContext suspended). Click inside Dars Room to enable sound.',
+        { fatal: false }
+      );
+      return null;
+    }
+
+    const arrayBuf = wavUint8.buffer.slice(wavUint8.byteOffset, wavUint8.byteOffset + wavUint8.byteLength);
+    const audioBuffer = await this.ctx.decodeAudioData(arrayBuf);
+    if (myGen !== this.generation) return null;
+
+    const now = this.ctx.currentTime;
+    const startAt = this.nextStartTime > now + 0.02 ? this.nextStartTime : now + INITIAL_LEAD_SEC;
+    const src = this.ctx.createBufferSource();
+    src.buffer = audioBuffer;
+    src.playbackRate.value = this.playbackRate;
+    src.connect(this.gainNode);
+    this.activeSources.add(src);
+
+    const ch = audioBuffer.getChannelData(0);
+    let sq = 0;
+    const stride = Math.max(1, Math.floor(ch.length / 4000));
+    let cnt = 0;
+    for (let i = 0; i < ch.length; i += stride) {
+      sq += ch[i] * ch[i];
+      cnt += 1;
+    }
+    const rms = cnt ? Math.sqrt(sq / cnt) : 0;
+
+    this.totalDecodedSamples += audioBuffer.length;
+    const effectiveDur = audioBuffer.duration / this.playbackRate;
+    this.totalOutputSeconds += effectiveDur;
+
+    if (!this.isPlaying) {
+      this.isPlaying = true;
+      this.onSpeakingChange(true);
+      this.onPlaybackStarted(
+        `Modular male voice playing (${this.voiceId}, ${effectiveDur.toFixed(1)}s, ${audioBuffer.length.toLocaleString()} samples)`
+      );
+    }
+    this.onMeter(rms);
+
+    src.onended = () => {
+      src.disconnect();
+      this.activeSources.delete(src);
+      if (this.activeSources.size === 0) {
+        this.isPlaying = false;
+        this.lastDestinationRms = 0;
+        this.onMeter(0);
+        this.onSpeakingChange(false);
+        this.onPlaybackCompleted(`Modular audio finished (${this.totalOutputSeconds.toFixed(1)}s played)`);
+      }
+    };
+
+    src.start(startAt);
+    this.nextStartTime = startAt + effectiveDur;
+    return { samples: audioBuffer.length, durationSec: effectiveDur, rms };
+  }
+
+  flushPlayback() {
+    for (const src of this.activeSources) {
+      try {
+        src.onended = null;
+        src.stop(0);
+        src.disconnect();
+      } catch {}
+    }
+    this.activeSources.clear();
+    this.nextStartTime = 0;
+    if (this.isPlaying) {
+      this.isPlaying = false;
+      this.lastDestinationRms = 0;
+      this.onMeter(0);
+      this.onSpeakingChange(false);
+    }
+  }
+}

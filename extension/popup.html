@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>DarsVoice Extension</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="ext-header">
+    <div class="ext-brand">
+      <img src="icons/icon-48.png" alt="" width="28" height="28">
+      <div>
+        <h1>DarsVoice</h1>
+        <p class="ext-sub">YouTube Lecture Voice Translator</p>
+      </div>
+    </div>
+    <span id="ext-status-pill" class="pill" data-state="idle">Idle</span>
+  </header>
+
+  <main class="ext-main">
+    <section id="ext-error-box" class="alert-box" role="alert" hidden>
+      <p id="ext-error-text"></p>
+    </section>
+
+    <section class="tab-card">
+      <span class="label-sm">Active Tab</span>
+      <p id="active-tab-title" class="tab-title">Checking current tab...</p>
+      <p class="consent-note">
+        Consent-based capture: DarsVoice only captures tab audio after you click Start, preserves normal YouTube playback, and stops completely when you click Stop.
+      </p>
+    </section>
+
+    <div class="field-grid">
+      <div class="field">
+        <label for="ext-lang" class="label-sm">Translate Arabic Into</label>
+        <select id="ext-lang">
+          <option value="en">English (Spoken)</option>
+          <option value="bn">বাংলা — Bengali (Spoken)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="ext-voice" class="label-sm">Male AI Narrator Voice</label>
+        <select id="ext-voice">
+          <option value="auto">Match Lecturer (Male Scholar Default)</option>
+          <option value="Charon">Charon (Calm Deep Male)</option>
+          <option value="Orus">Orus (Firm Authoritative Male)</option>
+          <option value="Alnilam">Alnilam (Steady Measured Male)</option>
+          <option value="Fenrir">Fenrir (Clear Resonant Male)</option>
+          <option value="Puck">Puck (Clear Neutral Male)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="mix-card">
+      <div class="mix-row">
+        <div class="mix-head">
+          <label for="ext-trans-vol">Translated Voice</label>
+          <div class="mix-right">
+            <output id="ext-trans-vol-val" for="ext-trans-vol">100%</output>
+            <button type="button" id="ext-mute-trans-btn" class="btn-mini">Mute</button>
+          </div>
+        </div>
+        <input type="range" id="ext-trans-vol" min="0" max="100" value="100">
+      </div>
+
+      <div class="mix-row">
+        <div class="mix-head">
+          <label for="ext-orig-vol">Original Arabic (Auto-Ducked)</label>
+          <div class="mix-right">
+            <output id="ext-orig-vol-val" for="ext-orig-vol">5%</output>
+            <button type="button" id="ext-mute-btn" class="btn-mini">Mute</button>
+          </div>
+        </div>
+        <input type="range" id="ext-orig-vol" min="0" max="100" value="5">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="ext-server" class="label-sm">Translation Backend</label>
+      <select id="ext-server">
+        <option value="https://darsvoice-api.bayan-studio.workers.dev">Cloud (darsvoice.pages.dev API)</option>
+        <option value="http://127.0.0.1:3000">Local Server (127.0.0.1:3000)</option>
+      </select>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" id="ext-toggle-btn" class="btn-primary" data-active="false">
+        Translate This YouTube Tab
+      </button>
+      <button type="button" id="ext-pause-btn" class="btn-secondary" hidden>
+        Pause
+      </button>
+    </div>
+
+    <p id="ext-detail-line" class="detail-line">Uses DarsVoice Cloud API or your local server.</p>
+    <p id="ext-quota-line" class="quota-line" hidden></p>
+  </main>
+
+  <footer class="ext-footer">
+    <a id="open-studio-link" href="https://darsvoice.pages.dev/dars-room" target="_blank" rel="noopener noreferrer">Open Dars Room</a>
+    <span>$0 Free Forever</span>
+  </footer>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

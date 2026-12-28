@@ -1,0 +1,24 @@
+name = "darsvoice-api"
+main = "src/index.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+PRODUCTION_ORIGIN = "https://darsvoice.pages.dev"
+PAGES_PROJECT_SLUG = "darsvoice"
+GEMINI_TRANSLATE_MODEL = "gemini-4-live-translate"
+GEMINI_MODULAR_MODEL = "gemini-3.5-flash-lite"
+GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts"
+DAILY_SESSION_LIMIT = "40"
+DAILY_MINUTES_LIMIT = "180"
+FREE_TIER_TPM_LIMIT = "20000"
+EPHEMERAL_TOKEN_TTL_MINUTES = "30"
+IP_TOKENS_PER_HOUR = "12"
+IP_CHUNKS_PER_HOUR = "120"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "darsvoice-db"
+database_id = "33307b28-c293-41c6-9b8a-f9e9c40d1e88"
+migrations_dir = "migrations"

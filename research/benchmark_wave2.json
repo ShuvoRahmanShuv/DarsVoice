@@ -1,0 +1,2552 @@
+{
+  "schema_version": "1.0.0",
+  "campaign": "DarsVoice Wave 2 — Qwen3-8B Bengali/English Translation, Open TTS & 5-Min Whisper Chunking",
+  "executed_utc": "2026-12-27T11:43:37Z",
+  "provider": "colab (Google Colab Free Tier — Tesla T4, 14.56 GB VRAM, 12.67 GB RAM)",
+  "budget_and_quota": {
+    "cost_usd": 0.0,
+    "ccu_before": 0.0,
+    "ccu_after": 0.0,
+    "runtime_disconnected_and_deleted": true,
+    "resumed_from_checkpoint": "test-artifacts/darsvoice_ckpt_gpu3.zip",
+    "skipped_completed_tasks": [
+      "kb_retrieval",
+      "asr_cohere_nano",
+      "asr_whisper_turbo",
+      "mt_qwen3_4b_4bit"
+    ],
+    "exported_checkpoint": "test-artifacts/darsvoice_ckpt_wave2.zip",
+    "total_wave2_runtime_sec": 1131.7
+  },
+  "hardware_snapshot": {
+    "gpu_name": "Tesla T4",
+    "vram_gb": 14.56,
+    "cuda_version": "13.0",
+    "ram_gb": 12.67,
+    "pytorch_version": "2.14.1+cu130",
+    "software_versions": {
+      "torch": "2.14.1+cu130",
+      "transformers": "5.27.1",
+      "accelerate": "1.16.0",
+      "bitsandbytes": "0.51.0",
+      "faster_whisper": null,
+      "onnxruntime": "1.32.0",
+      "piper": "installed"
+    },
+    "python": "3.13.18",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39"
+  },
+  "wave1_comparison_qwen3_4b": {
+    "peak_vram_gb": 2.826,
+    "modes": {
+      "baseline_en": {
+        "avg_latency_sec": 6.979,
+        "avg_term_recall": 0.8049,
+        "segments_with_anomalies": 0
+      },
+      "baseline_bn": {
+        "avg_latency_sec": 23.644,
+        "avg_term_recall": 0.0804,
+        "segments_with_anomalies": 3
+      },
+      "kb_grounded_en": {
+        "avg_latency_sec": 7.3,
+        "avg_term_recall": 0.854,
+        "segments_with_anomalies": 0
+      },
+      "kb_grounded_bn": {
+        "avg_latency_sec": 23.829,
+        "avg_term_recall": 0.4683,
+        "segments_with_anomalies": 2
+      }
+    }
+  },
+  "experiment_1_qwen3_8b_4bit": {
+    "task": "mt_qwen3_8b_4bit_wave2",
+    "status": "completed",
+    "provider": "colab",
+    "timestamp_utc": "2026-12-27T11:43:37Z",
+    "random_seed": 42,
+    "model_config": {
+      "model_id": "Qwen/Qwen3-8B",
+      "quant": "nf4_4bit_fp16_compute",
+      "batch_size": 1,
+      "kb_top_k": 10,
+      "enable_thinking": false,
+      "max_new_tokens": 384,
+      "decoding_configs": [
+        "config_a_greedy_rp108",
+        "config_b_lowtemp_rp112_ngram4"
+      ],
+      "license": "Apache-2.0",
+      "gpu_required": true
+    },
+    "runtime_duration_sec": 969.177,
+    "gpu_utilization_before": {
+      "gpu_count": 1,
+      "avg_utilization_pct": 0.0,
+      "devices": [
+        {
+          "index": 0,
+          "name": "Tesla T4",
+          "utilization_gpu_pct": 0.0,
+          "memory_used_mb": 3.0,
+          "memory_total_mb": 15360.0,
+          "temperature_c": 34.0
+        }
+      ]
+    },
+    "gpu_utilization_after": {
+      "gpu_count": 1,
+      "avg_utilization_pct": 57.0,
+      "devices": [
+        {
+          "index": 0,
+          "name": "Tesla T4",
+          "utilization_gpu_pct": 57.0,
+          "memory_used_mb": 235.0,
+          "memory_total_mb": 15360.0,
+          "temperature_c": 76.0
+        }
+      ]
+    },
+    "model_loading_sec": 348.08,
+    "inference_speed": {
+      "config_a_greedy_rp108": {
+        "en": 7.95,
+        "bn": 8.59
+      },
+      "config_b_lowtemp_rp112_ngram4": {
+        "en": 8.14,
+        "bn": 8.48
+      }
+    },
+    "peak_vram_gb": 6.188,
+    "cleanup_note": "Cleared Python GC and CUDA cache (if present). Record Colab CCU_AFTER and click 'Runtime -> Disconnect and delete runtime' once finished.",
+    "experiment_results": {
+      "model_id": "Qwen/Qwen3-8B",
+      "license": "Apache-2.0",
+      "quant": "nf4_4bit_fp16_compute_double_quant",
+      "batch_size": 1,
+      "enable_thinking": false,
+      "kb_top_k": 10,
+      "max_new_tokens": 384,
+      "device": "cuda",
+      "status": "ok",
+      "configs": {
+        "config_a_greedy_rp108": {
+          "description": "Deterministic greedy + repetition_penalty=1.08 + top_k=10 Stage 2 KB",
+          "gen_kwargs": {
+            "do_sample": false,
+            "repetition_penalty": 1.08,
+            "max_new_tokens": 384
+          },
+          "languages": {
+            "en": {
+              "avg_ttft_sec": 1.144,
+              "avg_latency_sec": 8.744,
+              "avg_tokens_per_sec": 7.95,
+              "avg_term_recall": 0.9415,
+              "scholar_name_recall": 1.0,
+              "scholar_names_hits": "11/11",
+              "quran_51_56_passed": true,
+              "segments_with_repetition_loops": 0,
+              "segments_with_anomalies": 0,
+              "segments_hit_token_cap": 0,
+              "segments": [
+                {
+                  "id": "seg_01_tawheed_shirk_quran",
+                  "category": "Classical Aqidah + Quranic Quotation",
+                  "input_tokens": 363,
+                  "output_tokens": 66,
+                  "ttft_sec": 5.365,
+                  "latency_sec": 13.239,
+                  "tokens_per_sec": 4.99,
+                  "hit_token_cap": false,
+                  "output": "So the greatest command that Allah has given is Tawheed, which is to devote worship exclusively to Allah. Allah, the Almighty, says: \"And I did not create the jinn and mankind except to worship Me.\" And the greatest thing that Allah has forbidden is Shirk, which is calling upon others along with Him.",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": null,
+                  "quran_fidelity": {
+                    "passed": true,
+                    "has_jinn": true,
+                    "has_mankind": true,
+                    "has_worship_me": true,
+                    "pronoun_corrupted": false
+                  },
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_02_wasitiyyah_attributes",
+                  "category": "Aqidah Technical Terms",
+                  "input_tokens": 486,
+                  "output_tokens": 46,
+                  "ttft_sec": 0.536,
+                  "latency_sec": 5.371,
+                  "tokens_per_sec": 8.56,
+                  "hit_token_cap": false,
+                  "output": "The methodology of Ahl al-Sunnah wal-Jama'ah in the tawheed of Allah's Names and Attributes is affirming what Allah has affirmed for Himself without alteration, denial, metaphorical interpretation, or representation.",
+                  "term_recall": 0.8,
+                  "missed_terms": [
+                    [
+                      "distortion",
+                      "tahrif"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_03_hadith_niyyat",
+                  "category": "Hadith Quotation + Grading",
+                  "input_tokens": 449,
+                  "output_tokens": 75,
+                  "ttft_sec": 0.529,
+                  "latency_sec": 9.232,
+                  "tokens_per_sec": 8.12,
+                  "hit_token_cap": false,
+                  "output": "Imam al-Bukhari and Imam Muslim have reported in the Two Sahihs from 'Umar bin al-Khattab, may Allah be pleased with him, that the Prophet, may Allah's peace and blessings be upon him, said: \"Actions are judged only by intentions, and every person shall have only what they intended.\" This hadith is agreed upon.",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": {
+                    "hits": 3,
+                    "total": 3,
+                    "recall": 1.0,
+                    "missed": []
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_04_hadith_bidah",
+                  "category": "Manhaj + Hadith Quotation",
+                  "input_tokens": 477,
+                  "output_tokens": 70,
+                  "ttft_sec": 0.551,
+                  "latency_sec": 8.512,
+                  "tokens_per_sec": 8.22,
+                  "hit_token_cap": false,
+                  "output": "The acceptance of good deeds depends on two conditions: sincerity to Allah and following the Messenger, may Allah's peace and blessings be upon him. For he said in an authentic hadith: \"Whoever introduces into this matter of ours something that does not belong to it, it will be rejected.\" In this there is a severe warning against religious innovation.",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_05_mustalah_hadith",
+                  "category": "Mustalah al-Hadith",
+                  "input_tokens": 476,
+                  "output_tokens": 53,
+                  "ttft_sec": 0.553,
+                  "latency_sec": 6.338,
+                  "tokens_per_sec": 8.36,
+                  "hit_token_cap": false,
+                  "output": "Al-Hafiz Ibn Hajar al-'Asqalani said in Nuzhat al-Nazar: The authentic hadith is one whose chain of transmission connects the reliable narrator to the Companion without any defect or weakness, unlike the weak or fabricated hadith.",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": {
+                    "hits": 1,
+                    "total": 1,
+                    "recall": 1.0,
+                    "missed": []
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_06_fiqh_usul",
+                  "category": "Fiqh + Usul al-Fiqh",
+                  "input_tokens": 411,
+                  "output_tokens": 66,
+                  "ttft_sec": 0.513,
+                  "latency_sec": 8.193,
+                  "tokens_per_sec": 8.06,
+                  "hit_token_cap": false,
+                  "output": "The rulings of obligation are five: obligatory, recommended, permissible, disliked, and forbidden. The scholars of usul distinguished between condition (shart) and pillar (rukn); the condition is outside the nature of worship, while the pillar is included within it. This is established by consensus, and there is evidence for it.",
+                  "term_recall": 0.8571,
+                  "missed_terms": [
+                    [
+                      "prohibited",
+                      "haram"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_07_scholars_books",
+                  "category": "Scholar Names + Classical Books",
+                  "input_tokens": 451,
+                  "output_tokens": 101,
+                  "ttft_sec": 0.551,
+                  "latency_sec": 11.857,
+                  "tokens_per_sec": 8.52,
+                  "hit_token_cap": false,
+                  "output": "The author, may Allah have mercy on him, in the book of Tawhid, and the righteous predecessors such as Imam Ahmad ibn Hanbal, Imam al-Barbahari in Explanation of the Sunnah, Imam al-Ajurri in Al-Shari'ah, Imam al-Lalaka'i, Shaykh al-Islam Ibn Taymiyyah, Ibn al-Qayyim, and Hafiz Ibn Rajab in The Compendium of Knowledge and Wisdom, have affirmed this.",
+                  "term_recall": 0.875,
+                  "missed_terms": [
+                    [
+                      "kitab al-tawheed",
+                      "book of tawheed",
+                      "book of monotheism"
+                    ]
+                  ],
+                  "scholar_eval": {
+                    "hits": 7,
+                    "total": 7,
+                    "recall": 1.0,
+                    "missed": []
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_08_ikhtilaf_scholarly_cues",
+                  "category": "Complex Classical Grammar + Scholarly Nuance",
+                  "input_tokens": 443,
+                  "output_tokens": 63,
+                  "ttft_sec": 0.552,
+                  "latency_sec": 7.211,
+                  "tokens_per_sec": 8.74,
+                  "hit_token_cap": false,
+                  "output": "As for what follows, there is a difference of opinion among the scholars, and the preponderant scholarly view held by the majority of scholars, supported by strong textual evidence, is that it is obligatory. It is not appropriate for the learner to be biased or to engage in blind following, and Allah knows best.",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                }
+              ]
+            },
+            "bn": {
+              "avg_ttft_sec": 1.284,
+              "avg_latency_sec": 29.555,
+              "avg_tokens_per_sec": 8.59,
+              "avg_term_recall": 0.8031,
+              "scholar_name_recall": 0.8182,
+              "scholar_names_hits": "9/11",
+              "quran_51_56_passed": true,
+              "segments_with_repetition_loops": 0,
+              "segments_with_anomalies": 0,
+              "segments_hit_token_cap": 0,
+              "segments": [
+                {
+                  "id": "seg_01_tawheed_shirk_quran",
+                  "category": "Classical Aqidah + Quranic Quotation",
+                  "input_tokens": 724,
+                  "output_tokens": 240,
+                  "ttft_sec": 0.89,
+                  "latency_sec": 27.555,
+                  "tokens_per_sec": 8.71,
+                  "hit_token_cap": false,
+                  "output": "তাহার প্রধানতম আদেশ হচ্ছে তাওহীদ, অর্থাৎ আল্লাহ আয্‌যা ওয়া জাল্লা কে একমাত্র ইবাদত করা। আল্লাহ বলেছেন, আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি। আর আল্লাহ প্রধানতম নিষেধ করেছেন শিরক, অর্থাৎ আল্লাহর সাথে অন্যকে ডাকা।",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": null,
+                  "quran_fidelity": {
+                    "passed": true,
+                    "has_jinn": true,
+                    "has_mankind": true,
+                    "has_worship_me": true
+                  },
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_02_wasitiyyah_attributes",
+                  "category": "Aqidah Technical Terms",
+                  "input_tokens": 989,
+                  "output_tokens": 169,
+                  "ttft_sec": 1.356,
+                  "latency_sec": 20.666,
+                  "tokens_per_sec": 8.18,
+                  "hit_token_cap": false,
+                  "output": "এবং আহলুস সুন্নাহ ওয়াল জামাআহ এর মানহাজ হচ্ছে আল্লাহ প্রতিপাদিত নাম ও গুণাবলীর প্রমাণ করা, কোন বিস্তার বা কোন অপসারণ ছাড়া, কোন অনুপাত বা কোন চিত্রণ ছাড়া।",
+                  "term_recall": 0.6,
+                  "missed_terms": [
+                    [
+                      "তাহরীফ",
+                      "বিকৃতি"
+                    ],
+                    [
+                      "তা'তীল",
+                      "অস্বীকার"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_03_hadith_niyyat",
+                  "category": "Hadith Quotation + Grading",
+                  "input_tokens": 894,
+                  "output_tokens": 277,
+                  "ttft_sec": 1.282,
+                  "latency_sec": 31.451,
+                  "tokens_per_sec": 8.81,
+                  "hit_token_cap": false,
+                  "output": "এবং ইমাম বুখারী এবং ইমাম মুসলিম সহীহাইন-এ ওমর ইবনে খতাব রাদিয়াল্লাহু আনহু থেকে বর্ণনা করেন যে নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম বলেছিলেন, নিশ্চয়ই সকল আমল নিয়তের উপর নির্ভরশীল, আর প্রত্যেক ব্যক্তি তাই পাবে যা সে নিয়ত করেছে, এটি মুত্তাফাকুন আলাইহি হাদীস।",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": {
+                    "hits": 3,
+                    "total": 3,
+                    "recall": 1.0,
+                    "missed": []
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_04_hadith_bidah",
+                  "category": "Manhaj + Hadith Quotation",
+                  "input_tokens": 943,
+                  "output_tokens": 298,
+                  "ttft_sec": 1.427,
+                  "latency_sec": 34.763,
+                  "tokens_per_sec": 8.57,
+                  "hit_token_cap": false,
+                  "output": "অতএব গৃহীত কাজ সৎ হওয়ার শর্ত দুটি আছে: ইখলাস আল্লাহর জন্য এবং নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লামের অনুসরণ। কারণ তাঁর সহীহ হাদীসে বলেছেন: যে ব্যক্তি আমাদের এই দ্বীনের মধ্যে নতুন কিছু উদ্ভাবন করবে যা এর অন্তর্ভুক্ত নয়, তা প্রত্যাখ্যাত হবে। এখানে বিদআতের মোক্তার সতর্ক করা হয়েছে।",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_05_mustalah_hadith",
+                  "category": "Mustalah al-Hadith",
+                  "input_tokens": 957,
+                  "output_tokens": 234,
+                  "ttft_sec": 1.451,
+                  "latency_sec": 27.845,
+                  "tokens_per_sec": 8.4,
+                  "hit_token_cap": false,
+                  "output": "আল-হাফিজ ইবনু হাজার আল-আসকালানী 'নুযহাতুন নাযার' গ্রন্থে বলেছেন: সহীহ হাদীস হল ঐ হাদীস যার ইস্তেমাল সঠিক ও নিরপেক্ষ ব্যক্তি থেকে অপর নিরপেক্ষ ব্যক্তি পর্যন্ত চলে আসে কোন ভুল বা কারণ ছাড়া। এর বিপরীত হল যঈফ বা মাওযূ হাদীস।",
+                  "term_recall": 0.8,
+                  "missed_terms": [
+                    [
+                      "সনদ",
+                      "ইসনাদ"
+                    ]
+                  ],
+                  "scholar_eval": {
+                    "hits": 1,
+                    "total": 1,
+                    "recall": 1.0,
+                    "missed": []
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_06_fiqh_usul",
+                  "category": "Fiqh + Usul al-Fiqh",
+                  "input_tokens": 815,
+                  "output_tokens": 243,
+                  "ttft_sec": 1.255,
+                  "latency_sec": 28.084,
+                  "tokens_per_sec": 8.65,
+                  "hit_token_cap": false,
+                  "output": "ইবাদতের তাকলীফী নির্ণয় পাঁচ ধরনের: ওয়াজিব, মুস্তাহাব, মুবাহ, মাকরূহ ও হারাম। আল-উসূলের বিশেষজ্ঞরা শর্ত ও রুকনের মধ্যে পার্থক্য করে। শর্ত ইবাদতের মাহিয়ত বাহ্যিক এবং রুকন তার মাহিয়তের অভ্যন্তরীণ অংশ। এটি সকলের ইজমা এবং দলীল।",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_07_scholars_books",
+                  "category": "Scholar Names + Classical Books",
+                  "input_tokens": 848,
+                  "output_tokens": 348,
+                  "ttft_sec": 1.342,
+                  "latency_sec": 40.29,
+                  "tokens_per_sec": 8.64,
+                  "hit_token_cap": false,
+                  "output": "গ্রন্থকার রাহিমাহুল্লাহ বলেন তাঁর গ্রন্থ 'তওহিদ' এ এটি ঘোষণা করেছেন। সৎকর্মশীল পূর্বসূরীগণ এটি স্বীকৃত করেছেন, যেমন ইমাম আহমাদ ইবনু হানbal, ইমাম বারবাহারী শারহুস সুন্নাহ এ এবং ইমাম আজুররী আশ-শারীআহ এ এবং ইমাম লালাকাঈ, শাইখুল ইসলাম ইবনু তাইমিয়্যাহ, ইবনু কায়েম এবং হাফিজ ইবনু রাজব জামিউল উলূম ওয়াল হিকাম এ এটি ঘোষণা করেছেন।",
+                  "term_recall": 0.625,
+                  "missed_terms": [
+                    [
+                      "কিতাবুত তাওহীদ"
+                    ],
+                    [
+                      "ইবনুল কাইয়্যিম",
+                      "ইবনুল কায়্যিম"
+                    ],
+                    [
+                      "ইবনু রজব",
+                      "ইবনে রজব"
+                    ]
+                  ],
+                  "scholar_eval": {
+                    "hits": 5,
+                    "total": 7,
+                    "recall": 0.7143,
+                    "missed": [
+                      [
+                        "ইবনুল কাইয়্যিম",
+                        "ইবনুল কায়্যিম",
+                        "ইবনুল কাইয়িম",
+                        "ইবনে কাইয়িম"
+                      ],
+                      [
+                        "ইবনু রজব",
+                        "ইবনে রজব"
+                      ]
+                    ]
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_08_ikhtilaf_scholarly_cues",
+                  "category": "Complex Classical Grammar + Scholarly Nuance",
+                  "input_tokens": 810,
+                  "output_tokens": 225,
+                  "ttft_sec": 1.272,
+                  "latency_sec": 25.784,
+                  "tokens_per_sec": 8.73,
+                  "hit_token_cap": false,
+                  "output": "অতঃপর, এ বিষয়ে আলেমগণের মধ্যে বিরোধ রয়েছে। অধিকতর শক্তিশালী ও প্রমাণ সমর্থিত মত হল অপরাধ অপরাধ হওয়া অপরাধ। শিক্ষার্থী আপন মত অনুসরণ করা বা অনুমান ছাড়া কারো মত অনুসরণ করা উচিত নয়। এবং আল্লাহই সর্বাধিক জ্ঞাত।",
+                  "term_recall": 0.4,
+                  "missed_terms": [
+                    [
+                      "মতভেদ",
+                      "ইখতিলাফ"
+                    ],
+                    [
+                      "জুমহুর",
+                      "অধিকাংশ"
+                    ],
+                    [
+                      "তাকলীদ",
+                      "অন্ধ অনুসরণ"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                }
+              ]
+            }
+          }
+        },
+        "config_b_lowtemp_rp112_ngram4": {
+          "description": "Low-temp sampling (temp=0.25, top_p=0.90) + repetition_penalty=1.12 + no_repeat_ngram_size=4 + top_k=10 Stage 2 KB",
+          "gen_kwargs": {
+            "do_sample": true,
+            "temperature": 0.25,
+            "top_p": 0.9,
+            "repetition_penalty": 1.12,
+            "no_repeat_ngram_size": 4,
+            "max_new_tokens": 384
+          },
+          "languages": {
+            "en": {
+              "avg_ttft_sec": 0.71,
+              "avg_latency_sec": 8.44,
+              "avg_tokens_per_sec": 8.14,
+              "avg_term_recall": 0.8384,
+              "scholar_name_recall": 0.6364,
+              "scholar_names_hits": "7/11",
+              "quran_51_56_passed": true,
+              "segments_with_repetition_loops": 0,
+              "segments_with_anomalies": 1,
+              "segments_hit_token_cap": 0,
+              "segments": [
+                {
+                  "id": "seg_01_tawheed_shirk_quran",
+                  "category": "Classical Aqidah + Quranic Quotation",
+                  "input_tokens": 363,
+                  "output_tokens": 69,
+                  "ttft_sec": 0.713,
+                  "latency_sec": 8.277,
+                  "tokens_per_sec": 8.34,
+                  "hit_token_cap": false,
+                  "output": "So the greatest command that Allah has given is Tawheed, which is to devote all acts of worship exclusively to Allah. Allah, the Almighty, says: \"And I did not创造 the jinn và mankind except to Worship Me.\" And the greatest thing that Allah has forbidden is Shirk, which is calling upon others along with Him.",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": null,
+                  "quran_fidelity": {
+                    "passed": true,
+                    "has_jinn": true,
+                    "has_mankind": true,
+                    "has_worship_me": true,
+                    "pronoun_corrupted": false
+                  },
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_02_wasitiyyah_attributes",
+                  "category": "Aqidah Technical Terms",
+                  "input_tokens": 487,
+                  "output_tokens": 46,
+                  "ttft_sec": 0.727,
+                  "latency_sec": 6.165,
+                  "tokens_per_sec": 7.46,
+                  "hit_token_cap": false,
+                  "output": "The methodology of Ahl as-Sunnah wa al-Jama' ah in the tawheed of the Names and Attributes is affirming what Allah has affirmed for Himself without alteration, denial, metaphorical interpretation, or representation.",
+                  "term_recall": 0.8,
+                  "missed_terms": [
+                    [
+                      "distortion",
+                      "tahrif"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_03_hadith_niyyat",
+                  "category": "Hadith Quotation + Grading",
+                  "input_tokens": 449,
+                  "output_tokens": 82,
+                  "ttft_sec": 0.706,
+                  "latency_sec": 9.461,
+                  "tokens_per_sec": 8.67,
+                  "hit_token_cap": false,
+                  "output": "Imam al-Bukhārī and Imam Muslim have reported in the Two Saḥihs from 'Umar ibn al-Khattāb, may Allah be please with him, that the Prophet, may Allah'speace and blessings beupon him, said: \"Actions are judged onlyby intentions, andevery person shallhaveonlywhattheyintended.\" This hadith is agreed upon.",
+                  "term_recall": 0.75,
+                  "missed_terms": [
+                    [
+                      "bukhari"
+                    ]
+                  ],
+                  "scholar_eval": {
+                    "hits": 2,
+                    "total": 3,
+                    "recall": 0.6667,
+                    "missed": [
+                      [
+                        "bukhari"
+                      ]
+                    ]
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_04_hadith_bidah",
+                  "category": "Manhaj + Hadith Quotation",
+                  "input_tokens": 483,
+                  "output_tokens": 69,
+                  "ttft_sec": 0.73,
+                  "latency_sec": 8.727,
+                  "tokens_per_sec": 7.91,
+                  "hit_token_cap": false,
+                  "output": "The acceptance of good deeds depends on two conditions: sincerity to Allah and following the Messenger, may Allah’s peace and blessings\tbe upon him. For he said in an authentic hadith: \"Whoever introduces into this affair of ours something that does\tnot belong to it will have it rejected.\" In this there is a severe warning against religious innovation.",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_05_mustalah_hadith",
+                  "category": "Mustalah al-Hadith",
+                  "input_tokens": 475,
+                  "output_tokens": 54,
+                  "ttft_sec": 0.718,
+                  "latency_sec": 6.873,
+                  "tokens_per_sec": 7.86,
+                  "hit_token_cap": false,
+                  "output": "Al-Hafiz ibn Hajar al-Asqalани said in Nuzhat an-Nazar: The authentic hadith is one whose chain of transmission connects the reliable narrator to the Companion without any defect or weakness, unlike the weak or fabricated hadith.",
+                  "term_recall": 1.0,
+                  "missed_terms": [],
+                  "scholar_eval": {
+                    "hits": 1,
+                    "total": 1,
+                    "recall": 1.0,
+                    "missed": []
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_06_fiqh_usul",
+                  "category": "Fiqh + Usul al-Fiqh",
+                  "input_tokens": 412,
+                  "output_tokens": 66,
+                  "ttft_sec": 0.676,
+                  "latency_sec": 7.684,
+                  "tokens_per_sec": 8.59,
+                  "hit_token_cap": false,
+                  "output": "The rulings of obligation are five: obligatory, recommended, permissible, disliked, and forbidden. The scholars of usul distinguished between condition (shard) and pillar ('rkn); the condition is outside the nature of worship, while the pillar is included within it. This is established by consensus, and there is evidence for it.",
+                  "term_recall": 0.8571,
+                  "missed_terms": [
+                    [
+                      "prohibited",
+                      "haram"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_07_scholars_books",
+                  "category": "Scholar Names + Classical Books",
+                  "input_tokens": 451,
+                  "output_tokens": 105,
+                  "ttft_sec": 0.706,
+                  "latency_sec": 12.312,
+                  "tokens_per_sec": 8.53,
+                  "hit_token_cap": false,
+                  "output": "The author, may Allahu ta'ala have mercy upon him, in the book of Tawhid, and the scholars of the righteous predecessors such as Imam Ahmad ibن Hanbal, Imam al-BarBahari in Explanation of theSunnah, Imam al-Ajurry in Al-Shari`ah, Imam al-Lalkai, Shaykh al-Islaam Ibn Taymiiya, Ibn al-Qayyim, and Hafiz Ibn Rajab in Compendium Of Knowledge AndWisdom.",
+                  "term_recall": 0.5,
+                  "missed_terms": [
+                    [
+                      "kitab al-tawheed",
+                      "book of tawheed",
+                      "book of monotheism"
+                    ],
+                    [
+                      "ajurri"
+                    ],
+                    [
+                      "lalaka"
+                    ],
+                    [
+                      "ibn taymiyyah"
+                    ]
+                  ],
+                  "scholar_eval": {
+                    "hits": 4,
+                    "total": 7,
+                    "recall": 0.5714,
+                    "missed": [
+                      [
+                        "ajurri"
+                      ],
+                      [
+                        "lalaka"
+                      ],
+                      [
+                        "ibn taymiyyah",
+                        "ibn taymiyya"
+                      ]
+                    ]
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": [
+                    "UNTRANSLATED_ARABIC_SCRIPT_LEAK"
+                  ]
+                },
+                {
+                  "id": "seg_08_ikhtilaf_scholarly_cues",
+                  "category": "Complex Classical Grammar + Scholarly Nuance",
+                  "input_tokens": 448,
+                  "output_tokens": 62,
+                  "ttft_sec": 0.705,
+                  "latency_sec": 8.022,
+                  "tokens_per_sec": 7.73,
+                  "hit_token_cap": false,
+                  "output": "As for what follows, there is disagreement among scholars regarding this matter. The preponderant view held by the majority of学者 is that it is obligatory, and there is strong textual evidence supporting this. It is not appropriate for the learner to be dogmatic or engage in blind following, and Allah knowsbest.",
+                  "term_recall": 0.8,
+                  "missed_terms": [
+                    [
+                      "allah knows best"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                }
+              ]
+            },
+            "bn": {
+              "avg_ttft_sec": 1.357,
+              "avg_latency_sec": 30.634,
+              "avg_tokens_per_sec": 8.48,
+              "avg_term_recall": 0.025,
+              "scholar_name_recall": 0.0,
+              "scholar_names_hits": "0/11",
+              "quran_51_56_passed": false,
+              "segments_with_repetition_loops": 0,
+              "segments_with_anomalies": 0,
+              "segments_hit_token_cap": 1,
+              "segments": [
+                {
+                  "id": "seg_01_tawheed_shirk_quran",
+                  "category": "Classical Aqidah + Quranic Quotation",
+                  "input_tokens": 724,
+                  "output_tokens": 280,
+                  "ttft_sec": 1.112,
+                  "latency_sec": 32.35,
+                  "tokens_per_sec": 8.66,
+                  "hit_token_cap": false,
+                  "output": "তাহার চেয়ে আলাহ সম্পূর্ণ ভাবে ইব্দাত কার্য সমাধান করতে বলা হয়। তিঁহার বাণীতে আছে, 'আর আলিখত জিঙ ও ইনস কে কখনও কখুন কেযঃ ইবদত কাজ করবার কাছাকাছি তৈয়ি কৰা হইয় ছে। আর  আলহার  সবচেয঩ বাঞ্ছা করিয঩ শিৱক হইতে নিষেধ কর। এবং শিিক হল আললাহর  সাদৃশ্য বাদ অন্য একজন কর ডাকা।",
+                  "term_recall": 0.0,
+                  "missed_terms": [
+                    [
+                      "তাওহীদ",
+                      "একত্ববাদ"
+                    ],
+                    [
+                      "ইবাদত"
+                    ],
+                    [
+                      "জিন"
+                    ],
+                    [
+                      "শিরক"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": {
+                    "passed": false,
+                    "has_jinn": false,
+                    "has_mankind": false,
+                    "has_worship_me": false
+                  },
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_02_wasitiyyah_attributes",
+                  "category": "Aqidah Technical Terms",
+                  "input_tokens": 997,
+                  "output_tokens": 189,
+                  "ttft_sec": 1.601,
+                  "latency_sec": 23.106,
+                  "tokens_per_sec": 8.18,
+                  "hit_token_cap": false,
+                  "output": "এবং आহলস সন্না ওল জমাআহ গোষ্ঠীর মার্গ এবঙ তাউহীড় আস্মা ওস সফাত বিষয়ে ঐতিহাসিক আল্লহ নিজের জন্যে (অর্থাৎ আল­লাহ এর) যেগুলো ঘোষণা কীর্তন কৌ করেন তার প্যারামিটার সংরক্ষণ করা হবার।",
+                  "term_recall": 0.0,
+                  "missed_terms": [
+                    [
+                      "আহলুস সুন্নাহ",
+                      "সুন্নাহ"
+                    ],
+                    [
+                      "নাম"
+                    ],
+                    [
+                      "গুণ"
+                    ],
+                    [
+                      "তাহরীফ",
+                      "বিকৃতি"
+                    ],
+                    [
+                      "তা'তীল",
+                      "অস্বীকার"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_03_hadith_niyyat",
+                  "category": "Hadith Quotation + Grading",
+                  "input_tokens": 914,
+                  "output_tokens": 306,
+                  "ttft_sec": 1.427,
+                  "latency_sec": 36.013,
+                  "tokens_per_sec": 8.5,
+                  "hit_token_cap": false,
+                  "output": "ও ইম্যাম ইমদাদ বোখারি এবন ইমমাদ মোসলিন সহিহ বৃহৎ দুটি কিতাবের মধ্যে অউমার ইব্ন খতাব রাজিযঁ আরলাহূ আন্হু' এর হাতে নবী সায়েল্লা আলে আহিযি ওযায঺াল্যাল্ম বলেছে যে, নিঃসন্দেহ সক কাজ নিষ্ট উপার নিৱিশ্ব এবিং প্ত্যেচ ব্ব্যাক্তি  যাই তাছার কর্ম নিবিশ্য তাহাই লাভ করিবে। এ হাদিস মূত্তা ফাক আনিহি হিসাবে।",
+                  "term_recall": 0.0,
+                  "missed_terms": [
+                    [
+                      "বুখারী"
+                    ],
+                    [
+                      "মুসলিম"
+                    ],
+                    [
+                      "নিয়ত"
+                    ],
+                    [
+                      "মুত্তাফাক",
+                      "সহীহাইন"
+                    ]
+                  ],
+                  "scholar_eval": {
+                    "hits": 0,
+                    "total": 3,
+                    "recall": 0.0,
+                    "missed": [
+                      [
+                        "বুখারী",
+                        "বুখারি"
+                      ],
+                      [
+                        "মুসলিম"
+                      ],
+                      [
+                        "উমর",
+                        "ওমর"
+                      ]
+                    ]
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_04_hadith_bidah",
+                  "category": "Manhaj + Hadith Quotation",
+                  "input_tokens": 938,
+                  "output_tokens": 318,
+                  "ttft_sec": 1.431,
+                  "latency_sec": 37.445,
+                  "tokens_per_sec": 8.49,
+                  "hit_token_cap": false,
+                  "output": "অতএব গুণাধিক্য কার্যটি গ্রহণ করা হয় দুটি শর্তের উপর ভিত্তি : ইখ্লাস আল্লার জন্য এবং নবি সাদ আলৈহি আওয়্যাল্যামের অनুসরণ কালে। কাচ হাসিল হাডিস সহিল বলিয়াছেন : যে  ব্রত আমরা এই  দ্রব্যের নতন কাছ উদভাবন  করে যাহা এ ব্দে অনুপস্থিত, তাই প্লাবিক হয রাখিবে, এব এখানে বিশেষ চেতনা দেওযঽ হয  বিধাত ব্িদআত বিস্তার হইতে।",
+                  "term_recall": 0.0,
+                  "missed_terms": [
+                    [
+                      "ইখলাস",
+                      "একনিষ্ঠ"
+                    ],
+                    [
+                      "অনুসরণ",
+                      "মুতাবা"
+                    ],
+                    [
+                      "প্রত্যাখ্যাত"
+                    ],
+                    [
+                      "বিদআত",
+                      "নতুন"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_05_mustalah_hadith",
+                  "category": "Mustalah al-Hadith",
+                  "input_tokens": 948,
+                  "output_tokens": 217,
+                  "ttft_sec": 1.451,
+                  "latency_sec": 25.898,
+                  "tokens_per_sec": 8.38,
+                  "hit_token_cap": false,
+                  "output": "আল-হাফিজ ইব্নু গাজায়ের আল আসকারানুর নূযহাহুন্নাযঁর মতে ঃ সহি হাযঀস হল ঐ হাধীসের যাকে ইসনাদ সঠিক ভাবে সংরক্ষণ করা হয়েছে এবং সে হাঘীসটি সঞ্চালন কৌশলে সরল ভাষাযঃ সঁচরাট হাফিজ হারাম বা  মাউয়ী হাহীস।",
+                  "term_recall": 0.2,
+                  "missed_terms": [
+                    [
+                      "ইবনু হাজার",
+                      "ইবনে হাজার"
+                    ],
+                    [
+                      "সহীহ"
+                    ],
+                    [
+                      "যঈফ",
+                      "দুর্বল"
+                    ],
+                    [
+                      "জাল",
+                      "মাওযূ"
+                    ]
+                  ],
+                  "scholar_eval": {
+                    "hits": 0,
+                    "total": 1,
+                    "recall": 0.0,
+                    "missed": [
+                      [
+                        "ইবনু হাজার",
+                        "ইবনে হাজার",
+                        "হাজার"
+                      ]
+                    ]
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_06_fiqh_usul",
+                  "category": "Fiqh + Usul al-Fiqh",
+                  "input_tokens": 799,
+                  "output_tokens": 211,
+                  "ttft_sec": 1.288,
+                  "latency_sec": 24.981,
+                  "tokens_per_sec": 8.45,
+                  "hit_token_cap": false,
+                  "output": "ইবাদৎ সম্পর্কিত নির্ণয় পাচটি আছে : ওযাজিব, মোস্তাহাব, বৈধ, মাখরূঈ এবো হালাল। আল - উস্উল অধিকারীদের মধ্যে শরত ও বাহ্ম মধে ভেদ আছ। শরৎ ইবদতের বাইরে এ বার্তা এবার রূকন ইবাৎ ভিতরে আছ এ কথা সমষ্টি মত প্রমাণ আছ.",
+                  "term_recall": 0.0,
+                  "missed_terms": [
+                    [
+                      "ওয়াজিব"
+                    ],
+                    [
+                      "মুস্তাহাব"
+                    ],
+                    [
+                      "মুবাহ"
+                    ],
+                    [
+                      "মাকরূহ"
+                    ],
+                    [
+                      "হারাম"
+                    ],
+                    [
+                      "শর্ত"
+                    ],
+                    [
+                      "রুকন"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_07_scholars_books",
+                  "category": "Scholar Names + Classical Books",
+                  "input_tokens": 821,
+                  "output_tokens": 383,
+                  "ttft_sec": 1.299,
+                  "latency_sec": 43.385,
+                  "tokens_per_sec": 8.83,
+                  "hit_token_cap": true,
+                  "output": "গ্রন्थকায় রাবিযঃ আল্লা হাফিজ বলेछেন তৌহিদ বিষয়ে গ্যাল কিতাবে। এ নিযঘ সাধারণ সার্বকালিক সাযঁ প্যারামিটার সাব্যস্ত করেছেন সাত্তার প্লাস সাইলফ সাড়িন গণ যেমন ইম্মাম অহমদ ইব্ন হানবাল, ইমম বাবাহাই শাহর শামে সূন্না হর ইম আজরাই আশ শাযঃআহ হর, ইয়মামেল লাযঘাই এবং শাঈখ ইস্লাম ঐবন তাযিমিযাহ এব ঐব্নে কাযঀ এব ฮาফিজ ঐব রাজব জায঻ম উলামা ওয হিখাম কিছু গ্লাব কিব্র এ গ্বাল আল কিলাব।",
+                  "term_recall": 0.0,
+                  "missed_terms": [
+                    [
+                      "কিতাবুত তাওহীদ"
+                    ],
+                    [
+                      "আহমাদ",
+                      "আহমদ"
+                    ],
+                    [
+                      "বারবাহারী"
+                    ],
+                    [
+                      "আজুররী"
+                    ],
+                    [
+                      "লালাকা"
+                    ],
+                    [
+                      "ইবনু তাইমিয়্যাহ",
+                      "ইবনে তাইমিয়্যাহ",
+                      "ইবনে তাইমিয়া"
+                    ],
+                    [
+                      "ইবনুল কাইয়্যিম",
+                      "ইবনুল কায়্যিম"
+                    ],
+                    [
+                      "ইবনু রজব",
+                      "ইবনে রজব"
+                    ]
+                  ],
+                  "scholar_eval": {
+                    "hits": 0,
+                    "total": 7,
+                    "recall": 0.0,
+                    "missed": [
+                      [
+                        "আহমাদ",
+                        "আহমদ"
+                      ],
+                      [
+                        "বারবাহারী",
+                        "বারবাহারি"
+                      ],
+                      [
+                        "আজুররী",
+                        "আজুররি",
+                        "আজুরি"
+                      ],
+                      [
+                        "লালাকাঈ",
+                        "লালাকাই",
+                        "লালাকায়ী"
+                      ],
+                      [
+                        "ইবনু তাইমিয়্যাহ",
+                        "ইবনে তাইমিয়্যাহ",
+                        "ইবনে তাইমিয়া",
+                        "ইবনু তাইমিয়া"
+                      ],
+                      [
+                        "ইবনুল কাইয়্যিম",
+                        "ইবনুল কায়্যিম",
+                        "ইবনুল কাইয়িম",
+                        "ইবনে কাইয়িম"
+                      ],
+                      [
+                        "ইবনু রজব",
+                        "ইবনে রজব"
+                      ]
+                    ]
+                  },
+                  "quran_fidelity": null,
+                  "anomalies": []
+                },
+                {
+                  "id": "seg_08_ikhtilaf_scholarly_cues",
+                  "category": "Complex Classical Grammar + Scholarly Nuance",
+                  "input_tokens": 800,
+                  "output_tokens": 183,
+                  "ttft_sec": 1.247,
+                  "latency_sec": 21.894,
+                  "tokens_per_sec": 8.36,
+                  "hit_token_cap": false,
+                  "output": "অতঃ পর, এ বিষয়ে আলীমদের মধ্যে ভেদাভেদ আছে। অধिकতর शক্টিশািল ও প্রমाण সহ অধ্যাপকদের मত অপেক্ষা অধীন হওয় আবশ্যক, এবं শিক্ষার্থী অপ্রতিভ অনुসরণ করিবে না, এল্লা হাফ সর্ বিচার করেন।",
+                  "term_recall": 0.0,
+                  "missed_terms": [
+                    [
+                      "মতভেদ",
+                      "ইখতিলাফ"
+                    ],
+                    [
+                      "জুমহুর",
+                      "অধিকাংশ"
+                    ],
+                    [
+                      "দলীল",
+                      "প্রমাণ"
+                    ],
+                    [
+                      "তাকলীদ",
+                      "অন্ধ অনুসরণ"
+                    ],
+                    [
+                      "আল্লাহই",
+                      "সর্বাধিক জ্ঞাত"
+                    ]
+                  ],
+                  "scholar_eval": null,
+                  "quran_fidelity": null,
+                  "anomalies": []
+                }
+              ]
+            }
+          }
+        }
+      },
+      "gpu_name": "Tesla T4",
+      "gpu_total_vram_gb": 14.56,
+      "load_sec": 348.08,
+      "vram_after_load_gb": 5.67,
+      "peak_vram_gb": 6.188
+    },
+    "hardware_snapshot": {
+      "gpu_name": "Tesla T4",
+      "vram_gb": 14.56,
+      "cuda_version": "13.0",
+      "ram_gb": 12.67,
+      "pytorch_version": "2.14.1+cu130",
+      "software_versions": {
+        "torch": "2.14.1+cu130",
+        "transformers": "5.27.1",
+        "accelerate": "1.16.0",
+        "bitsandbytes": "0.51.0",
+        "faster_whisper": null,
+        "onnxruntime": "1.32.0",
+        "piper": "installed"
+      },
+      "python": "3.13.18",
+      "platform": "Linux-6.6.159+-x86_64-with-glibc2.39"
+    }
+  },
+  "experiment_2_tts_eval": {
+    "task": "tts_wave2_eval",
+    "status": "completed",
+    "provider": "colab",
+    "timestamp_utc": "2026-12-27T11:46:39Z",
+    "random_seed": 42,
+    "model_config": {
+      "engine": "piper-onnx-cpu + coqui-vits-cpu",
+      "voices": [
+        "rhasspy/piper-voices:bn_BD-google-medium (CC BY-SA 4.0 + CMU)",
+        "rhasspy/piper-voices:en_US-ryan-medium (CC BY-NC-SA 4.0 — NC FLAGGED)",
+        "rhasspy/piper-voices:en_US-joe-medium (CC0 Public Domain)",
+        "EMTIAZZ/bangladeshi-bangla-tts-vits (Apache-2.0)"
+      ],
+      "gpu_required": false
+    },
+    "runtime_duration_sec": 97.765,
+    "gpu_utilization_before": {
+      "gpu_count": 1,
+      "avg_utilization_pct": 0.0,
+      "devices": [
+        {
+          "index": 0,
+          "name": "Tesla T4",
+          "utilization_gpu_pct": 0.0,
+          "memory_used_mb": 235.0,
+          "memory_total_mb": 15360.0,
+          "temperature_c": 66.0
+        }
+      ]
+    },
+    "gpu_utilization_after": {
+      "gpu_count": 1,
+      "avg_utilization_pct": 0.0,
+      "devices": [
+        {
+          "index": 0,
+          "name": "Tesla T4",
+          "utilization_gpu_pct": 0.0,
+          "memory_used_mb": 235.0,
+          "memory_total_mb": 15360.0,
+          "temperature_c": 54.0
+        }
+      ]
+    },
+    "model_loading_sec": {
+      "piper_bn_BD_google_medium": 5.785,
+      "piper_en_US_ryan_medium": 3.125,
+      "piper_en_US_joe_medium": 2.96,
+      "emtiazz_bn_vits": 32.387
+    },
+    "inference_speed": {
+      "piper_bn_BD_google_medium": "RTF=0.2274",
+      "piper_en_US_ryan_medium": "RTF=0.2342",
+      "piper_en_US_joe_medium": "RTF=0.1462",
+      "emtiazz_bn_vits": "RTF=0.7631"
+    },
+    "peak_vram_gb": 0.0,
+    "cleanup_note": "Cleared Python GC and CUDA cache (if present). Record Colab CCU_AFTER and click 'Runtime -> Disconnect and delete runtime' once finished.",
+    "experiment_results": {
+      "status": "ok",
+      "device_target": "CPU (0 GB GPU required for Piper; CPU measured for EMTIAZZ VITS)",
+      "voices": {
+        "piper_bn_BD_google_medium": {
+          "repo": "rhasspy/piper-voices/bn/bn_BD/google/medium/bn_BD-google-medium.onnx",
+          "engine_license": "MIT",
+          "voice_dataset_license": "CC BY-SA 4.0 (OpenSLR 37) + CMU Permissive (CMU Indic); finetuned from hifi_tts_92 (CC BY 4.0)",
+          "public_charitable_compatible": true,
+          "gpu_required": false,
+          "status": "ok",
+          "samples": [
+            {
+              "sentence_id": "bn_01_tawheed_shirk_badr",
+              "speaker_id": 0,
+              "text": "কিতাবুত তাওহীদের এই দারসে শাইখ আবদুর রাযযাক আল-বদর তাওহীদ, শিরক, আকীদা এবং নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লামের সুন্নাহ ব্যাখ্যা করেছেন।",
+              "focus_terms": [
+                "কিতাবুত তাওহীদ",
+                "আবদুর রাযযাক আল-বদর",
+                "তাওহীদ",
+                "শিরক",
+                "আকীদা",
+                "সুন্নাহ"
+              ],
+              "wav_file": "piper_bn_BD_google_medium_spk0_bn_01_tawheed_shirk_badr.wav",
+              "cpu_synth_sec": 1.738,
+              "rtf": 0.2208,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 7.872,
+              "file_bytes": 347180,
+              "rms_dbfs": -17.58,
+              "peak_dbfs": -0.0
+            },
+            {
+              "sentence_id": "bn_02_scholars_salaf_hadith",
+              "speaker_id": 0,
+              "text": "শাইখুল ইসলাম ইবনু তাইমিয়্যাহ এবং ইমাম বুখারী রাহিমাহুমুল্লাহ সালাফে সালিহীনের মানহাজ অনুযায়ী সহীহ হাদীস ও তাফসীর অনুসরণ করেছেন।",
+              "focus_terms": [
+                "ইবনু তাইমিয়্যাহ",
+                "ইমাম বুখারী",
+                "সালাফে সালিহীন",
+                "হাদীস",
+                "তাফসীর"
+              ],
+              "wav_file": "piper_bn_BD_google_medium_spk0_bn_02_scholars_salaf_hadith.wav",
+              "cpu_synth_sec": 1.749,
+              "rtf": 0.2325,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 7.523,
+              "file_bytes": 331820,
+              "rms_dbfs": -18.69,
+              "peak_dbfs": -0.0
+            },
+            {
+              "sentence_id": "bn_03_quran_quote_scholarly_cue",
+              "speaker_id": 0,
+              "text": "মহান আল্লাহ বলেছেন: আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি। এটিই আহলুস সুন্নাহ ওয়াল জামাআতের মানহাজ, এবং আল্লাহই সর্বাধিক জ্ঞাত।",
+              "focus_terms": [
+                "জিন",
+                "ইবাদত",
+                "আহলুস সুন্নাহ ওয়াল জামাআত",
+                "আল্লাহই সর্বাধিক জ্ঞাত"
+              ],
+              "wav_file": "piper_bn_BD_google_medium_spk0_bn_03_quran_quote_scholarly_cue.wav",
+              "cpu_synth_sec": 2.848,
+              "rtf": 0.2817,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 10.112,
+              "file_bytes": 445996,
+              "rms_dbfs": -17.06,
+              "peak_dbfs": -0.0
+            },
+            {
+              "sentence_id": "bn_01_tawheed_shirk_badr",
+              "speaker_id": 1,
+              "text": "কিতাবুত তাওহীদের এই দারসে শাইখ আবদুর রাযযাক আল-বদর তাওহীদ, শিরক, আকীদা এবং নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লামের সুন্নাহ ব্যাখ্যা করেছেন।",
+              "focus_terms": [
+                "কিতাবুত তাওহীদ",
+                "আবদুর রাযযাক আল-বদর",
+                "তাওহীদ",
+                "শিরক",
+                "আকীদা",
+                "সুন্নাহ"
+              ],
+              "wav_file": "piper_bn_BD_google_medium_spk1_bn_01_tawheed_shirk_badr.wav",
+              "cpu_synth_sec": 1.702,
+              "rtf": 0.1859,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 9.16,
+              "file_bytes": 404012,
+              "rms_dbfs": -16.75,
+              "peak_dbfs": -0.0
+            },
+            {
+              "sentence_id": "bn_01_tawheed_shirk_badr",
+              "speaker_id": 2,
+              "text": "কিতাবুত তাওহীদের এই দারসে শাইখ আবদুর রাযযাক আল-বদর তাওহীদ, শিরক, আকীদা এবং নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লামের সুন্নাহ ব্যাখ্যা করেছেন।",
+              "focus_terms": [
+                "কিতাবুত তাওহীদ",
+                "আবদুর রাযযাক আল-বদর",
+                "তাওহীদ",
+                "শিরক",
+                "আকীদা",
+                "সুন্নাহ"
+              ],
+              "wav_file": "piper_bn_BD_google_medium_spk2_bn_01_tawheed_shirk_badr.wav",
+              "cpu_synth_sec": 1.94,
+              "rtf": 0.2162,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 8.975,
+              "file_bytes": 395820,
+              "rms_dbfs": -15.54,
+              "peak_dbfs": -0.0
+            }
+          ],
+          "load_sec": 5.785,
+          "model_size_mb": 73.23,
+          "avg_cpu_synth_sec": 1.995,
+          "avg_rtf": 0.2274
+        },
+        "piper_en_US_ryan_medium": {
+          "repo": "rhasspy/piper-voices/en/en_US/ryan/medium/en_US-ryan-medium.onnx",
+          "engine_license": "MIT",
+          "voice_dataset_license": "CC BY-NC-SA 4.0 (Kaggle ryanspeech) — NON-COMMERCIAL RESTRICTION!",
+          "public_charitable_compatible": false,
+          "gpu_required": false,
+          "status": "ok",
+          "samples": [
+            {
+              "sentence_id": "en_01_tawheed_shirk_badr",
+              "speaker_id": null,
+              "text": "In this lesson from Kitab al-Tawheed, Shaykh Abdul Razzaq al-Badr explains Tawheed, Shirk, Aqeedah, and the Sunnah of the Prophet, may Allah's peace and blessings be upon him.",
+              "focus_terms": [
+                "Kitab al-Tawheed",
+                "Abdul Razzaq al-Badr",
+                "Tawheed",
+                "Shirk",
+                "Aqeedah",
+                "Sunnah"
+              ],
+              "wav_file": "piper_en_US_ryan_medium_en_01_tawheed_shirk_badr.wav",
+              "cpu_synth_sec": 1.756,
+              "rtf": 0.1871,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 9.381,
+              "file_bytes": 413740,
+              "rms_dbfs": -17.09,
+              "peak_dbfs": -0.0
+            },
+            {
+              "sentence_id": "en_02_scholars_salaf_hadith",
+              "speaker_id": null,
+              "text": "Shaykh al-Islam Ibn Taymiyyah and Al-Hafiz Ibn Hajar, may Allah have mercy on them, followed the methodology of the Salaf in authentic Hadith and Tafsir.",
+              "focus_terms": [
+                "Ibn Taymiyyah",
+                "Ibn Hajar",
+                "Salaf",
+                "Hadith",
+                "Tafsir"
+              ],
+              "wav_file": "piper_en_US_ryan_medium_en_02_scholars_salaf_hadith.wav",
+              "cpu_synth_sec": 3.326,
+              "rtf": 0.3572,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 9.311,
+              "file_bytes": 410668,
+              "rms_dbfs": -15.62,
+              "peak_dbfs": -0.0
+            },
+            {
+              "sentence_id": "en_03_quran_quote_scholarly_cue",
+              "speaker_id": null,
+              "text": "Allah Almighty says: And I did not create the jinn and mankind except to worship Me. This is the methodology of Ahl al-Sunnah wal-Jama'ah, and Allah knows best.",
+              "focus_terms": [
+                "jinn",
+                "Ahl al-Sunnah wal-Jama'ah",
+                "Allah knows best"
+              ],
+              "wav_file": "piper_en_US_ryan_medium_en_03_quran_quote_scholarly_cue.wav",
+              "cpu_synth_sec": 1.324,
+              "rtf": 0.1582,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 8.371,
+              "file_bytes": 369196,
+              "rms_dbfs": -15.45,
+              "peak_dbfs": -0.0
+            }
+          ],
+          "load_sec": 3.125,
+          "model_size_mb": 60.29,
+          "avg_cpu_synth_sec": 2.135,
+          "avg_rtf": 0.2342
+        },
+        "piper_en_US_joe_medium": {
+          "repo": "rhasspy/piper-voices/en/en_US/joe/medium/en_US-joe-medium.onnx",
+          "engine_license": "MIT",
+          "voice_dataset_license": "CC0 (OHF-Voice dataset + CC0 rdh base model) — Public Domain",
+          "public_charitable_compatible": true,
+          "gpu_required": false,
+          "status": "ok",
+          "samples": [
+            {
+              "sentence_id": "en_01_tawheed_shirk_badr",
+              "speaker_id": null,
+              "text": "In this lesson from Kitab al-Tawheed, Shaykh Abdul Razzaq al-Badr explains Tawheed, Shirk, Aqeedah, and the Sunnah of the Prophet, may Allah's peace and blessings be upon him.",
+              "focus_terms": [
+                "Kitab al-Tawheed",
+                "Abdul Razzaq al-Badr",
+                "Tawheed",
+                "Shirk",
+                "Aqeedah",
+                "Sunnah"
+              ],
+              "wav_file": "piper_en_US_joe_medium_en_01_tawheed_shirk_badr.wav",
+              "cpu_synth_sec": 1.436,
+              "rtf": 0.1443,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 9.95,
+              "file_bytes": 438828,
+              "rms_dbfs": -21.37,
+              "peak_dbfs": -0.0
+            },
+            {
+              "sentence_id": "en_02_scholars_salaf_hadith",
+              "speaker_id": null,
+              "text": "Shaykh al-Islam Ibn Taymiyyah and Al-Hafiz Ibn Hajar, may Allah have mercy on them, followed the methodology of the Salaf in authentic Hadith and Tafsir.",
+              "focus_terms": [
+                "Ibn Taymiyyah",
+                "Ibn Hajar",
+                "Salaf",
+                "Hadith",
+                "Tafsir"
+              ],
+              "wav_file": "piper_en_US_joe_medium_en_02_scholars_salaf_hadith.wav",
+              "cpu_synth_sec": 1.35,
+              "rtf": 0.1472,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 9.172,
+              "file_bytes": 404524,
+              "rms_dbfs": -19.98,
+              "peak_dbfs": -0.0
+            },
+            {
+              "sentence_id": "en_03_quran_quote_scholarly_cue",
+              "speaker_id": null,
+              "text": "Allah Almighty says: And I did not create the jinn and mankind except to worship Me. This is the methodology of Ahl al-Sunnah wal-Jama'ah, and Allah knows best.",
+              "focus_terms": [
+                "jinn",
+                "Ahl al-Sunnah wal-Jama'ah",
+                "Allah knows best"
+              ],
+              "wav_file": "piper_en_US_joe_medium_en_03_quran_quote_scholarly_cue.wav",
+              "cpu_synth_sec": 1.38,
+              "rtf": 0.1472,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 9.381,
+              "file_bytes": 413740,
+              "rms_dbfs": -19.76,
+              "peak_dbfs": -0.0
+            }
+          ],
+          "load_sec": 2.96,
+          "model_size_mb": 60.29,
+          "avg_cpu_synth_sec": 1.389,
+          "avg_rtf": 0.1462
+        },
+        "emtiazz_bn_vits": {
+          "repo": "EMTIAZZ/bangladeshi-bangla-tts-vits",
+          "engine_license": "MPL-2.0 (Coqui TTS / coqui-tts fork)",
+          "voice_dataset_license": "Apache-2.0 (model card; custom Bangladeshi Bangla female speaker, 998 MB VITS)",
+          "public_charitable_compatible": true,
+          "gpu_required": false,
+          "status": "ok",
+          "samples": [
+            {
+              "sentence_id": "bn_01_tawheed_shirk_badr",
+              "speaker_id": "female_single",
+              "text": "কিতাবুত তাওহীদের এই দারসে শাইখ আবদুর রাযযাক আল-বদর তাওহীদ, শিরক, আকীদা এবং নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লামের সুন্নাহ ব্যাখ্যা করেছেন।",
+              "focus_terms": [
+                "কিতাবুত তাওহীদ",
+                "আবদুর রাযযাক আল-বদর",
+                "তাওহীদ",
+                "শিরক",
+                "আকীদা",
+                "সুন্নাহ"
+              ],
+              "wav_file": "emtiazz_bn_vits_bn_01_tawheed_shirk_badr.wav",
+              "cpu_synth_sec": 7.802,
+              "rtf": 0.7273,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 10.728,
+              "file_bytes": 473164,
+              "rms_dbfs": -17.2,
+              "peak_dbfs": -0.0
+            },
+            {
+              "sentence_id": "bn_02_scholars_salaf_hadith",
+              "speaker_id": "female_single",
+              "text": "শাইখুল ইসলাম ইবনু তাইমিয়্যাহ এবং ইমাম বুখারী রাহিমাহুমুল্লাহ সালাফে সালিহীনের মানহাজ অনুযায়ী সহীহ হাদীস ও তাফসীর অনুসরণ করেছেন।",
+              "focus_terms": [
+                "ইবনু তাইমিয়্যাহ",
+                "ইমাম বুখারী",
+                "সালাফে সালিহীন",
+                "হাদীস",
+                "তাফসীর"
+              ],
+              "wav_file": "emtiazz_bn_vits_bn_02_scholars_salaf_hadith.wav",
+              "cpu_synth_sec": 9.056,
+              "rtf": 0.8133,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 11.135,
+              "file_bytes": 491084,
+              "rms_dbfs": -16.07,
+              "peak_dbfs": -0.0
+            },
+            {
+              "sentence_id": "bn_03_quran_quote_scholarly_cue",
+              "speaker_id": "female_single",
+              "text": "মহান আল্লাহ বলেছেন: আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি। এটিই আহলুস সুন্নাহ ওয়াল জামাআতের মানহাজ, এবং আল্লাহই সর্বাধিক জ্ঞাত।",
+              "focus_terms": [
+                "জিন",
+                "ইবাদত",
+                "আহলুস সুন্নাহ ওয়াল জামাআত",
+                "আল্লাহই সর্বাধিক জ্ঞাত"
+              ],
+              "wav_file": "emtiazz_bn_vits_bn_03_quran_quote_scholarly_cue.wav",
+              "cpu_synth_sec": 9.257,
+              "rtf": 0.7486,
+              "sample_rate_hz": 22050,
+              "channels": 1,
+              "duration_sec": 12.365,
+              "file_bytes": 545356,
+              "rms_dbfs": -15.55,
+              "peak_dbfs": -0.0
+            }
+          ],
+          "load_sec": 32.387,
+          "model_size_mb": 951.59,
+          "avg_cpu_synth_sec": 8.705,
+          "avg_rtf": 0.7631
+        }
+      }
+    },
+    "hardware_snapshot": {
+      "gpu_name": "Tesla T4",
+      "vram_gb": 14.56,
+      "cuda_version": "13.0",
+      "ram_gb": 12.67,
+      "pytorch_version": "2.14.1+cu130",
+      "software_versions": {
+        "torch": "2.14.1+cu130",
+        "transformers": "5.27.1",
+        "accelerate": "1.16.0",
+        "bitsandbytes": "0.51.0",
+        "faster_whisper": null,
+        "onnxruntime": "1.32.0",
+        "piper": "installed"
+      },
+      "python": "3.13.18",
+      "platform": "Linux-6.6.159+-x86_64-with-glibc2.39"
+    },
+    "human_auditory_evaluation": {
+      "piper_bn_BD_google_medium": {
+        "human_auditory_verdict": "INTELLIGIBLE_WITH_LOANWORD_QUIRKS",
+        "best_speaker_sampled": "speaker_id=0 (crispest pacing, 7.87s); speaker_id=1 also clear/deeper (9.16s); speaker_id=2 slightly breathy/nasal",
+        "strengths": [
+          "Fast on CPU (avg 1.995s/sentence, RTF 0.2274, 4.4x faster than real time, 0 GB GPU)",
+          "Clear Bangladeshi pronunciation of Tawheed, Aqeedah, Imam Bukhari, Salaf-e-Salihin, Manhaj, Tafsir, and Quranic quote",
+          "CC BY-SA 4.0 + CMU Permissive dataset license (compatible with public charitable deployment)"
+        ],
+        "weaknesses_heard": [
+          "Slight espeak-ng robotic/metallic buzz compared to neural VITS",
+          "Shirk ('শিরক') weakened/dropped final 'k' -> sounded like 'shiro'/'shirok'",
+          "Sunnah ('সুন্নাহ') sounded like 'shunno'/'shunnao' due to trailing 'হ'",
+          "Trailing 'হ' in 'তাইমিয়্যাহ', 'রাহিমাহুমুল্লাহ', 'সহীহ', 'আহলুস সুন্নাহ' produced extra '-ho' syllable",
+          "Hyphenated 'আল-বদর' slurred together"
+        ]
+      },
+      "emtiazz_bn_vits": {
+        "human_auditory_verdict": "NATURAL_TIMBRE_BUT_ARABIC_LOANWORD_DEFECTS_AND_SLOW_CPU",
+        "strengths": [
+          "Noticeably warmer, smoother, more natural female Bangladeshi human voice than Piper",
+          "Clean Apache-2.0 model license, 0 GB GPU required"
+        ],
+        "weaknesses_heard": [
+          "3.4x slower on CPU than Piper (avg 8.705s/sentence, RTF 0.7631, 32.4s cold load, 951.6 MB model)",
+          "Slurred 'ইসলাম' into 'Ishonam'",
+          "Split 'আল-বদর' into 'Alo Bodor'",
+          "Over-pronounced 'সুন্নাহ' as 'shunnonaho', 'ইবনু তাইমিয়্যাহ' as 'Ibonu Taimiyyaho', 'সহীহ' as 'shohio'",
+          "Dropped final 'k' in 'শিরক' ('shiro')",
+          "Single female speaker only"
+        ]
+      },
+      "piper_en_US_ryan_medium": {
+        "human_auditory_verdict": "LICENSE_BLOCKED_NC_AND_ISLAMIC_PRONUNCIATION_ERRORS",
+        "strengths": [
+          "Crisp male US English narration voice, fast CPU (RTF 0.2342, 60.3 MB)"
+        ],
+        "weaknesses_heard": [
+          "LEGAL BLOCKER: Dataset (Kaggle ryanspeech) is CC BY-NC-SA 4.0 (Non-Commercial) — NOT safe for public/sponsored charitable deployment",
+          "CRITICAL MISPRONUNCIATION: 'Sunnah' pronounced as 'son of' ('the son of the Prophet')",
+          "CRITICAL MISPRONUNCIATION: 'Allah's' pronounced as 'Alice' ('may Alice peace and blessings')",
+          "Flattened Islamic names: 'Abdul Rizzack al-Batter', 'Toheed', 'Akida', 'Had-ith', 'Taf-ser', 'all al-son-uh wall jam-ah'"
+        ]
+      },
+      "piper_en_US_joe_medium": {
+        "human_auditory_verdict": "LICENSE_CLEAN_CC0_NEEDS_ISLAMIC_PHONETIC_LEXICON",
+        "strengths": [
+          "100% CC0 Public Domain dataset + base model, fastest CPU synthesis (avg 1.389s, RTF 0.1462, 6.8x RT, 60.3 MB)"
+        ],
+        "weaknesses_heard": [
+          "Same English espeak-ng Islamic mispronunciations as ryan: 'Sunnah' -> 'son of', 'Allah's' -> 'Alice', 'Allah Almighty' -> 'Al Almighty', 'al-Badr' -> 'al-Better', 'Tafsir' -> 'Taf-ser'",
+          "Slightly quieter (-20 dBFS) and flatter news-anchor intonation than ryan"
+        ]
+      }
+    }
+  },
+  "experiment_3_whisper_turbo_5min": {
+    "task": "asr_whisper_turbo_5min",
+    "status": "completed",
+    "provider": "colab",
+    "timestamp_utc": "2026-12-27T11:44:42Z",
+    "random_seed": 42,
+    "model_config": {
+      "model_id": "openai/whisper-large-v3-turbo",
+      "dtype": "fp16",
+      "duration_sec": 300.0,
+      "chunk_modes": [
+        "15s+1s_overlap",
+        "30s+1s_overlap"
+      ],
+      "license": "MIT",
+      "gpu_required": true
+    },
+    "runtime_duration_sec": 64.758,
+    "gpu_utilization_before": {
+      "gpu_count": 1,
+      "avg_utilization_pct": 0.0,
+      "devices": [
+        {
+          "index": 0,
+          "name": "Tesla T4",
+          "utilization_gpu_pct": 0.0,
+          "memory_used_mb": 233.0,
+          "memory_total_mb": 15360.0,
+          "temperature_c": 76.0
+        }
+      ]
+    },
+    "gpu_utilization_after": {
+      "gpu_count": 1,
+      "avg_utilization_pct": 0.0,
+      "devices": [
+        {
+          "index": 0,
+          "name": "Tesla T4",
+          "utilization_gpu_pct": 0.0,
+          "memory_used_mb": 235.0,
+          "memory_total_mb": 15360.0,
+          "temperature_c": 76.0
+        }
+      ]
+    },
+    "model_loading_sec": 24.41,
+    "inference_speed": {
+      "chunk_15s_overlap_1s": "RTF=0.0731",
+      "chunk_30s_overlap_1s": "RTF=0.0492"
+    },
+    "peak_vram_gb": 1.741,
+    "cleanup_note": "Cleared Python GC and CUDA cache (if present). Record Colab CCU_AFTER and click 'Runtime -> Disconnect and delete runtime' once finished.",
+    "experiment_results": {
+      "model_id": "openai/whisper-large-v3-turbo",
+      "license": "MIT",
+      "device": "cuda",
+      "audio_source": "https://archive.org/download/ketab-eltawhid_Badr/01.mp3",
+      "audio_duration_sec": 300.0,
+      "reference_verification": "Published human Arabic transcription (tafrigh of Sharh Kitab al-Tawheed Lesson 01) cross-audited word-for-word against direct playback of the 00:00:10-00:05:10 audio clip. Not generated by Whisper or another ASR model.",
+      "status": "ok",
+      "modes": {
+        "chunk_15s_overlap_1s": {
+          "chunk_sec": 15.0,
+          "overlap_sec": 1.0,
+          "stride_sec": 14.0,
+          "chunks_processed": 22,
+          "total_processing_sec": 21.944,
+          "rtf": 0.0731,
+          "speedup_vs_realtime": 13.67,
+          "first_chunk_compute_sec": 1.693,
+          "live_first_transcript_latency_sec": 16.693,
+          "avg_chunk_compute_sec": 0.997,
+          "max_chunk_compute_sec": 5.07,
+          "timestamps_preserved_count": 81,
+          "overlap_words_deduplicated": 11,
+          "seam_merges": [
+            {
+              "boundary_index": 1,
+              "matched_words": 1,
+              "dropped_prefix": "بعد"
+            },
+            {
+              "boundary_index": 2,
+              "matched_words": 2,
+              "dropped_prefix": "أن يكتب"
+            },
+            {
+              "boundary_index": 3,
+              "matched_words": 3,
+              "dropped_prefix": "وأن ينفعنا به"
+            },
+            {
+              "boundary_index": 4,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 5,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 6,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 7,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 8,
+              "matched_words": 2,
+              "dropped_prefix": "كتاب التوحيد"
+            },
+            {
+              "boundary_index": 9,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 10,
+              "matched_words": 1,
+              "dropped_prefix": "بل"
+            },
+            {
+              "boundary_index": 11,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 12,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 13,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 14,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 15,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 16,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 17,
+              "matched_words": 2,
+              "dropped_prefix": "وطريقة واحدة"
+            },
+            {
+              "boundary_index": 18,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 19,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 20,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 21,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            }
+          ],
+          "raw_duplicate_phrases_count": 18,
+          "raw_duplicate_phrases": [
+            {
+              "word_index": 32,
+              "ngram_len": 2,
+              "phrase": "ان يكتب"
+            },
+            {
+              "word_index": 46,
+              "ngram_len": 3,
+              "phrase": "وان ينفعنا به"
+            },
+            {
+              "word_index": 124,
+              "ngram_len": 2,
+              "phrase": "كتاب التوحيد"
+            },
+            {
+              "word_index": 223,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 234,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 245,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 251,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 257,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 263,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 269,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 275,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 281,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 287,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 293,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 299,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            }
+          ],
+          "stitched_duplicate_phrases_count": 14,
+          "stitched_duplicate_phrases": [
+            {
+              "word_index": 214,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 225,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 236,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 242,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 248,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 254,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 260,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 266,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 272,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 278,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 284,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 290,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 296,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            },
+            {
+              "word_index": 302,
+              "ngram_len": 3,
+              "phrase": "في تاليفه نهج"
+            }
+          ],
+          "wer_raw_normalized": 0.6286,
+          "cer_raw_normalized": 0.5415,
+          "wer_stitched_normalized": 0.5893,
+          "cer_stitched_normalized": 0.505,
+          "word_diff": {
+            "ref_word_count": 280,
+            "hyp_word_count": 432,
+            "omitted_word_count": 2,
+            "inserted_word_count": 13,
+            "substitution_spans": 8,
+            "omitted_words_sample": [
+              "علي",
+              "العبيد"
+            ],
+            "inserted_words_sample": [
+              "وعجبا",
+              "كيفيه",
+              "وجزايه",
+              "فعلا",
+              "صلي",
+              "الله",
+              "عليه",
+              "وسلم",
+              "فقولهم",
+              "جميعا",
+              "متفق",
+              "ليس",
+              "مختلف"
+            ],
+            "substitutions_sample": [
+              {
+                "ref": "والا يكلنا",
+                "hyp": "وان لا يكيلنا"
+              },
+              {
+                "ref": "توحيد",
+                "hyp": "تحقيق وتوحيد"
+              },
+              {
+                "ref": "شيخ",
+                "hyp": "الشيخ"
+              },
+              {
+                "ref": "بن",
+                "hyp": "ابن"
+              },
+              {
+                "ref": "وهو كتاب",
+                "hyp": "وكتابه وكتاب"
+              },
+              {
+                "ref": "وهو كتاب",
+                "hyp": "ونهج في تاليفه نهج اهل السنه وسلك مسلكهم ونهج في تاليفه نهج اهل السنه وسلك مسلكهم ونهج في تاليفه نهج اهل السنه وسلك مسلكهم ونهج في تاليفه نهج اهل السنه وسلك مسلكهم ونهج في تاليفه نهج اهل السنه وسلك مسلكهم ونهج في تاليفه نهج في تاليفه نهج اهل السنه وسلك مسلكهم ونهج في تاليفه نهج في تاليفه نهج اهل السنه وسلك مسلكهم ونهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليفه نهج في تاليف وكتاب"
+              },
+              {
+                "ref": "اصول",
+                "hyp": "اوصول"
+              },
+              {
+                "ref": "وسلامه",
+                "hyp": "والسلام"
+              }
+            ]
+          },
+          "key_terms_preserved": "10/12",
+          "key_terms_missed": [
+            "محمد بن عبد الوهاب",
+            "أصول الديانة"
+          ],
+          "vram_trace": [
+            {
+              "chunk": 0,
+              "audio_pos_sec": 0.0,
+              "vram_gb": 1.515
+            },
+            {
+              "chunk": 3,
+              "audio_pos_sec": 42.0,
+              "vram_gb": 1.515
+            },
+            {
+              "chunk": 6,
+              "audio_pos_sec": 84.0,
+              "vram_gb": 1.515
+            },
+            {
+              "chunk": 9,
+              "audio_pos_sec": 126.0,
+              "vram_gb": 1.515
+            },
+            {
+              "chunk": 12,
+              "audio_pos_sec": 168.0,
+              "vram_gb": 1.515
+            },
+            {
+              "chunk": 15,
+              "audio_pos_sec": 210.0,
+              "vram_gb": 1.515
+            },
+            {
+              "chunk": 18,
+              "audio_pos_sec": 252.0,
+              "vram_gb": 1.515
+            },
+            {
+              "chunk": 21,
+              "audio_pos_sec": 294.0,
+              "vram_gb": 1.515
+            }
+          ],
+          "streaming_assessment": {
+            "rtf": 0.0731,
+            "ttfa_sec": 16.693,
+            "chunk_sec": 15.0,
+            "offline_faster_than_realtime": true,
+            "live_streaming_viable": false,
+            "verdict": "OFFLINE_OR_DELAYED_ONLY"
+          },
+          "stitched_transcript": "وحده لا شريك له وأشهد أن محمدًا عبده ورسوله صلى الله وسلم عليه وعلى آله وأصحابه أجمعين أما بعد فنسأل الله عز وجل العظيم رب العرش العظيم بأسمائه الحسنى وصفاته العليا أن يكتب مجلسنا هذا فيما يرضيه عز وجل وأن يجعله لوجهه خالصا وأن ينفعنا به وأن يجعله حجة لنا لا علينا وأن يزيدنا من فضله هدى وتقى وصلاحا وعجبا وعافية وأن يصلح لنا شأننا كله وأن لا يكيلنا إلى أنفسنا طرفة عين ثم أيها الإخوة الكرام هذا المجلس الأول في مجالس نسأل الله عز وجل أن يبارك فيها نقرأ فيها كيفية كتاباً مباركاً ومؤلفاً عظيماً في أعظم الأمور وأجلها على الإطلاق ألا وهو تحقيق وتوحيد الله عز وجل وإخلاص الدين له والكتاب موضوع الدراسة في هذه المجالس كتاب التوحيد للإمام الشيخ الإسلام محمد ابن عبد الوهاب رحمه الله تعالى وغفر له وجزائه وجزاه الفردوس الأعلى وهو كتاب مبارك وفريد في بابه بل لم يؤلف على منواله ونسجه وفي موضوعه مثله وكتابه وكتاب أفرده رحمه الله تعالى لبيان التوحيد الذي هو حق الله سبحانه وتعالى ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليف وكتاب قائم على قال الله قال رسوله صلوات الله وسلامه عليه فليس فعلا فيه شيء إلا وهو قائم على الدليل كلام الله وكلام رسوله صلوات الله وسلامه عليه وإذا قرأت كتابه التوحيد وقرأت كتب أئمة السلف المؤلفة في الإيمان أو في أوصول الديانة أو في الاعتقاد أو في التوحيد تجد أنها على نسق واحد ونهج واحد وطريقة واحدة فهم وإن تباعدت بهم الأزمان وتباعدت الأوطان واختلفت الألسن نهجهم واحد لأنهم ينهلون من معين واحد ويصدرون عن مورد واحد وهو كتاب الله وسنة نبيه صلى الله عليه وسلم صلوات الله والسلام عليه فقولهم جميعا متفق ليس مختلف لأنه مستمد من وحي الله فقولهم جميعا متفق ليس مختلف كلامه وكلام رسوله عليه الصلاة والسلام بخلاف العقائد الأخرى فإنها مضطربة ومختلفة ومتناقضة",
+          "chunks": [
+            {
+              "chunk_index": 0,
+              "start_sec": 0.0,
+              "end_sec": 15.0,
+              "compute_sec": 1.693,
+              "text": "وحده لا شريك له وأشهد أن محمدًا عبده ورسوله صلى الله وسلم عليه وعلى آله وأصحابه أجمعين أما بعد",
+              "sub_timestamps_count": 4
+            },
+            {
+              "chunk_index": 1,
+              "start_sec": 14.0,
+              "end_sec": 29.0,
+              "compute_sec": 0.842,
+              "text": "بعد فنسأل الله عز وجل العظيم رب العرش العظيم بأسمائه الحسنى وصفاته العليا أن يكتب",
+              "sub_timestamps_count": 7
+            },
+            {
+              "chunk_index": 2,
+              "start_sec": 28.0,
+              "end_sec": 43.0,
+              "compute_sec": 0.779,
+              "text": "أن يكتب مجلسنا هذا فيما يرضيه عز وجل وأن يجعله لوجهه خالصا وأن ينفعنا به",
+              "sub_timestamps_count": 5
+            },
+            {
+              "chunk_index": 3,
+              "start_sec": 42.0,
+              "end_sec": 57.0,
+              "compute_sec": 0.793,
+              "text": "وأن ينفعنا به وأن يجعله حجة لنا لا علينا وأن يزيدنا من فضله هدى وتقى وصلاحا وعجبا",
+              "sub_timestamps_count": 4
+            },
+            {
+              "chunk_index": 4,
+              "start_sec": 56.0,
+              "end_sec": 71.0,
+              "compute_sec": 0.739,
+              "text": "وعافية وأن يصلح لنا شأننا كله وأن لا يكيلنا إلى أنفسنا طرفة عين ثم أيها الإخوة الكرام",
+              "sub_timestamps_count": 4
+            },
+            {
+              "chunk_index": 5,
+              "start_sec": 70.0,
+              "end_sec": 85.0,
+              "compute_sec": 0.646,
+              "text": "هذا المجلس الأول في مجالس نسأل الله عز وجل أن يبارك فيها نقرأ فيها كيفية",
+              "sub_timestamps_count": 1
+            },
+            {
+              "chunk_index": 6,
+              "start_sec": 84.0,
+              "end_sec": 99.0,
+              "compute_sec": 0.718,
+              "text": "كتاباً مباركاً ومؤلفاً عظيماً في أعظم الأمور وأجلها على الإطلاق ألا وهو تحقيق",
+              "sub_timestamps_count": 1
+            },
+            {
+              "chunk_index": 7,
+              "start_sec": 98.0,
+              "end_sec": 113.0,
+              "compute_sec": 0.759,
+              "text": "وتوحيد الله عز وجل وإخلاص الدين له والكتاب موضوع الدراسة في هذه المجالس كتاب التوحيد",
+              "sub_timestamps_count": 3
+            },
+            {
+              "chunk_index": 8,
+              "start_sec": 112.0,
+              "end_sec": 127.0,
+              "compute_sec": 0.938,
+              "text": "كتاب التوحيد للإمام الشيخ الإسلام محمد ابن عبد الوهاب رحمه الله تعالى وغفر له وجزائه",
+              "sub_timestamps_count": 7
+            },
+            {
+              "chunk_index": 9,
+              "start_sec": 126.0,
+              "end_sec": 141.0,
+              "compute_sec": 0.758,
+              "text": "وجزاه الفردوس الأعلى وهو كتاب مبارك وفريد في بابه بل",
+              "sub_timestamps_count": 4
+            },
+            {
+              "chunk_index": 10,
+              "start_sec": 140.0,
+              "end_sec": 155.0,
+              "compute_sec": 0.788,
+              "text": "بل لم يؤلف على منواله ونسجه وفي موضوعه مثله وكتابه",
+              "sub_timestamps_count": 7
+            },
+            {
+              "chunk_index": 11,
+              "start_sec": 154.0,
+              "end_sec": 169.0,
+              "compute_sec": 0.787,
+              "text": "وكتاب أفرده رحمه الله تعالى لبيان التوحيد الذي هو حق الله سبحانه وتعالى",
+              "sub_timestamps_count": 1
+            },
+            {
+              "chunk_index": 12,
+              "start_sec": 168.0,
+              "end_sec": 183.0,
+              "compute_sec": 5.07,
+              "text": "ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج في تأليفه نهج أهل السنة وسلك مسلكهم ونهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليفه نهج في تأليف",
+              "sub_timestamps_count": 1
+            },
+            {
+              "chunk_index": 13,
+              "start_sec": 182.0,
+              "end_sec": 197.0,
+              "compute_sec": 0.655,
+              "text": "وكتاب قائم على قال الله قال رسوله صلوات الله وسلامه عليه فليس فعلا",
+              "sub_timestamps_count": 5
+            },
+            {
+              "chunk_index": 14,
+              "start_sec": 196.0,
+              "end_sec": 211.0,
+              "compute_sec": 0.92,
+              "text": "فيه شيء إلا وهو قائم على الدليل كلام الله وكلام رسوله صلوات الله وسلامه عليه وإذا قرأت كتابه التوحيد",
+              "sub_timestamps_count": 8
+            },
+            {
+              "chunk_index": 15,
+              "start_sec": 210.0,
+              "end_sec": 225.0,
+              "compute_sec": 0.728,
+              "text": "وقرأت كتب أئمة السلف المؤلفة في الإيمان أو في أوصول الديانة",
+              "sub_timestamps_count": 1
+            },
+            {
+              "chunk_index": 16,
+              "start_sec": 224.0,
+              "end_sec": 239.0,
+              "compute_sec": 0.723,
+              "text": "أو في الاعتقاد أو في التوحيد تجد أنها على نسق واحد ونهج واحد وطريقة واحدة",
+              "sub_timestamps_count": 6
+            },
+            {
+              "chunk_index": 17,
+              "start_sec": 238.0,
+              "end_sec": 253.0,
+              "compute_sec": 0.736,
+              "text": "وطريقة واحدة فهم وإن تباعدت بهم الأزمان وتباعدت الأوطان واختلفت الألسن نهجهم واحد",
+              "sub_timestamps_count": 1
+            },
+            {
+              "chunk_index": 18,
+              "start_sec": 252.0,
+              "end_sec": 267.0,
+              "compute_sec": 0.731,
+              "text": "لأنهم ينهلون من معين واحد ويصدرون عن مورد واحد وهو كتاب الله وسنة نبيه صلى الله عليه وسلم",
+              "sub_timestamps_count": 1
+            },
+            {
+              "chunk_index": 19,
+              "start_sec": 266.0,
+              "end_sec": 281.0,
+              "compute_sec": 0.892,
+              "text": "صلوات الله والسلام عليه فقولهم جميعا متفق ليس مختلف لأنه مستمد من وحي الله فقولهم جميعا متفق ليس مختلف",
+              "sub_timestamps_count": 4
+            },
+            {
+              "chunk_index": 20,
+              "start_sec": 280.0,
+              "end_sec": 295.0,
+              "compute_sec": 0.814,
+              "text": "كلامه وكلام رسوله عليه الصلاة والسلام بخلاف العقائد الأخرى فإنها مضطربة",
+              "sub_timestamps_count": 4
+            },
+            {
+              "chunk_index": 21,
+              "start_sec": 294.0,
+              "end_sec": 300.0,
+              "compute_sec": 0.426,
+              "text": "ومختلفة ومتناقضة",
+              "sub_timestamps_count": 2
+            }
+          ]
+        },
+        "chunk_30s_overlap_1s": {
+          "chunk_sec": 30.0,
+          "overlap_sec": 1.0,
+          "stride_sec": 29.0,
+          "chunks_processed": 11,
+          "total_processing_sec": 14.751,
+          "rtf": 0.0492,
+          "speedup_vs_realtime": 20.34,
+          "first_chunk_compute_sec": 1.707,
+          "live_first_transcript_latency_sec": 31.707,
+          "avg_chunk_compute_sec": 1.341,
+          "max_chunk_compute_sec": 1.707,
+          "timestamps_preserved_count": 69,
+          "overlap_words_deduplicated": 5,
+          "seam_merges": [
+            {
+              "boundary_index": 1,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 2,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 3,
+              "matched_words": 1,
+              "dropped_prefix": "ومباركاً"
+            },
+            {
+              "boundary_index": 4,
+              "matched_words": 1,
+              "dropped_prefix": "للإمام"
+            },
+            {
+              "boundary_index": 5,
+              "matched_words": 1,
+              "dropped_prefix": "على"
+            },
+            {
+              "boundary_index": 6,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 7,
+              "matched_words": 2,
+              "dropped_prefix": "وكلام رسوله"
+            },
+            {
+              "boundary_index": 8,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 9,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            },
+            {
+              "boundary_index": 10,
+              "matched_words": 0,
+              "dropped_prefix": ""
+            }
+          ],
+          "raw_duplicate_phrases_count": 1,
+          "raw_duplicate_phrases": [
+            {
+              "word_index": 199,
+              "ngram_len": 2,
+              "phrase": "وكلام رسوله"
+            }
+          ],
+          "stitched_duplicate_phrases_count": 0,
+          "stitched_duplicate_phrases": [],
+          "wer_raw_normalized": 0.0607,
+          "cer_raw_normalized": 0.0456,
+          "wer_stitched_normalized": 0.0429,
+          "cer_stitched_normalized": 0.024,
+          "word_diff": {
+            "ref_word_count": 280,
+            "hyp_word_count": 284,
+            "omitted_word_count": 0,
+            "inserted_word_count": 4,
+            "substitution_spans": 5,
+            "omitted_words_sample": [],
+            "inserted_words_sample": [
+              "ترجمه",
+              "نانسي",
+              "قنقر",
+              "ومباركا"
+            ],
+            "substitutions_sample": [
+              {
+                "ref": "والا يكلنا",
+                "hyp": "وان لا يكيلنا"
+              },
+              {
+                "ref": "شيخ",
+                "hyp": "الشيخ"
+              },
+              {
+                "ref": "وهو كتاب",
+                "hyp": "وكتاب"
+              },
+              {
+                "ref": "وهو",
+                "hyp": "هو"
+              },
+              {
+                "ref": "اصول",
+                "hyp": "اوصول"
+              }
+            ]
+          },
+          "key_terms_preserved": "11/12",
+          "key_terms_missed": [
+            "أصول الديانة"
+          ],
+          "vram_trace": [
+            {
+              "chunk": 0,
+              "audio_pos_sec": 0.0,
+              "vram_gb": 1.515
+            },
+            {
+              "chunk": 3,
+              "audio_pos_sec": 87.0,
+              "vram_gb": 1.515
+            },
+            {
+              "chunk": 6,
+              "audio_pos_sec": 174.0,
+              "vram_gb": 1.515
+            },
+            {
+              "chunk": 9,
+              "audio_pos_sec": 261.0,
+              "vram_gb": 1.515
+            }
+          ],
+          "streaming_assessment": {
+            "rtf": 0.0492,
+            "ttfa_sec": 31.707,
+            "chunk_sec": 30.0,
+            "offline_faster_than_realtime": true,
+            "live_streaming_viable": false,
+            "verdict": "OFFLINE_OR_DELAYED_ONLY"
+          },
+          "stitched_transcript": "وحده لا شريك له وأشهد أن محمدًا عبده ورسوله صلى الله وسلم عليه وعلى آله وأصحابه أجمعين أما بعد فنسأل الله عز وجل العظيم رب العرش العظيم بأسمائه الحسنى وصفاته العليا أن يكتب مجلسنا هذا فيما يرضيه عز وجل وأن يجعله لوجهه خالصا وأن ينفعنا به وأن يجعله حجة لنا لا علينا وأن يزيدنا من فضله هدى وتقى وصلاحا وعافية ترجمة نانسي قنقر وأن يصلح لنا شأننا كله وأن لا يكيلنا إلى أنفسنا طرفة عين ثم أيها الإخوة الكرام هذا المجلس الأول في مجالس نسأل الله عز وجل أن يبارك فيها نقرأ فيها كتابا مباركا ومباركا ومؤلفاً عظيماً في أعظم الأمور وأجلها على الإطلاق ألا وهو توحيد الله عز وجل وإخلاص الدين له والكتاب موضوع الدراسة في هذه المجالس كتاب التوحيد للإمام الشيخ الإسلام محمد بن عبد الوهاب رحمه الله تعالى وغفر له وجزاه الفردوس الأعلى وهو كتاب مبارك وفريد في بابه بل لم يؤلف على منواله ونسجه وفي موضوعه مثله وكتاب أفرده رحمه الله تعالى لبيان التوحيد الذي هو حق الله سبحانه وتعالى على العبيد ونهج في تأليفه نهج أهل السنة وسلك مسلكهم هو كتاب قائم على قال الله قال رسوله صلوات الله وسلامه عليه فليس فيه شيء إلا وهو قائم على الدليل كلام الله وكلام رسوله صلوات الله وسلامه عليه وإذا قرأت كتابه التوحيد وقرأت كتب أئمة السلف المؤلفة في الإيمان أو في أوصول الديانة أو في الاعتقاد أو في التوحيد تجد أنها على نسق واحد ونهج واحد وطريقة واحدة فهم وإن تباعدت بهم الأزمان وتباعدت الأوطان واختلفت الألسن نهجهم واحد لأنهم ينهلون من معين واحد ويصدرون عن مورد واحد وهو كتاب الله وسنة نبيه صلوات الله وسلامه عليه فقولهم جميعا متفق ليس مختلف لأنه مستمد من وحي الله كلامه وكلام رسوله عليه الصلاة والسلام بخلاف العقائد الأخرى فإنها مضطربة ومختلفة ومتناقضة",
+          "chunks": [
+            {
+              "chunk_index": 0,
+              "start_sec": 0.0,
+              "end_sec": 30.0,
+              "compute_sec": 1.707,
+              "text": "وحده لا شريك له وأشهد أن محمدًا عبده ورسوله صلى الله وسلم عليه وعلى آله وأصحابه أجمعين أما بعد فنسأل الله عز وجل العظيم رب العرش العظيم بأسمائه الحسنى وصفاته العليا أن يكتب",
+              "sub_timestamps_count": 8
+            },
+            {
+              "chunk_index": 1,
+              "start_sec": 29.0,
+              "end_sec": 59.0,
+              "compute_sec": 1.546,
+              "text": "مجلسنا هذا فيما يرضيه عز وجل وأن يجعله لوجهه خالصا وأن ينفعنا به وأن يجعله حجة لنا لا علينا وأن يزيدنا من فضله هدى وتقى وصلاحا وعافية ترجمة نانسي قنقر",
+              "sub_timestamps_count": 8
+            },
+            {
+              "chunk_index": 2,
+              "start_sec": 58.0,
+              "end_sec": 88.0,
+              "compute_sec": 1.522,
+              "text": "وأن يصلح لنا شأننا كله وأن لا يكيلنا إلى أنفسنا طرفة عين ثم أيها الإخوة الكرام هذا المجلس الأول في مجالس نسأل الله عز وجل أن يبارك فيها نقرأ فيها كتابا مباركا ومباركا",
+              "sub_timestamps_count": 8
+            },
+            {
+              "chunk_index": 3,
+              "start_sec": 87.0,
+              "end_sec": 117.0,
+              "compute_sec": 1.42,
+              "text": "ومباركاً ومؤلفاً عظيماً في أعظم الأمور وأجلها على الإطلاق ألا وهو توحيد الله عز وجل وإخلاص الدين له والكتاب موضوع الدراسة في هذه المجالس كتاب التوحيد للإمام",
+              "sub_timestamps_count": 5
+            },
+            {
+              "chunk_index": 4,
+              "start_sec": 116.0,
+              "end_sec": 146.0,
+              "compute_sec": 1.232,
+              "text": "للإمام الشيخ الإسلام محمد بن عبد الوهاب رحمه الله تعالى وغفر له وجزاه الفردوس الأعلى وهو كتاب مبارك وفريد في بابه بل لم يؤلف على",
+              "sub_timestamps_count": 4
+            },
+            {
+              "chunk_index": 5,
+              "start_sec": 145.0,
+              "end_sec": 175.0,
+              "compute_sec": 1.258,
+              "text": "على منواله ونسجه وفي موضوعه مثله وكتاب أفرده رحمه الله تعالى لبيان التوحيد الذي هو حق الله سبحانه وتعالى على العبيد ونهج في تأليفه",
+              "sub_timestamps_count": 6
+            },
+            {
+              "chunk_index": 6,
+              "start_sec": 174.0,
+              "end_sec": 204.0,
+              "compute_sec": 1.322,
+              "text": "نهج أهل السنة وسلك مسلكهم هو كتاب قائم على قال الله قال رسوله صلوات الله وسلامه عليه فليس فيه شيء إلا وهو قائم على الدليل كلام الله وكلام رسوله",
+              "sub_timestamps_count": 7
+            },
+            {
+              "chunk_index": 7,
+              "start_sec": 203.0,
+              "end_sec": 233.0,
+              "compute_sec": 1.38,
+              "text": "وكلام رسوله صلوات الله وسلامه عليه وإذا قرأت كتابه التوحيد وقرأت كتب أئمة السلف المؤلفة في الإيمان أو في أوصول الديانة أو في الاعتقاد أو في التوحيد تجد أنها",
+              "sub_timestamps_count": 7
+            },
+            {
+              "chunk_index": 8,
+              "start_sec": 232.0,
+              "end_sec": 262.0,
+              "compute_sec": 1.481,
+              "text": "على نسق واحد ونهج واحد وطريقة واحدة فهم وإن تباعدت بهم الأزمان وتباعدت الأوطان واختلفت الألسن نهجهم واحد لأنهم ينهلون من معين واحد ويصدرون عن مورد واحد",
+              "sub_timestamps_count": 7
+            },
+            {
+              "chunk_index": 9,
+              "start_sec": 261.0,
+              "end_sec": 291.0,
+              "compute_sec": 1.372,
+              "text": "وهو كتاب الله وسنة نبيه صلوات الله وسلامه عليه فقولهم جميعا متفق ليس مختلف لأنه مستمد من وحي الله كلامه وكلام رسوله عليه الصلاة والسلام بخلاف العقائد الأخرى",
+              "sub_timestamps_count": 6
+            },
+            {
+              "chunk_index": 10,
+              "start_sec": 290.0,
+              "end_sec": 300.0,
+              "compute_sec": 0.506,
+              "text": "فإنها مضطربة ومختلفة ومتناقضة",
+              "sub_timestamps_count": 3
+            }
+          ]
+        }
+      },
+      "load_sec": 24.41,
+      "peak_vram_gb": 1.741
+    },
+    "hardware_snapshot": {
+      "gpu_name": "Tesla T4",
+      "vram_gb": 14.56,
+      "cuda_version": "13.0",
+      "ram_gb": 12.67,
+      "pytorch_version": "2.14.1+cu130",
+      "software_versions": {
+        "torch": "2.14.1+cu130",
+        "transformers": "5.27.1",
+        "accelerate": "1.16.0",
+        "bitsandbytes": "0.51.0",
+        "faster_whisper": null,
+        "onnxruntime": "1.32.0",
+        "piper": "installed"
+      },
+      "python": "3.13.18",
+      "platform": "Linux-6.6.159+-x86_64-with-glibc2.39"
+    }
+  },
+  "final_recommendations": {
+    "arabic_asr": "openai/whisper-large-v3-turbo (MIT, FP16, 1.74 GB VRAM, 4.29% 5-min WER with 30s+1s overlap, 20.3x RT) — MUST pair with Silero VAD silence gating to prevent pause hallucinations ('ترجمة نانسي قنقر') and avoid blind fixed 15s cuts.",
+    "arabic_to_english_mt": "Qwen/Qwen3-8B (Apache-2.0, NF4 4-bit, 6.19 GB VRAM, greedy + rp=1.08 + Stage 2 KB top_k=10: 94.15% term recall, 11/11 scholars, 0 loops) — deploy via vLLM/llama.cpp for >30 tok/s; audit rare Aqidah/Mustalah nuances.",
+    "arabic_to_bengali_mt": "NO OPEN MODEL READY FOR UNSUPERVISED PUBLIC BANGLA DEPLOYMENT YET. Qwen/Qwen3-8B (config_a, greedy + rp=1.08 + top_k=10 KB) achieved a major leap to 80.31% recall (9/11 scholars, 0 loops) vs Qwen3-4B (46.83%), proving 8B is viable for research/assisted offline use, but still produced a severe doctrinal error on seg_08 ('অপরাধ' for 'الوجوب') and 29.6s/seg latency under bitsandbytes. Keep Gemini 4 Live Translate as active Stage 1 baseline while Wave 3 tests Gemma-3-12B-IT 4-bit / IndicTrans2 / vLLM.",
+    "english_tts": "Piper en_US-joe-medium (MIT engine + CC0 voice, RTF 0.1462 CPU) ONLY with a mandatory Islamic phonetic/IPA lexicon ('Sunnah', 'Allah\\'s', 'Hadith', 'Tafsir'). REJECT en_US-ryan-medium for public production due to CC BY-NC-SA 4.0 dataset license.",
+    "bengali_tts": "Piper bn_BD-google-medium speaker_id=0 (MIT engine + CC BY-SA 4.0/CMU voice, RTF 0.2274 CPU, 73 MB) + mandatory Bangla Islamic phonetic pre-normalizer (strip hyphens, normalize trailing 'হ' in 'সুন্নাহ'/'তাইমিয়্যাহ'/'সহীহ', fix 'শিরক'). EMTIAZZ VITS (Apache-2.0) has warmer tone but is 3.4x slower on CPU (RTF 0.763) and has worse Arabic conjunct glitches ('ইসলাম'->'Ishonam').",
+    "long_duration_asr": "openai/whisper-large-v3-turbo with Silero VAD + 25-30s adaptive speech-pause windows + 1-2s overlap + normalized Arabic suffix-prefix dedup stitcher (proven 0 VRAM leak at 1.515 GB steady over 5 minutes, 20.3x RT)."
+  }
+}

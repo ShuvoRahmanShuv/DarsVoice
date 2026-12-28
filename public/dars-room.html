@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Dars Room — Live Islamic Lecture Voice Translation Studio</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to Dars Room studio</a>
+  <div class="geo-backdrop" aria-hidden="true"></div>
+
+  <!-- Studio Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a href="/" class="btn btn-ghost btn-xs" aria-label="Back to DarsVoice Home">&larr; Home</a>
+        <img src="/assets/logo.svg" alt="" width="30" height="30" class="brand-mark">
+        <div class="brand-copy">
+          <span class="brand-name">Dars Room</span>
+          <span class="brand-sub">Male-Only Listening Studio</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="pill pill-gold">Male Voices Only</span>
+        <span id="connection-badge" class="pill pill-state" data-state="idle" role="status" aria-live="polite">Idle</span>
+        <button type="button" id="diagnostics-toggle-btn" class="icon-btn" aria-expanded="false" aria-controls="diagnostics-panel">Diagnostics</button>
+        <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="Switch color theme">
+          <span id="theme-toggle-label">Dark</span>
+        </button>
+        <button type="button" id="settings-trigger" class="icon-btn" popovertarget="settings-popover" aria-haspopup="dialog" aria-controls="settings-popover">Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Settings Popover -->
+  <div id="settings-popover" popover class="settings-popover" role="dialog" aria-labelledby="settings-title">
+    <div class="popover-header">
+      <h2 id="settings-title">Dars Room Settings</h2>
+      <button type="button" class="btn btn-ghost btn-xs" popovertarget="settings-popover" popovertargetaction="hide">Close</button>
+    </div>
+    <div class="popover-body">
+      <fieldset class="setting-group">
+        <legend>Appearance</legend>
+        <div class="segmented" role="radiogroup" aria-label="Theme">
+          <label class="seg-opt"><input type="radio" name="theme-pref" value="dark" checked><span>Dark</span></label>
+          <label class="seg-opt"><input type="radio" name="theme-pref" value="light"><span>Light</span></label>
+          <label class="seg-opt"><input type="radio" name="theme-pref" value="system"><span>System</span></label>
+        </div>
+      </fieldset>
+
+      <div class="setting-group">
+        <label for="source-book-select" class="setting-label">Lecture Source Book (Priority KB Grounding)</label>
+        <select id="source-book-select">
+          <option value="">Auto-detect from lecture title &amp; Arabic speech</option>
+        </select>
+        <p class="field-hint">Pins the identified classical text first in Stage 2 Knowledge Base retrieval.</p>
+      </div>
+
+      <label class="check-line" for="auto-pause-sync">
+        <input type="checkbox" id="auto-pause-sync" checked>
+        <span>Auto-pause live session when the companion YouTube tab pauses or ends (saves free-tier quota)</span>
+      </label>
+
+      <div class="setting-group">
+        <label for="user-gemini-key" class="setting-label">Optional Personal Free Gemini Key (In-Memory Only)</label>
+        <input type="password" id="user-gemini-key" placeholder="AIza... (never stored or logged)" autocomplete="off">
+        <p class="field-hint">Only needed if the shared free-tier daily quota is reached. Kept strictly in RAM for this browser tab.</p>
+      </div>
+
+      <div class="setting-group">
+        <label for="external-tts-url" class="setting-label">Optional Loopback TTS Server (Maya 2 / VoiceStudio)</label>
+        <input type="url" id="external-tts-url" placeholder="http://127.0.0.1:8000/v1/audio/speech" autocomplete="off">
+        <p class="field-hint">Localhost only. Never exposes permanent API keys or couples AGPL code into DarsVoice.</p>
+      </div>
+    </div>
+  </div>
+
+  <main id="main-content" class="studio-shell">
+    <!-- Setup & Error Alerts -->
+    <section id="api-key-banner" class="banner banner-warn" hidden>
+      <div>
+        <h2>Live Server API Key Missing</h2>
+        <p>Prerecorded demo and local male voice previews work now. For live Arabic translation (Mode A &amp; Mode B), add your free <code>GEMINI_API_KEY</code> in <code>.env</code> and restart.</p>
+      </div>
+    </section>
+
+    <section id="error-banner" class="banner banner-error" role="alert" aria-live="assertive" hidden>
+      <p id="error-message"></p>
+      <button type="button" id="dismiss-error-btn" class="btn btn-ghost btn-xs">Dismiss</button>
+    </section>
+
+    <!-- Lecture URL Bar -->
+    <section class="studio-hero-bar" aria-label="Load official YouTube lecture">
+      <form id="yt-url-form" novalidate>
+        <label for="yt-url-input" class="mini-kicker">Official YouTube Lecture URL</label>
+        <div class="launcher-bar">
+          <input type="url" id="yt-url-input" name="youtubeUrl" inputmode="url" autocomplete="off"
+                 placeholder="Paste youtube.com/watch?v=..., youtu.be/..., /live/..., /embed/..., or /shorts/...">
+          <button type="submit" class="btn btn-gold">Load Lecture</button>
+        </div>
+        <p id="yt-url-hint" class="field-hint">Supports all 6 official YouTube URL formats. Never converts arbitrary text or channel handles into video IDs.</p>
+      </form>
+
+      <div id="channel-detect-card" class="channel-detect" hidden>
+        <div>
+          <strong id="channel-detect-title">Official Channel Detected</strong>
+          <p id="channel-detect-desc" class="field-hint"></p>
+        </div>
+        <div class="channel-detect-actions">
+          <a id="channel-detect-open" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-xs">Official Channel</a>
+          <a id="channel-detect-live" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-xs">Live Dars</a>
+        </div>
+      </div>
+
+      <div class="haramain-quick-row">
+        <span class="mini-label">Official Haramain Channels:</span>
+        <a href="https://www.youtube.com/@twjehdm/streams" target="_blank" rel="noopener noreferrer" class="quick-channel-chip">
+          <span>Al-Masjid al-Haram</span><span class="ar" lang="ar" dir="rtl">المسجد الحرام</span>
+        </a>
+        <a href="https://www.youtube.com/@wmngovksa/streams" target="_blank" rel="noopener noreferrer" class="quick-channel-chip">
+          <span>Al-Masjid an-Nabawi</span><span class="ar" lang="ar" dir="rtl">المسجد النبوي</span>
+        </a>
+        <div id="recent-sessions-list" class="recent-chips"></div>
+      </div>
+    </section>
+
+    <!-- Primary 2-Column Listening Studio -->
+    <section class="studio-grid" aria-label="Lecture player and live translation console">
+      <!-- Left: YouTube Player & Zero-Dead-End Audio Capture Workflow -->
+      <div class="studio-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:.5rem; flex-wrap:wrap; margin-bottom:.65rem;">
+          <span class="mini-kicker">Official YouTube Player</span>
+          <div style="display:flex; gap:.4rem; flex-wrap:wrap;">
+            <span id="source-book-badge" class="pill pill-state" data-identified="false">Book: Auto-detect</span>
+            <span id="yt-playback-badge" class="pill pill-state" data-state="empty">Player: Empty</span>
+          </div>
+        </div>
+
+        <div class="stage-frame">
+          <div id="stage-empty-state" class="stage-overlay">
+            <h3>No Lecture Loaded Yet</h3>
+            <p>Paste an official YouTube lecture URL above to watch and listen, or scroll down to use the prerecorded Demo and Live Translation Test without YouTube.</p>
+          </div>
+
+          <div id="stage-isolated-state" class="stage-overlay" hidden>
+            <h3 id="isolated-title-text">Playing in Companion Player Tab</h3>
+            <p id="isolated-state-desc">Keep YouTube volume at 100% in the companion tab so zero echo enters your speakers. Now click <strong>Start Translation (Select Tab Audio)</strong> on the right.</p>
+            <div class="overlay-actions">
+              <button type="button" id="focus-isolated-btn" class="btn btn-secondary btn-sm">Focus Companion Tab</button>
+              <button type="button" id="return-inline-btn" class="btn btn-ghost btn-sm">Return Video Here</button>
+            </div>
+          </div>
+
+          <div id="stage-error-state" class="stage-overlay stage-overlay-error" hidden>
+            <h3 id="yt-error-title">Embedding Restricted</h3>
+            <p id="yt-error-desc"></p>
+            <div class="overlay-actions">
+              <a id="yt-error-open-link" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm">Open on YouTube</a>
+              <span class="field-hint">Then use Start Translation &rarr; pick that YouTube tab (or the Chrome Extension).</span>
+            </div>
+          </div>
+
+          <div id="main-yt-player-wrap" class="yt-mount-wrap" hidden>
+            <div id="main-yt-player"></div>
+          </div>
+        </div>
+
+        <div class="stage-footer-bar">
+          <div class="stage-lecture-meta">
+            <strong id="loaded-lecture-title">No lecture loaded</strong>
+            <a id="open-current-yt-link" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer" class="inline-link" hidden>Open on YouTube &nearr;</a>
+          </div>
+        </div>
+
+        <!-- Clear 2-Step Browser-Supported Capture Bar (Zero Silent Dead-End!) -->
+        <div class="capture-flow-box">
+          <div class="capture-flow-head">
+            <span class="mini-label">Browser Audio Capture (Cross-Origin Safe)</span>
+            <span id="player-sync-badge" class="pill pill-state" data-connected="false">Companion Tab: Closed</span>
+          </div>
+          <p class="field-hint">
+            Browsers prohibit reading audio inside a cross-origin YouTube iframe directly. Open the lecture in the <strong>Playing Companion Tab</strong> (or any open YouTube tab), then press <strong>Start Translation</strong> and check <strong>&ldquo;Also share tab audio&rdquo;</strong>.
+          </p>
+          <div class="capture-flow-btns">
+            <button type="button" id="open-player-tab-btn" class="btn btn-secondary btn-sm">1. Open Playing Companion Tab</button>
+            <span class="field-hint" style="align-self:center;">or load the Manifest V3 Chrome/Edge extension from <code>extension/</code></span>
+          </div>
+          <div id="capture-compat-note" class="compat-card" hidden>
+            <strong>Browser Tab Capture Unavailable in This Browser</strong>
+            <p id="capture-compat-desc">This browser or embedded WebView blocks <code>getDisplayMedia()</code> tab audio capture. Open this page in desktop Chrome or Edge, install the optional <code>extension/</code> helper, or run the real Live Inference Tests below.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Translation Engine & Male-Only Narrator Console -->
+      <div class="studio-card console-panel">
+        <div class="console-section">
+          <span class="mini-kicker">Translation Engine</span>
+          <div class="mode-switch" role="radiogroup" aria-label="Translation engine mode">
+            <label class="mode-card">
+              <input type="radio" name="translation-mode" value="direct-live" checked>
+              <div class="mode-card-body">
+                <strong>Mode A: Direct Live AI</strong>
+                <span>Gemini 4 Live Translate &middot; EN &amp; BN baseline</span>
+              </div>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="translation-mode" value="modular-studio">
+              <div class="mode-card-body">
+                <strong>Mode B: Modular Male TTS</strong>
+                <span>ASR &rarr; Stage 2 KB &rarr; Safety Gate &rarr; Local Male TTS</span>
+              </div>
+            </label>
+          </div>
+
+          <div id="active-engine-banner" class="active-engine-banner">
+            Active output engine: <strong id="active-engine-summary">Gemini 4 Live Translate · Match Lecturer Voice (Male Default)</strong>
+          </div>
+          <div id="modular-mode-notice" class="inline-notice" hidden>
+            <strong>Language Routing Note:</strong> Mode B runs genuine chunked classical Arabic ASR &rarr; Stage 2 KB retrieval &rarr; Safety Gate &rarr; your selected local male narrator. For live <strong>Bengali</strong> lectures, Mode A (Direct Gemini Live) remains the recommended baseline while Bengali modular accuracy continues evaluation.
+          </div>
+        </div>
+
+        <div class="console-section">
+          <div class="lang-voice-grid">
+            <div class="field-box">
+              <label for="target-language" class="mini-label">Target Language</label>
+              <select id="target-language">
+                <option value="en" selected>English (Spoken Male)</option>
+                <option value="bn">বাংলা — Bengali (Spoken Male)</option>
+              </select>
+            </div>
+
+            <div id="direct-voice-wrap" class="field-box">
+              <label for="voice-select" class="mini-label">Gemini Direct Male Voice</label>
+              <select id="voice-select"></select>
+            </div>
+
+            <div id="modular-voice-wrap" class="field-box" hidden>
+              <label for="modular-voice-select" class="mini-label">Local Male Studio Narrator</label>
+              <select id="modular-voice-select"></select>
+            </div>
+          </div>
+          <p id="voice-pipeline-note" class="field-hint">
+            Mode A generates speech directly on Gemini&rsquo;s server. Local open-weight narrator previews do not alter Gemini&rsquo;s direct voice.
+          </p>
+        </div>
+
+        <div class="transport-bar">
+          <button type="button" id="start-stop-btn" class="btn btn-primary btn-lg" data-active="false" aria-pressed="false">
+            2. Start Translation (Select Tab Audio)
+          </button>
+          <button type="button" id="pause-resume-btn" class="btn btn-secondary btn-lg" disabled aria-pressed="false">Pause</button>
+        </div>
+
+        <div class="mixer-console" aria-label="Volume and speed mixer">
+          <div class="slider-block">
+            <div class="slider-top">
+              <label for="translated-volume">Translated Voice Volume</label>
+              <div class="slider-top-right">
+                <output id="translated-volume-val" for="translated-volume" class="num-val">100%</output>
+                <button type="button" id="mute-translated-btn" class="btn btn-ghost btn-xs" aria-pressed="false">Mute Voice</button>
+              </div>
+            </div>
+            <input type="range" id="translated-volume" min="0" max="100" value="100">
+          </div>
+          <div class="slider-block">
+            <div class="slider-top">
+              <label for="original-volume">Original Arabic Volume (Recommended: 5%)</label>
+              <div class="slider-top-right">
+                <output id="original-volume-val" for="original-volume" class="num-val">5%</output>
+                <button type="button" id="mute-original-btn" class="btn btn-ghost btn-xs" aria-pressed="false">Mute Arabic</button>
+              </div>
+            </div>
+            <input type="range" id="original-volume" min="0" max="100" value="5">
+          </div>
+          <label class="check-line" for="auto-duck-toggle" style="margin:0;">
+            <input type="checkbox" id="auto-duck-toggle" checked>
+            <span>Auto-duck original Arabic while translated male narration is speaking</span>
+          </label>
+          <div class="slider-block">
+            <div class="slider-top">
+              <label for="playback-speed">Narrator Playback Speed</label>
+              <output id="playback-speed-val" for="playback-speed" class="num-val">1.00&times;</output>
+            </div>
+            <input type="range" id="playback-speed" min="75" max="125" step="5" value="100">
+          </div>
+        </div>
+
+        <div class="meters-console" aria-label="Real-time RMS audio meters">
+          <div class="meter-row">
+            <label for="input-meter">Arabic Input</label>
+            <progress id="input-meter" max="100" value="0"></progress>
+          </div>
+          <div class="meter-row">
+            <label for="output-meter">Output Dest RMS</label>
+            <progress id="output-meter" max="100" value="0"></progress>
+          </div>
+          <canvas id="live-waveform-canvas" class="live-waveform-canvas" width="520" height="44" aria-hidden="true"></canvas>
+          <p id="speaking-indicator" class="speaking-line" data-speaking="false" role="status" aria-live="polite">
+            Standby &mdash; no active live audio stream.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Session Telemetry Bar -->
+    <section class="telemetry-bar" aria-label="Session telemetry">
+      <div class="tele-item">
+        <span class="tele-label">Session Duration</span>
+        <strong id="session-duration-val" class="num-val">00:00:00</strong>
+        <span id="connection-detail" class="tele-sub">Idle</span>
+      </div>
+      <div class="tele-item">
+        <span class="tele-label">Audio Sync &amp; TTFA</span>
+        <strong id="sync-status-val">Standby</strong>
+        <span class="tele-sub">First voice: <span id="latency-val" class="num-val">&mdash;</span></span>
+      </div>
+      <div class="tele-item">
+        <span class="tele-label">Renewal &amp; Reconnect</span>
+        <strong id="token-expiry-val" class="num-val">&mdash;</strong>
+        <span id="renewal-count-val" class="tele-sub">Renewals: 0</span>
+      </div>
+      <div class="tele-item">
+        <span class="tele-label">Free-Tier Quota Guard</span>
+        <strong id="quota-tpm" class="num-val">0 / 20,000 TPM</strong>
+        <progress id="quota-tpm-bar" max="20000" value="0"></progress>
+        <span class="tele-sub"><span id="quota-sessions">0/1 active</span> &middot; <span id="quota-daily">0 / 180 min</span></span>
+      </div>
+    </section>
+
+    <!-- End-to-End Real Audio Pipeline Diagnostics Drawer -->
+    <section id="diagnostics-panel" class="diagnostics-panel" hidden aria-label="Real audio pipeline diagnostics">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem;">
+        <div>
+          <span class="mini-kicker">Truthful Instrumentation</span>
+          <h2 style="margin:.1rem 0 0; font-size:1rem;">End-to-End Audio Pipeline Diagnostics</h2>
+        </div>
+        <button type="button" id="diag-reset-btn" class="btn btn-ghost btn-xs">Reset Diagnostics</button>
+      </div>
+      <div class="diag-grid">
+        <div class="diag-cell"><span>Input Frames / Sec</span><strong id="diag-input" class="num-val">0 / 0.0s</strong></div>
+        <div class="diag-cell"><span>Peak Input RMS</span><strong id="diag-rms" class="num-val">0.0000</strong></div>
+        <div class="diag-cell"><span>API / WS Setup</span><strong id="diag-setup">No / No</strong></div>
+        <div class="diag-cell"><span>Output Audio Bytes</span><strong id="diag-bytes" class="num-val">0 B</strong></div>
+        <div class="diag-cell"><span>Decoded Samples / Dur</span><strong id="diag-samples" class="num-val">0 / 0.0s</strong></div>
+        <div class="diag-cell"><span>Dest Output RMS</span><strong id="diag-dest-rms" class="num-val">0.0000</strong></div>
+        <div class="diag-cell"><span>AudioContext</span><strong id="diag-ctx">uninit</strong></div>
+        <div class="diag-cell"><span>Play Start / Done</span><strong id="diag-play" class="num-val">0 / 0</strong></div>
+      </div>
+      <div id="diag-log" class="diag-log" aria-live="off">
+        <div>Waiting for capture or live test...</div>
+      </div>
+    </section>
+
+    <!-- Executable Live Translation Test + Prerecorded Demo -->
+    <section class="studio-card" aria-labelledby="demo-room-heading">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap; margin-bottom:.85rem;">
+        <div>
+          <span class="mini-kicker">No YouTube Login Needed</span>
+          <h2 id="demo-room-heading" style="margin:.1rem 0 0; font-family:var(--font-display); font-size:1.55rem;">Prerecorded Demo &amp; Real Live Translation Tests</h2>
+        </div>
+        <span class="pill pill-gold">Clearly Separated</span>
+      </div>
+
+      <!-- Separate Real Live Tests (uses genuine model inference!) -->
+      <div class="test-mode-strip" style="margin-bottom:1rem;">
+        <div>
+          <strong style="display:block; font-size:.9rem;">Real Live Inference Tests (Bundled Arabic Sample &rarr; Actual Spoken Voice)</strong>
+          <span class="field-hint">Streams real 43.8s classical Arabic audio into the selected engine and plays actual generated male speech.</span>
+        </div>
+        <div class="test-mode-actions">
+          <button type="button" id="run-live-mode-a-btn" class="btn btn-primary btn-sm">Test Mode A Live (Gemini Direct)</button>
+          <button type="button" id="run-live-mode-b-btn" class="btn btn-gold btn-sm">Test Mode B Live (Modular Male TTS)</button>
+        </div>
+      </div>
+      <div id="test-mode-output" class="test-mode-output" hidden style="margin-bottom:1rem;"></div>
+
+      <!-- Prerecorded Verified Demo Player -->
+      <div class="demo-ab-bar" role="tablist" aria-label="Prerecorded demo comparison">
+        <button type="button" class="ab-btn" data-demo-track="arabic" role="tab" aria-selected="true"><span class="ab-tag">A</span><span>Original Arabic</span></button>
+        <button type="button" class="ab-btn" data-demo-track="en" role="tab" aria-selected="false"><span class="ab-tag">B</span><span>English Male</span></button>
+        <button type="button" class="ab-btn" data-demo-track="bn" role="tab" aria-selected="false"><span class="ab-tag">C</span><span lang="bn">বাংলা পুরুষ</span></button>
+        <div class="demo-variant-picker">
+          <label for="demo-variant-select" class="visually-hidden">Prerecorded male narrator</label>
+          <select id="demo-variant-select"></select>
+        </div>
+      </div>
+
+      <div class="demo-player-deck" style="margin-top:.75rem;">
+        <button type="button" id="demo-play-btn" class="btn btn-gold btn-play-circle">Play</button>
+        <div class="demo-scrubber-col">
+          <div class="demo-time-row">
+            <span id="demo-current-track-label" class="demo-track-name">Original Classical Arabic Sample (Prerecorded)</span>
+            <span class="num-val demo-clock"><span id="demo-time-cur">0:00</span> / <span id="demo-time-dur">0:00</span></span>
+          </div>
+          <input type="range" id="demo-seek-slider" min="0" max="1000" value="0" aria-label="Seek prerecorded demo">
+          <canvas id="demo-waveform-canvas" width="640" height="44" aria-hidden="true"></canvas>
+        </div>
+        <div class="demo-vol-col">
+          <label for="demo-vol-slider" class="mini-label">Volume</label>
+          <input type="range" id="demo-vol-slider" min="0" max="100" value="95">
+        </div>
+      </div>
+      <div class="demo-meta-grid" style="margin-top:.75rem;">
+        <div><span>Status</span><strong id="demo-meta-mode">Prerecorded Demo</strong></div>
+        <div><span>Engine</span><strong id="demo-meta-engine">Classical Arabic Sample</strong></div>
+        <div><span>License</span><strong id="demo-meta-license">Redistributable Demo</strong></div>
+        <div><span>Notes</span><strong id="demo-meta-note">Press B or C to compare male translations.</strong></div>
+      </div>
+
+      <details style="margin-top:.85rem;">
+        <summary class="mini-label" style="cursor:pointer;">Or Stream Your Own Local Arabic Audio File (WAV/MP3/M4A)</summary>
+        <div style="display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; margin-top:.6rem;">
+          <input type="file" id="local-audio-file" accept="audio/*">
+          <button type="button" id="start-local-test-btn" class="btn btn-secondary btn-sm">Stream File Live</button>
+          <audio id="local-audio-player" controls></audio>
+          <span id="local-test-status" class="field-hint"></span>
+        </div>
+      </details>
+    </section>
+
+    <!-- Male-Only Voice Preview Studio -->
+    <section id="voice-studio" class="studio-card" aria-labelledby="voices-heading">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap; margin-bottom:.8rem;">
+        <div>
+          <span class="mini-kicker">License-Audited Open-Weight Male Narrators</span>
+          <h2 id="voices-heading" style="margin:.1rem 0 0; font-family:var(--font-display); font-size:1.55rem;">Male Voice Preview Studio</h2>
+        </div>
+        <span class="field-hint">Only verified male narrators are listed. No female voices exist anywhere in DarsVoice.</span>
+      </div>
+
+      <div class="voice-studio-controls" style="margin-bottom:.9rem; padding:.8rem 1rem;">
+        <div class="filter-pills">
+          <button type="button" class="filter-pill" data-voice-filter="all" aria-pressed="true">All Male Voices</button>
+          <button type="button" class="filter-pill" data-voice-filter="en" aria-pressed="false">English Male</button>
+          <button type="button" class="filter-pill" data-voice-filter="bn" aria-pressed="false">বাংলা Male</button>
+        </div>
+        <div class="studio-tuners">
+          <div class="tuner-field">
+            <label for="vs-style-select" class="mini-label">Style (Libra-TTS)</label>
+            <select id="vs-style-select">
+              <option value="calm" selected>Calm</option>
+              <option value="documentary">Documentary</option>
+              <option value="warm">Warm</option>
+              <option value="serious">Serious</option>
+            </select>
+          </div>
+          <div class="tuner-field">
+            <label for="vs-speed-slider" class="mini-label">Speed: <output id="vs-speed-val" class="num-val">1.00&times;</output></label>
+            <input type="range" id="vs-speed-slider" min="80" max="125" step="5" value="100">
+          </div>
+          <div class="tuner-field">
+            <label for="vs-phrase-select" class="mini-label">Islamic Terminology Phrase</label>
+            <select id="vs-phrase-select">
+              <option value="default" selected>Default Scholarly Passage (Instant WAV)</option>
+              <option value="aqidah">Tawheed, Shirk, Aqidah &amp; Salaf (Live Local Synth)</option>
+              <option value="hadith">Bukhari, Muslim, Isnad &amp; Ibn Taymiyyah (Live Local Synth)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <p id="vs-status-line" class="field-hint" role="status" aria-live="polite" style="margin-bottom:.75rem;"></p>
+      <div id="voice-cards-grid" class="voice-cards-grid"></div>
+    </section>
+
+    <!-- Collapsed Optional Scholarly Reference Panel -->
+    <details id="transcript-details" class="disclosure">
+      <summary>
+        <span>Optional Scholarly Reference Panel &amp; Safety Gate</span>
+        <span class="field-hint">Collapsed by default &mdash; Voice is primary <span id="safety-alert-count" class="alert-badge" hidden>0 flags</span></span>
+      </summary>
+      <div class="disclosure-body">
+        <div class="ref-grid">
+          <div class="ref-card">
+            <h3>Detected Source Book &amp; Safety Gate</h3>
+            <p id="ref-book-detail" class="field-hint">Source book: Not identified yet.</p>
+            <div id="safety-flags-log" class="ref-scroll">
+              <p class="empty-note">Guarding 14 critical Islamic terms. No flags raised.</p>
+            </div>
+          </div>
+          <div class="ref-card">
+            <h3>Matched Stage 2 Islamic Knowledge Base</h3>
+            <div id="kb-references-log" class="ref-scroll">
+              <p class="empty-note">Matched books, scholars, and Arabic&ndash;English&ndash;Bengali terms appear here during live translation.</p>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="field-hint">Voice failure is always reported directly — never hidden behind captions.</span>
+          <button type="button" id="clear-transcript-btn" class="btn btn-ghost btn-xs">Clear Logs</button>
+        </div>
+        <div class="transcript-grid">
+          <div>
+            <p class="mini-label">Source Arabic</p>
+            <div id="arabic-transcript-log" class="transcript-pane" dir="rtl" lang="ar"></div>
+          </div>
+          <div>
+            <p class="mini-label">Translated Reference</p>
+            <div id="translated-transcript-log" class="transcript-pane"></div>
+          </div>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <div class="disclaimer-bar" style="max-width:84rem; width:calc(100% - 2rem); margin:0 auto 1.25rem;">
+    <strong>AI-Generated Male Narration &amp; Educational Notice:</strong> Translated speech is synthesized by AI (never cloned from the lecturer&rsquo;s voice). DarsVoice is a free educational aid and does not guarantee 100% translation accuracy; verify religious rulings, Qur&rsquo;an verses, and Hadith citations with primary sources and qualified scholars.
+  </div>
+
+  <footer class="site-footer">
+    <p>DarsVoice Dars Room &middot; Permanent $0 Free Tier &amp; Open-Weight Architecture &middot; Male Narrators Only &middot; Zero Permanent Keys in Browser Code.</p>
+  </footer>
+
+  <script src="/js/runtime-config.js"></script>
+  <script type="module" src="/js/dars-room.js"></script>
+</body>
+</html>

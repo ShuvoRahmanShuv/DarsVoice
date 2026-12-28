@@ -1,0 +1,648 @@
+{
+  "schema_version": "2.0.0",
+  "purpose": "Verified database of classical and contemporary Islamic scholars frequently cited in Al-Masjid al-Haram and Al-Masjid an-Nabawi lectures, ensuring consistent Arabic recognition and accurate English/Bengali rendering.",
+  "scholars": [
+    {
+      "id": "imam_malik",
+      "arabic_names": [
+        "الإمام مالك",
+        "مالك بن أنس",
+        "إمام دار الهجرة"
+      ],
+      "english": "Imam Malik ibn Anas",
+      "bengali": "ইমাম মালিক ইবনু আনাস",
+      "death_ah": 179,
+      "death_ce": 795,
+      "era": "Classical (Salaf)",
+      "known_for": "Al-Muwatta', eponymous Imam of the Maliki school"
+    },
+    {
+      "id": "imam_al_shafii",
+      "arabic_names": [
+        "الإمام الشافعي",
+        "محمد بن إدريس الشافعي"
+      ],
+      "english": "Imam al-Shafi'i",
+      "bengali": "ইমাম শাফেয়ী",
+      "death_ah": 204,
+      "death_ce": 820,
+      "era": "Classical (Salaf)",
+      "known_for": "Al-Risalah (Usul al-Fiqh), Al-Umm"
+    },
+    {
+      "id": "imam_ahmad",
+      "arabic_names": [
+        "الإمام أحمد",
+        "أحمد بن حنبل",
+        "الإمام أحمد بن حنبل"
+      ],
+      "english": "Imam Ahmad ibn Hanbal",
+      "bengali": "ইমাম আহমাদ ইবনু হাম্বল",
+      "death_ah": 241,
+      "death_ce": 855,
+      "era": "Classical (Salaf)",
+      "known_for": "Al-Musnad, Usul al-Sunnah, Imam of Ahl al-Sunnah"
+    },
+    {
+      "id": "al_bukhari",
+      "arabic_names": [
+        "البخاري",
+        "الإمام البخاري",
+        "محمد بن إسماعيل البخاري"
+      ],
+      "english": "Imam al-Bukhari",
+      "bengali": "ইমাম বুখারী",
+      "death_ah": 256,
+      "death_ce": 870,
+      "era": "Classical (Hadith)",
+      "known_for": "Sahih al-Bukhari, Al-Adab al-Mufrad"
+    },
+    {
+      "id": "muslim_ibn_al_hajjaj",
+      "arabic_names": [
+        "مسلم",
+        "الإمام مسلم",
+        "مسلم بن الحجاج"
+      ],
+      "english": "Imam Muslim",
+      "bengali": "ইমাম মুসলিম",
+      "death_ah": 261,
+      "death_ce": 875,
+      "era": "Classical (Hadith)",
+      "known_for": "Sahih Muslim"
+    },
+    {
+      "id": "abu_dawud",
+      "arabic_names": [
+        "أبو داود",
+        "الإمام أبو داود السجستاني"
+      ],
+      "english": "Imam Abu Dawud",
+      "bengali": "ইমাম আবূ দাঊদ",
+      "death_ah": 275,
+      "death_ce": 889,
+      "era": "Classical (Hadith)",
+      "known_for": "Sunan Abi Dawud"
+    },
+    {
+      "id": "al_tirmidhi",
+      "arabic_names": [
+        "الترمذي",
+        "الإمام الترمذي",
+        "أبو عيسى الترمذي"
+      ],
+      "english": "Imam al-Tirmidhi",
+      "bengali": "ইমাম তিরমিযী",
+      "death_ah": 279,
+      "death_ce": 892,
+      "era": "Classical (Hadith)",
+      "known_for": "Jami' al-Tirmidhi"
+    },
+    {
+      "id": "al_nasai",
+      "arabic_names": [
+        "النسائي",
+        "الإمام النسائي"
+      ],
+      "english": "Imam al-Nasa'i",
+      "bengali": "ইমাম নাসাঈ",
+      "death_ah": 303,
+      "death_ce": 915,
+      "era": "Classical (Hadith)",
+      "known_for": "Sunan al-Nasa'i"
+    },
+    {
+      "id": "al_tabari",
+      "arabic_names": [
+        "الطبري",
+        "ابن جرير الطبري",
+        "الإمام ابن جرير"
+      ],
+      "english": "Imam Ibn Jarir al-Tabari",
+      "bengali": "ইমাম ইবনু জারীর আত-তাবারী",
+      "death_ah": 310,
+      "death_ce": 923,
+      "era": "Classical (Tafsir)",
+      "known_for": "Jami' al-Bayan (Tafsir al-Tabari)"
+    },
+    {
+      "id": "al_barbahari",
+      "arabic_names": [
+        "البربهاري",
+        "الإمام البربهاري"
+      ],
+      "english": "Imam al-Barbahari",
+      "bengali": "ইমাম বারবাহারী",
+      "death_ah": 329,
+      "death_ce": 941,
+      "era": "Classical (Aqidah)",
+      "known_for": "Sharh al-Sunnah"
+    },
+    {
+      "id": "al_ajurri",
+      "arabic_names": [
+        "الآجري",
+        "الإمام الآجري",
+        "أبو بكر الآجري"
+      ],
+      "english": "Imam al-Ajurri",
+      "bengali": "ইমাম আজুররী",
+      "death_ah": 360,
+      "death_ce": 970,
+      "era": "Classical (Aqidah)",
+      "known_for": "Kitab al-Shari'ah"
+    },
+    {
+      "id": "al_lalakai",
+      "arabic_names": [
+        "اللالكائي",
+        "الإمام اللالكائي"
+      ],
+      "english": "Imam al-Lalaka'i",
+      "bengali": "ইমাম লালাকাঈ",
+      "death_ah": 418,
+      "death_ce": 1027,
+      "era": "Classical (Aqidah)",
+      "known_for": "Sharh Usul I'tiqad Ahl al-Sunnah"
+    },
+    {
+      "id": "al_nawawi",
+      "arabic_names": [
+        "النووي",
+        "الإمام النووي",
+        "يحيى بن شرف النووي"
+      ],
+      "english": "Imam al-Nawawi",
+      "bengali": "ইমাম নববী",
+      "death_ah": 676,
+      "death_ce": 1277,
+      "era": "Classical (Hadith/Fiqh)",
+      "known_for": "Al-Arba'in, Riyad al-Salihin, Sharh Sahih Muslim"
+    },
+    {
+      "id": "ibn_taymiyyah",
+      "arabic_names": [
+        "ابن تيمية",
+        "شيخ الإسلام ابن تيمية",
+        "شيخ الإسلام"
+      ],
+      "english": "Shaykh al-Islam Ibn Taymiyyah",
+      "bengali": "শাইখুল ইসলাম ইবনু তাইমিয়্যাহ",
+      "death_ah": 728,
+      "death_ce": 1328,
+      "era": "Classical (Aqidah/Fiqh)",
+      "known_for": "Al-'Aqidah al-Wasitiyyah, Majmu' al-Fatawa"
+    },
+    {
+      "id": "ibn_al_qayyim",
+      "arabic_names": [
+        "ابن القيم",
+        "ابن قيم الجوزية",
+        "الإمام ابن القيم"
+      ],
+      "english": "Imam Ibn al-Qayyim",
+      "bengali": "ইমাম ইবনুল কাইয়্যিম",
+      "death_ah": 751,
+      "death_ce": 1350,
+      "era": "Classical (Aqidah/Tazkiyah)",
+      "known_for": "Zad al-Ma'ad, Madarij al-Salikin, I'lam al-Muwaqqi'in"
+    },
+    {
+      "id": "ibn_kathir",
+      "arabic_names": [
+        "ابن كثير",
+        "الحافظ ابن كثير"
+      ],
+      "english": "Al-Hafiz Ibn Kathir",
+      "bengali": "আল-হাফিয ইবনু কাসীর",
+      "death_ah": 774,
+      "death_ce": 1373,
+      "era": "Classical (Tafsir/History)",
+      "known_for": "Tafsir al-Qur'an al-'Azim, Al-Bidayah wal-Nihayah"
+    },
+    {
+      "id": "ibn_rajab",
+      "arabic_names": [
+        "ابن رجب",
+        "الحافظ ابن رجب الحنبلي"
+      ],
+      "english": "Al-Hafiz Ibn Rajab al-Hanbali",
+      "bengali": "আল-হাফিয ইবনু রজব আল-হাম্বলী",
+      "death_ah": 795,
+      "death_ce": 1393,
+      "era": "Classical (Hadith)",
+      "known_for": "Jami' al-'Ulum wal-Hikam, Lata'if al-Ma'arif"
+    },
+    {
+      "id": "ibn_hajar",
+      "arabic_names": [
+        "ابن حجر",
+        "الحافظ ابن حجر العسقلاني",
+        "الحافظ"
+      ],
+      "english": "Al-Hafiz Ibn Hajar al-'Asqalani",
+      "bengali": "আল-হাফিয ইবনু হাজার আল-আসকালানী",
+      "death_ah": 852,
+      "death_ce": 1449,
+      "era": "Classical (Hadith)",
+      "known_for": "Fath al-Bari, Bulugh al-Maram, Nukhbat al-Fikar"
+    },
+    {
+      "id": "muhammad_ibn_abd_al_wahhab",
+      "arabic_names": [
+        "محمد بن عبد الوهاب",
+        "الإمام محمد بن عبد الوهاب",
+        "المصنف رحمه الله"
+      ],
+      "english": "Imam Muhammad ibn 'Abd al-Wahhab",
+      "bengali": "ইমাম মুহাম্মাদ ইবনু আবদিল ওয়াহ্‌হাব",
+      "death_ah": 1206,
+      "death_ce": 1792,
+      "era": "Revivalist (Aqidah)",
+      "known_for": "Kitab al-Tawheed, Al-Usool al-Thalatha, Kashf al-Shubuhat"
+    },
+    {
+      "id": "al_sadi",
+      "arabic_names": [
+        "السعدي",
+        "الشيخ عبد الرحمن السعدي",
+        "العلامة السعدي"
+      ],
+      "english": "Shaykh 'Abd al-Rahman al-Sa'di",
+      "bengali": "শাইখ আবদুর রহমান আস-সা'দী",
+      "death_ah": 1376,
+      "death_ce": 1956,
+      "era": "Modern Classical (Tafsir)",
+      "known_for": "Taysir al-Karim al-Rahman (Tafsir al-Sa'di)"
+    },
+    {
+      "id": "ibn_baz",
+      "arabic_names": [
+        "ابن باز",
+        "الشيخ ابن باز",
+        "سماحة الشيخ عبد العزيز بن باز"
+      ],
+      "english": "Shaykh 'Abd al-'Aziz ibn Baz",
+      "bengali": "শাইখ আবদুল আযীয ইবনু বায",
+      "death_ah": 1420,
+      "death_ce": 1999,
+      "era": "Contemporary (Haramain)",
+      "known_for": "Former Grand Mufti of Saudi Arabia, Majmu' al-Fatawa"
+    },
+    {
+      "id": "al_albani",
+      "arabic_names": [
+        "الألباني",
+        "الشيخ الألباني",
+        "محمد ناصر الدين الألباني"
+      ],
+      "english": "Shaykh Muhammad Nasir al-Din al-Albani",
+      "bengali": "শাইখ মুহাম্মাদ নাসিরুদ্দীন আল-আলবানী",
+      "death_ah": 1420,
+      "death_ce": 1999,
+      "era": "Contemporary (Hadith)",
+      "known_for": "Silsilat al-Ahadith al-Sahihah, Irwa' al-Ghalil"
+    },
+    {
+      "id": "ibn_uthaymeen",
+      "arabic_names": [
+        "ابن عثيمين",
+        "الشيخ ابن عثيمين",
+        "الشيخ محمد بن صالح العثيمين"
+      ],
+      "english": "Shaykh Muhammad ibn Salih al-'Uthaymeen",
+      "bengali": "শাইখ মুহাম্মাদ ইবনু সালিহ আল-উসাইমীন",
+      "death_ah": 1421,
+      "death_ce": 2001,
+      "era": "Contemporary (Haramain)",
+      "known_for": "Al-Sharh al-Mumti', Al-Qawl al-Mufid, Al-Usul min 'Ilm al-Usul"
+    },
+    {
+      "id": "abdul_razzaq_al_badr",
+      "arabic_names": [
+        "عبد الرزاق البدر",
+        "الشيخ عبد الرزاق البدر",
+        "عبد الرزاق بن عبد المحسن البدر"
+      ],
+      "english": "Shaykh 'Abd al-Razzaq al-Badr",
+      "bengali": "শাইখ আবদুর রাযযাক আল-বদর",
+      "death_ah": null,
+      "death_ce": null,
+      "era": "Contemporary (Al-Masjid an-Nabawi)",
+      "known_for": "Regular lecturer in Al-Masjid an-Nabawi on Aqidah, Tawheed, and Adhkar"
+    },
+    {
+      "id": "salih_al_fawzan",
+      "arabic_names": [
+        "صالح الفوزان",
+        "الشيخ صالح الفوزان"
+      ],
+      "english": "Shaykh Salih al-Fawzan",
+      "bengali": "শাইখ সালিহ আল-ফাওযান",
+      "death_ah": null,
+      "death_ce": null,
+      "era": "Contemporary (Saudi Arabia)",
+      "known_for": "Al-Mulakhkhas al-Fiqhi, Sharh Kitab al-Tawheed"
+    },
+    {
+      "id": "sulayman_al_ruhayli",
+      "arabic_names": [
+        "سليمان الرحيلي",
+        "الشيخ سليمان الرحيلي"
+      ],
+      "english": "Shaykh Sulayman al-Ruhayli",
+      "bengali": "শাইখ সুলাইমান আর-রুহাইলী",
+      "death_ah": null,
+      "death_ce": null,
+      "era": "Contemporary (Al-Masjid an-Nabawi)",
+      "known_for": "Lecturer in Al-Masjid an-Nabawi on Usul al-Fiqh, Aqidah, and Fiqh"
+    },
+    {
+      "id": "abdullah_ibn_ahmad",
+      "arabic_names": [
+        "عبد الله بن أحمد",
+        "عبد الله بن الإمام أحمد"
+      ],
+      "english": "'Abdullah ibn Ahmad ibn Hanbal",
+      "bengali": "আবদুল্লাহ ইবনু আহমাদ ইবনু হাম্বল",
+      "death_ah": 290,
+      "death_ce": 903,
+      "era": "Classical (Salaf)",
+      "known_for": "Kitab al-Sunnah, Zawa'id al-Musnad"
+    },
+    {
+      "id": "al_khallal",
+      "arabic_names": [
+        "الخلال",
+        "أبو بكر الخلال"
+      ],
+      "english": "Abu Bakr al-Khallal",
+      "bengali": "আবূ বকর আল-খাল্লাল",
+      "death_ah": 311,
+      "death_ce": 923,
+      "era": "Classical (Salaf)",
+      "known_for": "Kitab al-Sunnah, collector of Imam Ahmad's Masa'il"
+    },
+    {
+      "id": "ibn_khuzaymah",
+      "arabic_names": [
+        "ابن خزيمة",
+        "الإمام ابن خزيمة"
+      ],
+      "english": "Imam Ibn Khuzaymah",
+      "bengali": "ইমাম ইবনু খুযাইমাহ",
+      "death_ah": 311,
+      "death_ce": 924,
+      "era": "Classical (Hadith/Aqidah)",
+      "known_for": "Sahih Ibn Khuzaymah, Kitab al-Tawhid"
+    },
+    {
+      "id": "ibn_battah",
+      "arabic_names": [
+        "ابن بطة",
+        "ابن بطة العكبري"
+      ],
+      "english": "Imam Ibn Battah al-'Ukbari",
+      "bengali": "ইমাম ইবনু বাত্তাহ",
+      "death_ah": 387,
+      "death_ce": 997,
+      "era": "Classical (Aqidah)",
+      "known_for": "Al-Ibanah al-Kubra, Al-Ibanah al-Sughra"
+    },
+    {
+      "id": "ibn_majah",
+      "arabic_names": [
+        "ابن ماجه",
+        "الإمام ابن ماجه"
+      ],
+      "english": "Imam Ibn Majah",
+      "bengali": "ইমাম ইবনু মাজাহ",
+      "death_ah": 273,
+      "death_ce": 887,
+      "era": "Classical (Hadith)",
+      "known_for": "Sunan Ibn Majah"
+    },
+    {
+      "id": "ibn_qudamah",
+      "arabic_names": [
+        "ابن قدامة",
+        "الموفق ابن قدامة",
+        "ابن قدامة المقدسي"
+      ],
+      "english": "Imam Ibn Qudamah al-Maqdisi",
+      "bengali": "ইমাম ইবনু কুদামাহ আল-মাকদিসী",
+      "death_ah": 620,
+      "death_ce": 1223,
+      "era": "Classical (Fiqh/Aqidah)",
+      "known_for": "Al-Mughni, Lum'at al-I'tiqad, Rawdat al-Nazir, 'Umdat al-Fiqh"
+    },
+    {
+      "id": "abd_al_rahman_ibn_hasan",
+      "arabic_names": [
+        "عبد الرحمن بن حسن",
+        "الشيخ عبد الرحمن بن حسن آل الشيخ"
+      ],
+      "english": "Shaykh 'Abd al-Rahman ibn Hasan Al al-Shaykh",
+      "bengali": "শাইখ আবদুর রহমান ইবনু হাসান আলে শাইখ",
+      "death_ah": 1285,
+      "death_ce": 1869,
+      "era": "Revivalist (Aqidah)",
+      "known_for": "Fath al-Majid, Qurrat 'Uyun al-Muwahhidin"
+    },
+    {
+      "id": "ibn_qasim_al_najdi",
+      "arabic_names": [
+        "ابن قاسم",
+        "عبد الرحمن بن قاسم"
+      ],
+      "english": "Shaykh 'Abd al-Rahman ibn Qasim al-Najdi",
+      "bengali": "শাইখ আবদুর রহমান ইবনু কাসিম",
+      "death_ah": 1392,
+      "death_ce": 1972,
+      "era": "Modern Classical (Compilation)",
+      "known_for": "Compiler of Majmu' al-Fatawa (Ibn Taymiyyah) and Al-Durar al-Saniyyah"
+    },
+    {
+      "id": "al_shinqiti",
+      "arabic_names": [
+        "الشنقيطي",
+        "الشيخ محمد الأمين الشنقيطي"
+      ],
+      "english": "Shaykh Muhammad al-Amin al-Shinqiti",
+      "bengali": "শাইখ মুহাম্মাদ আল-আমীন আশ-শানকীতী",
+      "death_ah": 1393,
+      "death_ce": 1973,
+      "era": "Contemporary (Tafsir/Usul)",
+      "known_for": "Adwa' al-Bayan, Mudhakkirat Usul al-Fiqh"
+    },
+    {
+      "id": "al_buhuti",
+      "arabic_names": [
+        "البهوتي",
+        "منصور البهوتي"
+      ],
+      "english": "Imam Mansur al-Buhuti",
+      "bengali": "ইমাম মানসূর আল-বুহূতী",
+      "death_ah": 1051,
+      "death_ce": 1641,
+      "era": "Classical (Hanbali Fiqh)",
+      "known_for": "Al-Rawd al-Murbi', Kashshaf al-Qina'"
+    },
+    {
+      "id": "al_ayni",
+      "arabic_names": [
+        "العيني",
+        "بدر الدين العيني"
+      ],
+      "english": "Imam Badr al-Din al-'Ayni",
+      "bengali": "ইমাম বদরুদ্দীন আল-আইনী",
+      "death_ah": 855,
+      "death_ce": 1451,
+      "era": "Classical (Hanafi Hadith Commentary)",
+      "known_for": "'Umdat al-Qari Sharh Sahih al-Bukhari"
+    },
+    {
+      "id": "al_azimabadi",
+      "arabic_names": [
+        "العظيم آبادي",
+        "شمس الحق العظيم آبادي"
+      ],
+      "english": "Shaykh Shams al-Haqq al-'Azimabadi",
+      "bengali": "শাইখ শামসুল হক আযীমাবাদী",
+      "death_ah": 1329,
+      "death_ce": 1911,
+      "era": "Modern Classical (Hadith Commentary)",
+      "known_for": "'Awn al-Ma'bud Sharh Sunan Abi Dawud"
+    },
+    {
+      "id": "al_mubarakfuri",
+      "arabic_names": [
+        "المباركفوري",
+        "عبد الرحمن المباركفوري"
+      ],
+      "english": "Shaykh 'Abd al-Rahman al-Mubarakfuri",
+      "bengali": "শাইখ আবদুর রহমান আল-মুবারকপুরী",
+      "death_ah": 1353,
+      "death_ce": 1935,
+      "era": "Modern Classical (Hadith Commentary)",
+      "known_for": "Tuhfat al-Ahwadhi Sharh Jami' al-Tirmidhi"
+    },
+    {
+      "id": "mahmud_al_tahhan",
+      "arabic_names": [
+        "محمود الطحان",
+        "الدكتور محمود الطحان"
+      ],
+      "english": "Dr. Mahmud al-Tahhan",
+      "bengali": "ড. মাহমূদ আত-তাহ্‌হান",
+      "death_ah": 1444,
+      "death_ce": 2022,
+      "era": "Contemporary (Mustalah)",
+      "known_for": "Taysir Mustalah al-Hadith"
+    },
+    {
+      "id": "ibn_ajurrum",
+      "arabic_names": [
+        "ابن آجروم",
+        "الآجرومي"
+      ],
+      "english": "Imam Ibn Ajurrum",
+      "bengali": "ইমাম ইবনু আজরূম",
+      "death_ah": 723,
+      "death_ce": 1323,
+      "era": "Classical (Arabic Grammar)",
+      "known_for": "Al-Muqaddimah al-Ajurrumiyyah"
+    },
+    {
+      "id": "ibn_malik",
+      "arabic_names": [
+        "ابن مالك",
+        "الإمام ابن مالك"
+      ],
+      "english": "Imam Ibn Malik",
+      "bengali": "ইমাম ইবনু মালিক",
+      "death_ah": 672,
+      "death_ce": 1274,
+      "era": "Classical (Arabic Grammar)",
+      "known_for": "Alfiyyat Ibn Malik"
+    },
+    {
+      "id": "ibn_hisham_al_ansari",
+      "arabic_names": [
+        "ابن هشام",
+        "ابن هشام الأنصاري"
+      ],
+      "english": "Imam Ibn Hisham al-Ansari",
+      "bengali": "ইমাম ইবনু হিশাম আল-আনসারী",
+      "death_ah": 761,
+      "death_ce": 1360,
+      "era": "Classical (Arabic Grammar)",
+      "known_for": "Qatr al-Nada, Mughni al-Labib"
+    },
+    {
+      "id": "ahmad_al_hamalawi",
+      "arabic_names": [
+        "الحملاوي",
+        "أحمد الحملاوي"
+      ],
+      "english": "Shaykh Ahmad al-Hamalawi",
+      "bengali": "শাইখ আহমাদ আল-হামলাভী",
+      "death_ah": 1351,
+      "death_ce": 1932,
+      "era": "Modern Classical (Morphology)",
+      "known_for": "Shadha al-'Arf fi Fann al-Sarf"
+    },
+    {
+      "id": "ibn_faris",
+      "arabic_names": [
+        "ابن فارس",
+        "أحمد بن فارس"
+      ],
+      "english": "Imam Ibn Faris",
+      "bengali": "ইমাম ইবনু ফারিস",
+      "death_ah": 395,
+      "death_ce": 1004,
+      "era": "Classical (Lexicography)",
+      "known_for": "Mu'jam Maqayis al-Lughah"
+    },
+    {
+      "id": "ibn_manzur",
+      "arabic_names": [
+        "ابن منظور"
+      ],
+      "english": "Ibn Manzur",
+      "bengali": "ইবনু মানযূর",
+      "death_ah": 711,
+      "death_ce": 1311,
+      "era": "Classical (Lexicography)",
+      "known_for": "Lisan al-'Arab"
+    },
+    {
+      "id": "al_zabidi",
+      "arabic_names": [
+        "الزبيدي",
+        "مرتضى الزبيدي"
+      ],
+      "english": "Murtada al-Zabidi",
+      "bengali": "মুরতাদা আয-যাবীদী",
+      "death_ah": 1205,
+      "death_ce": 1791,
+      "era": "Classical (Lexicography)",
+      "known_for": "Taj al-'Arus"
+    },
+    {
+      "id": "abd_al_muhsin_al_abbad",
+      "arabic_names": [
+        "عبد المحسن العباد",
+        "الشيخ عبد المحسن العباد",
+        "العلامة العباد"
+      ],
+      "english": "Shaykh 'Abd al-Muhsin al-'Abbad al-Badr",
+      "bengali": "শাইখ আবদুল মুহসিন আল-আব্বাদ আল-বদর",
+      "death_ah": null,
+      "death_ce": null,
+      "era": "Contemporary (Al-Masjid an-Nabawi)",
+      "known_for": "Senior Hadith scholar of Al-Masjid an-Nabawi; decades-long commentaries on the Six Books"
+    }
+  ]
+}

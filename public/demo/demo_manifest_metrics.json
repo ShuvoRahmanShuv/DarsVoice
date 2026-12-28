@@ -1,0 +1,107 @@
+[
+  {
+    "voice_id": "piper_bn_spk0",
+    "engine": "piper",
+    "lang": "bn",
+    "label": "Bangla Narrator 1 — Fast Male (Piper bn_BD)",
+    "license": "MIT engine + CC BY-SA 4.0 & CMU Permissive",
+    "tts_text": "সকল প্রশংসা জগতসমূহের প্রতিপালক আল্লাহর জন্য, এবং শান্তি ও বরকত বর্ষিত হোক আমাদের নবী মুহাম্মদ সাল্লাল্লাহু আলাইহি ওয়া সাল্লাম, তাঁর পরিবারবর্গ এবং তাঁর সকল সাহাবীর ওপর। অতঃপর, আল্লাহ যে সবচেয়ে মহান বিষয়ের আদেশ দিয়েছেন তা হলো তাওহীদ, আর তা হলো একমাত্র আল্লাহ তাআলার জন্য ইবাদতকে একনিষ্ঠ করা। আল্লাহ তাআলা তাঁর মহাগ্রন্থে বলেছেন: আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি। আর আল্লাহ যা থেকে সবচেয়ে বেশি নিষেধ করেছেন তা হলো শির্ক, আর তা হলো তাঁর সাথে অন্য কাউকে ডাকা। সালাফে সালিহীনের আলেমগণ এটি স্পষ্টভাবে ব্যাখ্যা করেছেন, তাঁদের মধ্যে রয়েছেন ইমাম বুখারী, ইমাম আহমাদ ইবনু হাম্বল এবং শাইখুল ইসলাম ইবনে তাইমিয়া, আল্লাহ তাঁদের প্রতি রহম করুন।",
+    "applied_rules": [
+      "শিরক -> শির্ক (Use explicit ref conjunct so Bangla TTS pronounces final 'k' instead of 'shiro')",
+      "ইবনু তাইমিয়্যাহ -> ইবনে তাইমিয়া (Prevent 'Ibonu Taimiyyaho' epenthetic vowels)",
+      "সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম -> সাল্লাল্লাহু আলাইহি ওয়া সাল্লাম (Add subtle breath boundary before wa-sallam)"
+    ],
+    "load_sec": 2.37,
+    "cpu_synth_sec": 4.399,
+    "rtf": 0.0984,
+    "wav_path": "C:\\Shuv\\Antigravity\\DarsVoice\\public\\demo\\demo_bn_piper_spk0.wav",
+    "sample_rate_hz": 22050,
+    "duration_sec": 44.687,
+    "rms_dbfs": -19.87,
+    "peak_dbfs": -1.5,
+    "clipped_samples": 0
+  },
+  {
+    "voice_id": "piper_bn_spk1",
+    "engine": "piper",
+    "lang": "bn",
+    "label": "Bangla Narrator 2 — Deep Male (Piper bn_BD)",
+    "license": "MIT engine + CC BY-SA 4.0 & CMU Permissive",
+    "tts_text": "শাইখুল ইসলাম ইবনে তাইমিয়া এবং ইমাম বুখারী সালাফে সালিহীনের মানহাজ অনুযায়ী সহীহ্ হাদীস ও তাফসীর অনুসরণ করেছেন।",
+    "applied_rules": [
+      "ইবনু তাইমিয়্যাহ -> ইবনে তাইমিয়া (Prevent 'Ibonu Taimiyyaho' epenthetic vowels)",
+      "সহীহ -> সহীহ্ (Add hasanta to prevent 'shohio' pronunciation)"
+    ],
+    "load_sec": 0.0,
+    "cpu_synth_sec": 0.621,
+    "rtf": 0.0833,
+    "wav_path": "C:\\Shuv\\Antigravity\\DarsVoice\\public\\demo\\voices\\piper_bn_spk1.wav",
+    "sample_rate_hz": 22050,
+    "duration_sec": 7.465,
+    "rms_dbfs": -21.02,
+    "peak_dbfs": -1.5,
+    "clipped_samples": 0
+  },
+  {
+    "voice_id": "kokoro_en_george",
+    "engine": "kokoro",
+    "lang": "en",
+    "label": "George — Mature Documentary Male (Kokoro-82M)",
+    "license": "Apache-2.0",
+    "tts_text": "All praise is due to Allah, Lord of the worlds, and may peace and blessings be upon our Prophet Muhammad, his family, and all of his companions. To proceed: The greatest thing Allah has commanded is Taw-heed, which is singling out Allah Almighty in worship. Allah Almighty says in His Noble Book: And I did not create the jinn and mankind except to worship Me. And the greatest thing Allah has forbidden is Shirk, which is calling upon others alongside Him. This has been explained clearly by the people of knowledge from the righteous Salaf, among them Imam al-Bukhari, Imam Ahmad ibn Hanbal, and Shaykh al-Islaam Ibn Tay-miyyah, may Allah have mercy on them.",
+    "applied_rules": [
+      "Kokoro natural Islamic EN lexicon"
+    ],
+    "load_sec": 1.631,
+    "cpu_synth_sec": 35.885,
+    "rtf": 0.879,
+    "wav_path": "C:\\Shuv\\Antigravity\\DarsVoice\\public\\demo\\demo_en_kokoro_george.wav",
+    "sample_rate_hz": 24000,
+    "duration_sec": 40.826,
+    "rms_dbfs": -17.45,
+    "peak_dbfs": -1.5,
+    "clipped_samples": 0
+  },
+  {
+    "voice_id": "kokoro_en_emma",
+    "engine": "kokoro",
+    "lang": "en",
+    "label": "Emma — Calm Scholarly Female (Kokoro-82M)",
+    "license": "Apache-2.0",
+    "tts_text": "Allah Almighty says: And I did not create the jinn and mankind except to worship Me. Shaykh al-Islaam Ibn Tay-miyyah explained Taw-heed, Shirk, and the Sunnah of the Salaf.",
+    "applied_rules": [
+      "Kokoro natural Islamic EN lexicon"
+    ],
+    "load_sec": 0.0,
+    "cpu_synth_sec": 10.564,
+    "rtf": 1.0402,
+    "wav_path": "C:\\Shuv\\Antigravity\\DarsVoice\\public\\demo\\voices\\kokoro_en_emma.wav",
+    "sample_rate_hz": 24000,
+    "duration_sec": 10.155,
+    "rms_dbfs": -21.27,
+    "peak_dbfs": -1.5,
+    "clipped_samples": 0
+  },
+  {
+    "voice_id": "libra_bn_omar",
+    "engine": "libra",
+    "lang": "bn",
+    "label": "Omar — Natural Male Bangla (Libra TTS)",
+    "license": "Apache-2.0",
+    "tts_text": "সকল প্রশংসা জগতসমূহের প্রতিপালক আল্লাহর জন্য, এবং শান্তি ও বরকত বর্ষিত হোক আমাদের নবী মুহাম্মদ সাল্লাল্লাহু আলাইহি ওয়া সাল্লাম, তাঁর পরিবারবর্গ এবং তাঁর সকল সাহাবীর ওপর। অতঃপর, আল্লাহ যে সবচেয়ে মহান বিষয়ের আদেশ দিয়েছেন তা হলো তাওহীদ, আর তা হলো একমাত্র আল্লাহ তাআলার জন্য ইবাদতকে একনিষ্ঠ করা। আল্লাহ তাআলা তাঁর মহাগ্রন্থে বলেছেন: আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি। আর আল্লাহ যা থেকে সবচেয়ে বেশি নিষেধ করেছেন তা হলো শির্ক, আর তা হলো তাঁর সাথে অন্য কাউকে ডাকা। সালাফে সালিহীনের আলেমগণ এটি স্পষ্টভাবে ব্যাখ্যা করেছেন, তাঁদের মধ্যে রয়েছেন ইমাম বুখারী, ইমাম আহমাদ ইবনু হাম্বল এবং শাইখুল ইসলাম ইবনে তাইমিয়া, আল্লাহ তাঁদের প্রতি রহম করুন।",
+    "applied_rules": [
+      "শিরক -> শির্ক (Use explicit ref conjunct so Bangla TTS pronounces final 'k' instead of 'shiro')",
+      "ইবনু তাইমিয়্যাহ -> ইবনে তাইমিয়া (Prevent 'Ibonu Taimiyyaho' epenthetic vowels)",
+      "সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম -> সাল্লাল্লাহু আলাইহি ওয়া সাল্লাম (Add subtle breath boundary before wa-sallam)"
+    ],
+    "load_sec": 7.857,
+    "cpu_synth_sec": 339.522,
+    "rtf": 5.8197,
+    "wav_path": "C:\\Shuv\\Antigravity\\DarsVoice\\public\\demo\\demo_bn_libra_omar.wav",
+    "sample_rate_hz": 24000,
+    "duration_sec": 58.34,
+    "rms_dbfs": -16.36,
+    "peak_dbfs": -1.5,
+    "clipped_samples": 0
+  }
+]

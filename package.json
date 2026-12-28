@@ -1,0 +1,16 @@
+{
+  "name": "darsvoice",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Free-first real-time Arabic-to-English and Arabic-to-Bengali voice translator for classical Arabic Islamic lectures (Duroos).",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "dev": "node --watch server/index.mjs",
+    "test": "node scripts/test-unit.mjs",
+    "verify:live": "node scripts/verify-live-translate.mjs"
+  }
+}
