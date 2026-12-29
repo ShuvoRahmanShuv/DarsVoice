@@ -40,6 +40,7 @@ jobs:
           node --check public/js/pwa-init.js
           node --check public/js/home.js
           node --check public/js/dars-room.js
+          node --check public/js/player-page.js
 
       - name: Run unit & integration tests
         run: |

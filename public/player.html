@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <title>DarsVoice — Isolated YouTube Lecture Player</title>
+  <link rel="icon" href="/assets/darsvoice.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="/js/theme-init.js"></script>
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -44,7 +49,9 @@
   </section>
 
   <main class="player-stage">
-    <div id="yt-player" class="yt-embed-box"></div>
+    <div class="yt-embed-box">
+      <div id="yt-player"></div>
+    </div>
   </main>
 
   <footer class="player-footer">

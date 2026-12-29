@@ -514,7 +514,7 @@ class TranslationForegroundService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_darsvoice_logo)
+            .setSmallIcon(R.drawable.ic_stat_darsvoice)
             .setContentTitle("DarsVoice Live Translation")
             .setContentText(text)
             .setContentIntent(openIntent)

@@ -21,6 +21,15 @@ const SILENCE_RMS_THRESHOLD = 0.004;
 const MAX_MODULAR_BODY = 2 * 1024 * 1024;
 const MAX_JSON_BODY = 16 * 1024;
 
+// Strict static allowlist for direct streaming binary downloads (never an open proxy).
+const DOWNLOAD_ASSETS = Object.freeze({
+  '/download/android': Object.freeze({
+    upstreamUrl: 'https://github.com/ShuvoRahmanShuv/DarsVoice/releases/latest/download/DarsVoice-Android.apk',
+    filename: 'DarsVoice-Android.apk',
+    contentType: 'application/vnd.android.package-archive',
+  }),
+});
+
 const SUPPORTED_TARGETS = [
   { code: 'en', label: 'English', nativeLabel: 'English' },
   { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা' },
@@ -839,6 +848,62 @@ export default {
     }
 
     try {
+      if (Object.prototype.hasOwnProperty.call(DOWNLOAD_ASSETS, pathname)) {
+        if (request.method !== 'GET' && request.method !== 'HEAD') {
+          return new Response(JSON.stringify({ error: 'Method not allowed. Use GET or HEAD.' }), {
+            status: 405,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              Allow: 'GET, HEAD',
+              'X-Content-Type-Options': 'nosniff',
+            },
+          });
+        }
+        const asset = DOWNLOAD_ASSETS[pathname];
+        const upstreamHeaders = new Headers({
+          Accept: asset.contentType + ', application/octet-stream, */*',
+          'User-Agent': 'DarsVoice-Download-Worker/2.3.0',
+        });
+        const clientRange = (request.headers.get('Range') || '').trim();
+        if (/^bytes=(\d+-\d*|\d*-\d+)$/.test(clientRange)) {
+          upstreamHeaders.set('Range', clientRange);
+        }
+        const upstream = await fetch(asset.upstreamUrl, {
+          method: request.method,
+          headers: upstreamHeaders,
+          redirect: 'follow',
+        });
+        if (upstream.status !== 200 && upstream.status !== 206) {
+          try { await upstream.body?.cancel?.(); } catch {}
+          return new Response(JSON.stringify({ error: 'Upstream release asset unavailable.' }), {
+            status: 502,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store',
+              'X-Content-Type-Options': 'nosniff',
+            },
+          });
+        }
+        const headers = new Headers({
+          'Content-Type': asset.contentType,
+          'Content-Disposition': `attachment; filename="${asset.filename}"; filename*=UTF-8''${encodeURIComponent(asset.filename)}`,
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'public, max-age=300',
+          'Accept-Ranges': 'bytes',
+          'Referrer-Policy': 'no-referrer',
+        });
+        for (const h of ['Content-Length', 'Content-Range', 'ETag', 'Last-Modified']) {
+          const val = upstream.headers.get(h);
+          if (val) headers.set(h, val);
+        }
+        if (request.method === 'HEAD') {
+          try { await upstream.body?.cancel?.(); } catch {}
+          return new Response(null, { status: upstream.status, headers });
+        }
+        // Stream body directly without buffering in Worker memory.
+        return new Response(upstream.body, { status: upstream.status, headers });
+      }
+
       if (request.method === 'GET' && pathname === '/api/health') {
         return json({
           ok: true,
@@ -857,7 +922,7 @@ export default {
         const csrfToken = await signCsrfToken(env.CSRF_SIGNING_SECRET || 'fallback-dev-only');
         const ledger = await getLedgerRow(env);
         return json({
-          version: '2.2.0-cloud',
+          version: '2.3.0-cloud',
           csrfToken,
           apiKeyConfigured: Boolean(env.GEMINI_API_KEY),
           model: env.GEMINI_TRANSLATE_MODEL || 'gemini-4-live-translate',

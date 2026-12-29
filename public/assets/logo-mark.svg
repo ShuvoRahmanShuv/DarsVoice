@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="DarsVoice Mark">
+  <defs>
+    <linearGradient id="dvm-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F2D896"/>
+      <stop offset="55%" stop-color="#D8B261"/>
+      <stop offset="100%" stop-color="#B0812F"/>
+    </linearGradient>
+    <linearGradient id="dvm-emerald" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4BE2A7"/>
+      <stop offset="55%" stop-color="#14B87A"/>
+      <stop offset="100%" stop-color="#0A7C52"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Symmetrical 5-bar rising acoustic waveform -->
+  <rect x="14.5" y="23.5" width="4.8" height="13.5" rx="2.4" fill="url(#dvm-emerald)"/>
+  <rect x="22.1" y="16" width="4.8" height="23" rx="2.4" fill="url(#dvm-gold)"/>
+  <rect x="29.6" y="8" width="4.8" height="33.5" rx="2.4" fill="url(#dvm-emerald)"/>
+  <rect x="37.1" y="16" width="4.8" height="23" rx="2.4" fill="url(#dvm-gold)"/>
+  <rect x="44.7" y="23.5" width="4.8" height="13.5" rx="2.4" fill="url(#dvm-emerald)"/>
+
+  <!-- Open scholarly book pages -->
+  <path d="M9.5 41.8 C17 39.4 25.4 41.1 32 46.2 C38.6 41.1 47 39.4 54.5 41.8" fill="none" stroke="url(#dvm-gold)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12.2 48.8 C19 46.6 26.2 48.1 32 52.5 C37.8 48.1 45 46.6 51.8 48.8" fill="none" stroke="url(#dvm-emerald)" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="56" r="1.9" fill="url(#dvm-gold)"/>
+</svg>

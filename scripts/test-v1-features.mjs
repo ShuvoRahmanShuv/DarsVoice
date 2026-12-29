@@ -152,7 +152,7 @@ await test('http-v1: serves V1 UI, KB inspect, TTS voices, recent sessions, and 
     assert.equal(bootRes.status, 200);
     assert.equal(bootRes.headers.get('access-control-allow-origin'), 'chrome-extension://abcdefghijklmnop');
     const boot = await bootRes.json();
-    assert.equal(boot.version, '2.2.0');
+    assert.equal(boot.version, '2.3.0');
     assert.equal(boot.maleOnly, true);
     assert.ok(boot.kbStats.totalDocuments >= 200);
 
@@ -198,11 +198,17 @@ await test('http-v1: serves V1 UI, KB inspect, TTS voices, recent sessions, and 
     assert.equal(testPipeData.safety.passed, true);
     assert.ok(testPipeData.kbHits.length >= 1);
 
-    // Check /api/tts/voices
+    // Check /api/tts/voices (CI lacks .venv-tts and gitignored WAVs, so check catalog unconditionally)
+    assert.ok(V1_LOCAL_VOICE_CATALOG.length >= 8, `Expected >=8 catalog voices, got ${V1_LOCAL_VOICE_CATALOG.length}`);
     const voicesRes = await fetch(`${baseUrl}/api/tts/voices`);
     assert.equal(voicesRes.status, 200);
     const voicesData = await voicesRes.json();
-    assert.ok(voicesData.voices.length >= 8);
+    assert.equal(voicesData.maleOnly, true);
+    assert.ok(Array.isArray(voicesData.voices));
+    const hasBundledVoices = fs.existsSync(path.join(ROOT, 'public', 'demo', 'voices', 'kokoro_en_george.wav'));
+    if (voicesData.localWorkerAvailable || hasBundledVoices) {
+      assert.ok(voicesData.voices.length >= 8, `Expected >=8 available voices locally, got ${voicesData.voices.length}`);
+    }
 
     // Check /api/kb/inspect
     const inspectRes = await fetch(`${baseUrl}/api/kb/inspect`, {
@@ -309,6 +315,64 @@ await test('v1.1-repair: zero Rickroll video IDs in app code, clean YouTube erro
 
   assert.ok(fs.existsSync(path.join(ROOT, 'Start-DarsVoice.bat')));
   assert.ok(fs.existsSync(path.join(ROOT, 'Stop-DarsVoice.bat')));
+});
+
+// 7. DarsVoice 2.3 Brand Assets, Direct Download Endpoint, Companion 16:9 Ratio & Static OG Metadata
+await test('v2.3-brand-og-download: exact OG image 1200x630, valid icons, static OG tags, direct APK endpoint, 16:9 companion, zero QR', () => {
+  const checkPng = (rel, expectedW, expectedH) => {
+    const buf = fs.readFileSync(path.join(ROOT, rel));
+    assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${rel} invalid PNG header`);
+    assert.equal(buf.readUInt32BE(16), expectedW, `${rel} width mismatch`);
+    assert.equal(buf.readUInt32BE(20), expectedH, `${rel} height mismatch`);
+  };
+  checkPng('public/assets/darsvoice-og-v23.png', 1200, 630);
+  checkPng('public/assets/icon-192.png', 192, 192);
+  checkPng('public/assets/icon-512.png', 512, 512);
+  const ico = fs.readFileSync(path.join(ROOT, 'public', 'assets', 'darsvoice.ico'));
+  assert.equal(ico.readUInt16LE(0), 0);
+  assert.equal(ico.readUInt16LE(2), 1);
+  assert.ok(ico.readUInt16LE(4) >= 3, 'Expected multi-size ICO');
+
+  for (const [rel, expectedCanonical] of [
+    ['public/index.html', 'https://darsvoice.pages.dev/'],
+    ['public/dars-room.html', 'https://darsvoice.pages.dev/dars-room'],
+  ]) {
+    const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(html.includes(`rel="canonical" href="${expectedCanonical}"`), `${rel} missing canonical`);
+    for (const tag of [
+      'property="og:title"',
+      'property="og:type"',
+      `property="og:url" content="${expectedCanonical}"`,
+      'property="og:description"',
+      'property="og:image" content="https://darsvoice.pages.dev/assets/darsvoice-og-v23.png"',
+      'property="og:image:secure_url" content="https://darsvoice.pages.dev/assets/darsvoice-og-v23.png"',
+      'property="og:image:type" content="image/png"',
+      'property="og:image:width" content="1200"',
+      'property="og:image:height" content="630"',
+      'property="og:site_name" content="DarsVoice"',
+      'name="twitter:card" content="summary_large_image"',
+      'name="twitter:image" content="https://darsvoice.pages.dev/assets/darsvoice-og-v23.png"',
+    ]) {
+      assert.ok(html.includes(tag), `${rel} missing static meta tag: ${tag}`);
+    }
+    assert.ok(
+      html.includes('href="https://darsvoice-api.bayan-studio.workers.dev/download/android"'),
+      `${rel} must use Worker streaming Android APK endpoint`
+    );
+    assert.equal(/bkash-qr|qr-code|my-qr/i.test(html), false, `${rel} must not contain bKash QR references`);
+  }
+
+  const playerHtml = fs.readFileSync(path.join(ROOT, 'public', 'player.html'), 'utf8');
+  assert.ok(
+    /<div\s+class="yt-embed-box">\s*<div\s+id="yt-player"><\/div>\s*<\/div>/m.test(playerHtml),
+    'player.html must wrap #yt-player inside .yt-embed-box so YT iframe replacement preserves 16:9 box'
+  );
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'styles.css'), 'utf8');
+  assert.ok(/\.yt-embed-box\s*\{[^}]*aspect-ratio:\s*16\s*\/\s*9/s.test(css), 'styles.css missing .yt-embed-box 16/9 rule');
+
+  const worker = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.mjs'), 'utf8');
+  assert.ok(worker.includes("'/download/android'"), 'worker missing /download/android allowlist');
+  assert.equal(/download[\s\S]{0,1200}\.arrayBuffer\(\)/.test(worker), false, 'worker download handler must stream, never arrayBuffer()');
 });
 
 if (!process.exitCode) {

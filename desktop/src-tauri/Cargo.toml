@@ -1,6 +1,6 @@
 [package]
 name = "darsvoice-desktop"
-version = "2.2.0"
+version = "2.3.0"
 description = "DarsVoice standalone Windows 11 Islamic lecture voice translator"
 authors = ["Shuvo Rahman"]
 edition = "2021"

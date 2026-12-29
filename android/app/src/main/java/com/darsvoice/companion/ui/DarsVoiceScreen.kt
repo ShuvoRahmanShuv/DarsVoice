@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +76,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -82,6 +84,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.darsvoice.companion.R
 import com.darsvoice.companion.model.MaleVoice
 import com.darsvoice.companion.model.ServiceUiState
 import com.darsvoice.companion.model.SessionPhase
@@ -179,20 +182,30 @@ fun DarsVoiceScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text(
-                        "DarsVoice",
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 26.sp,
-                        color = DvColors.Ivory,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_darsvoice_logo),
+                        contentDescription = "DarsVoice logo",
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)),
                     )
-                    Text(
-                        "Spoken Translation · Male Voices Only",
-                        fontSize = 11.sp,
-                        color = DvColors.Gold,
-                        letterSpacing = 0.2.sp,
-                    )
+                    Column {
+                        Text(
+                            "DarsVoice",
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                            color = DvColors.Ivory,
+                        )
+                        Text(
+                            "Spoken Translation · Male Voices Only",
+                            fontSize = 11.sp,
+                            color = DvColors.Gold,
+                            letterSpacing = 0.2.sp,
+                        )
+                    }
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),

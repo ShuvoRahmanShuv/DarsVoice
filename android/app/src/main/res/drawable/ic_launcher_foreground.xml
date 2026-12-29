@@ -1,0 +1,71 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open book + rising 5-bar waveform strictly inside 66dp adaptive safe zone (x: 28..80, y: 26..80) -->
+    <group
+        android:scaleX="0.95"
+        android:scaleY="0.95"
+        android:pivotX="54"
+        android:pivotY="54">
+        <path android:pathData="M36.3,46A2.5,2.5 0 0,1 38.8,48.5V56.8A2.5,2.5 0 0,1 36.3,59.3A2.5,2.5 0 0,1 33.8,56.8V48.5A2.5,2.5 0 0,1 36.3,46Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="0" android:startY="46" android:endX="0" android:endY="59.3" android:type="linear">
+                    <item android:offset="0.0" android:color="#FF4BE2A7" />
+                    <item android:offset="1.0" android:color="#FF0A7C52" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M45.1,37.8A2.5,2.5 0 0,1 47.6,40.3V59A2.5,2.5 0 0,1 45.1,61.5A2.5,2.5 0 0,1 42.6,59V40.3A2.5,2.5 0 0,1 45.1,37.8Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="0" android:startY="37.8" android:endX="0" android:endY="61.5" android:type="linear">
+                    <item android:offset="0.0" android:color="#FFF2D896" />
+                    <item android:offset="1.0" android:color="#FFB0812F" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M54,29A2.5,2.5 0 0,1 56.5,31.5V61.8A2.5,2.5 0 0,1 54,64.3A2.5,2.5 0 0,1 51.5,61.8V31.5A2.5,2.5 0 0,1 54,29Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="0" android:startY="29" android:endX="0" android:endY="64.3" android:type="linear">
+                    <item android:offset="0.0" android:color="#FF4BE2A7" />
+                    <item android:offset="1.0" android:color="#FF0A7C52" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M62.9,37.8A2.5,2.5 0 0,1 65.4,40.3V59A2.5,2.5 0 0,1 62.9,61.5A2.5,2.5 0 0,1 60.4,59V40.3A2.5,2.5 0 0,1 62.9,37.8Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="0" android:startY="37.8" android:endX="0" android:endY="61.5" android:type="linear">
+                    <item android:offset="0.0" android:color="#FFF2D896" />
+                    <item android:offset="1.0" android:color="#FFB0812F" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M71.7,46A2.5,2.5 0 0,1 74.2,48.5V56.8A2.5,2.5 0 0,1 71.7,59.3A2.5,2.5 0 0,1 69.2,56.8V48.5A2.5,2.5 0 0,1 71.7,46Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="0" android:startY="46" android:endX="0" android:endY="59.3" android:type="linear">
+                    <item android:offset="0.0" android:color="#FF4BE2A7" />
+                    <item android:offset="1.0" android:color="#FF0A7C52" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Open scholarly book cradle -->
+        <path
+            android:pathData="M29.2,65.2 C37.2,62.5 46.6,64.4 54,69.8 C61.4,64.4 70.8,62.5 78.8,65.2"
+            android:strokeColor="#FFE5C171"
+            android:strokeWidth="4.0"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M32.4,72.4 C39.8,70 47.4,71.6 54,76.4 C60.6,71.6 68.2,70 75.6,72.4"
+            android:strokeColor="#FF1EC283"
+            android:strokeWidth="3.1"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FFF2D896"
+            android:pathData="M54,78.1A2.1,2.1 0 1,1 53.99,78.1Z" />
+    </group>
+</vector>
