@@ -42,6 +42,7 @@
         <a href="#precision" class="nav-link">Precision</a>
         <a href="#how-it-works" class="nav-link">How It Works</a>
         <a href="#sources" class="nav-link">Haramain</a>
+        <a href="#download" class="nav-link">Download</a>
         <a href="#support" class="nav-link">Support</a>
       </nav>
 
@@ -66,7 +67,8 @@
       <a href="#voices">Male Voices</a>
       <a href="#precision">Scholarly Precision</a>
       <a href="#how-it-works">How It Works</a>
-      <a href="#sources">Haramain &amp; Android</a>
+      <a href="#sources">Haramain</a>
+      <a href="#download">Download Apps</a>
       <a href="#support">Support DarsVoice</a>
       <button type="button" class="btn btn-secondary" data-pwa-install hidden>Install App</button>
       <a href="/dars-room" class="btn btn-gold">Open Dars Room &rarr;</a>
@@ -364,37 +366,142 @@
             </div>
           </article>
         </div>
-
-        <article class="android-spotlight reveal-on-scroll">
-          <div>
-            <span class="mini-kicker" style="color: var(--emerald);">Single-Phone Android App</span>
-            <h3>Watch and translate on the same Android screen.</h3>
-            <p class="field-hint" style="max-width: 40rem;">
-              Mobile browsers cannot read audio from another video player directly. The DarsVoice Android app opens the same lecture link inside one calm screen and starts translation with one tap.
-            </p>
-          </div>
-          <div class="spotlight-actions">
-            <a href="/dars-room" class="btn btn-primary btn-lg">Try in Studio &rarr;</a>
-          </div>
-        </article>
       </div>
     </section>
 
-    <!-- 6. WARM STONE FINAL CTA -->
-    <section class="band-stone">
-      <div class="band-inner cta-band-box reveal-on-scroll">
-        <div class="band-eyebrow">
-          <span>Always Free</span>
-          <span class="band-eyebrow-ar" lang="ar" dir="rtl">عِلْمٌ نَافِعٌ</span>
+    <!-- 6. WARM STONE BAND — DEDICATED DOWNLOAD DARSVOICE SECTION -->
+    <section id="download" class="band-stone download-band" aria-labelledby="download-heading">
+      <div class="band-inner">
+        <div class="reveal-on-scroll download-header">
+          <div class="band-eyebrow">
+            <span>Native Apps &middot; Always Free</span>
+            <span class="band-eyebrow-ar" lang="ar" dir="rtl">حمّل التطبيق</span>
+          </div>
+          <h2 id="download-heading" class="display-h2">Download <em>DarsVoice</em></h2>
+          <p class="band-lead">
+            Get the best single-screen listening experience on your phone or desktop. Direct installer downloads always point to our latest verified GitHub Release.
+          </p>
         </div>
-        <h2 class="display-h2">Sit calmly. <em>Listen deeply.</em></h2>
-        <p class="band-lead" style="text-align:center;">
-          Open Dars Room to load any YouTube lecture, run a live audio test without signing in, and hear every male narrator.
-        </p>
-        <a href="/dars-room" class="btn btn-stone-primary btn-lg" style="margin-top:0.4rem;">Enter Dars Room &rarr;</a>
-        <p class="cta-disclaimer">
-          Transparency: All translated voices are AI-generated male narrators (never cloned from scholars). DarsVoice is a free educational aid and does not guarantee 100% accuracy; verify religious rulings, Qur&rsquo;an verses, and Hadith citations with primary texts and qualified scholars.
-        </p>
+
+        <div class="download-grid">
+          <!-- Card 1: Android APK -->
+          <article class="download-card download-card-android reveal-on-scroll">
+            <div class="dl-card-head">
+              <div class="dl-icon-cluster" aria-hidden="true">
+                <span class="dl-platform-icon dl-icon-android">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+                    <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02 1.9973-3.4592a.416.416 0 0 0-.1521-.5676.416.416 0 0 0-.5676.1521l-2.0223 3.503C15.5902 8.2439 13.8533 7.8508 12 7.8508s-3.5902.3931-5.1367 1.0989L4.841 5.4467a.4161.4161 0 0 0-.5677-.1521.4157.4157 0 0 0-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3435-4.1021-2.6892-7.5743-6.1185-9.4396"/>
+                  </svg>
+                </span>
+                <img src="/assets/logo.svg" alt="" width="28" height="28" class="dl-brand-badge">
+              </div>
+              <span class="dl-os-pill">Android 10+</span>
+            </div>
+
+            <div class="dl-card-copy">
+              <h3>DarsVoice for Android</h3>
+              <p>Enjoy live video translation directly inside DarsVoice on your Android phone.</p>
+            </div>
+
+            <div class="dl-specs num-val">
+              <span class="dl-spec-chip"><strong id="dl-android-ver">v2.2.0</strong></span>
+              <span class="dl-spec-chip" id="dl-android-size">53.4 MB APK</span>
+              <span class="dl-spec-chip">Direct Install</span>
+            </div>
+
+            <div class="dl-actions">
+              <a
+                id="dl-android-apk-btn"
+                href="https://github.com/ShuvoRahmanShuv/DarsVoice/releases/latest/download/DarsVoice-Android.apk"
+                download="DarsVoice-Android.apk"
+                class="btn btn-dl-primary btn-dl-android btn-lg"
+                data-dl-feedback-target="dl-android-feedback"
+                data-dl-label="DarsVoice-Android.apk"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/>
+                </svg>
+                <span>Download Android APK</span>
+              </a>
+            </div>
+
+            <p class="dl-footnote">
+              Interim build: v2 debug-signed direct APK (no Play Store account required yet). Enable &ldquo;Install unknown apps&rdquo; on your phone if prompted.
+            </p>
+            <p id="dl-android-feedback" class="dl-feedback" role="status"></p>
+          </article>
+
+          <!-- Card 2: Windows Desktop Software -->
+          <article class="download-card download-card-windows reveal-on-scroll">
+            <div class="dl-card-head">
+              <div class="dl-icon-cluster" aria-hidden="true">
+                <span class="dl-platform-icon dl-icon-windows">
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                    <path d="M2 3.5h9.2v8.2H2V3.5zm10.8 0H22v8.2h-9.2V3.5zM2 12.9h9.2V21H2v-8.1zm10.8 0H22V21h-9.2v-8.1z"/>
+                  </svg>
+                </span>
+                <img src="/assets/logo.svg" alt="" width="28" height="28" class="dl-brand-badge">
+              </div>
+              <span class="dl-os-pill">Windows 11 / 10 (64-bit)</span>
+            </div>
+
+            <div class="dl-card-copy">
+              <h3>DarsVoice for Windows</h3>
+              <p>Experience DarsVoice as a standalone desktop application on Windows.</p>
+            </div>
+
+            <div class="dl-specs num-val">
+              <span class="dl-spec-chip"><strong id="dl-win-ver">v2.2.0</strong></span>
+              <span class="dl-spec-chip" id="dl-win-exe-size">12.9 MB EXE</span>
+              <span class="dl-spec-chip" id="dl-win-msi-size">13.7 MB MSI</span>
+            </div>
+
+            <div class="dl-actions">
+              <a
+                id="dl-win-exe-btn"
+                href="https://github.com/ShuvoRahmanShuv/DarsVoice/releases/latest/download/DarsVoice-Windows-Setup.exe"
+                download="DarsVoice-Windows-Setup.exe"
+                class="btn btn-dl-primary btn-dl-windows btn-lg"
+                data-dl-feedback-target="dl-win-feedback"
+                data-dl-label="DarsVoice-Windows-Setup.exe"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/>
+                </svg>
+                <span>Download for Windows (.exe)</span>
+              </a>
+              <a
+                id="dl-win-msi-btn"
+                href="https://github.com/ShuvoRahmanShuv/DarsVoice/releases/latest/download/DarsVoice-Windows.msi"
+                download="DarsVoice-Windows.msi"
+                class="btn btn-dl-secondary"
+                data-dl-feedback-target="dl-win-feedback"
+                data-dl-label="DarsVoice-Windows.msi"
+              >
+                Download MSI Installer
+              </a>
+            </div>
+
+            <p class="dl-footnote">
+              Recommended <code>.exe</code> installs per-user with no admin prompt. Native Windows process-loopback isolates translated speech cleanly.
+            </p>
+            <p id="dl-win-feedback" class="dl-feedback" role="status"></p>
+          </article>
+        </div>
+
+        <div class="cta-strip-compact reveal-on-scroll">
+          <div>
+            <div class="band-eyebrow" style="margin-bottom:0.3rem;">
+              <span>Always Free</span>
+              <span class="band-eyebrow-ar" lang="ar" dir="rtl">عِلْمٌ نَافِعٌ</span>
+            </div>
+            <h3 class="cta-strip-title">Sit calmly. <em>Listen deeply.</em></h3>
+            <p class="cta-disclaimer" style="margin:0.35rem 0 0; text-align:left;">
+              All translated voices are AI-generated male narrators (never cloned from scholars). DarsVoice is a free educational aid and does not guarantee 100% accuracy; verify religious rulings, Qur&rsquo;an verses, and Hadith citations with qualified scholars.
+            </p>
+          </div>
+          <a href="/dars-room" class="btn btn-stone-primary btn-lg">Enter Dars Room &rarr;</a>
+        </div>
       </div>
     </section>
 
@@ -455,17 +562,6 @@
               This project does not process payments or collect PIN/OTP codes on this website. All support is completely optional.
             </p>
           </article>
-
-          <aside class="support-card support-qr-slot" aria-label="Optional bKash My QR slot">
-            <div class="qr-placeholder">
-              <span class="mini-kicker" style="color:var(--emerald);">Optional QR Slot</span>
-              <strong>My QR (Personal)</strong>
-              <p class="field-hint">
-                Open bKash App &rarr; Menu &rarr; <em>My QR</em> to save your personal QR image and place it at <code>public/assets/bkash-qr.png</code> whenever ready.
-              </p>
-              <span class="qr-number-tag num-val">01643844182</span>
-            </div>
-          </aside>
         </div>
       </div>
     </section>
@@ -477,6 +573,7 @@
       <a href="/dars-room">Dars Room</a>
       <a href="#voices">Voices</a>
       <a href="#sources">Haramain</a>
+      <a href="#download">Download</a>
       <a href="#support">Support</a>
     </div>
     <p>DarsVoice &middot; Free Forever ($0) &middot; Verified Male Narrators Only &middot; Official YouTube Player API.</p>

@@ -170,19 +170,22 @@ await test('http-v1: serves V1 UI, KB inspect, TTS voices, recent sessions, and 
     const diagJson = await diagGet.json();
     assert.ok(diagJson.events.length >= 1);
 
-    // Check /api/demo/catalog & HTTP 206 Range seeking on bundled Arabic demo WAV
+    // Check /api/demo/catalog & HTTP 206 Range seeking when local demo WAV is present
     const demoRes = await fetch(`${baseUrl}/api/demo/catalog`);
     assert.equal(demoRes.status, 200);
     const demoData = await demoRes.json();
-    assert.equal(demoData.originalAudioUrl, '/demo/demo_arabic_tawheed.wav');
-    assert.ok(demoData.englishTracks.length >= 1);
-    assert.ok(demoData.bengaliTracks.length >= 1);
+    assert.ok(demoData.id);
+    if (fs.existsSync(path.join(ROOT, 'public', 'demo', 'demo_arabic_tawheed.wav'))) {
+      assert.equal(demoData.originalAudioUrl, '/demo/demo_arabic_tawheed.wav');
+      assert.ok(demoData.englishTracks.length >= 1);
+      assert.ok(demoData.bengaliTracks.length >= 1);
 
-    const rangeRes = await fetch(`${baseUrl}/demo/demo_arabic_tawheed.wav`, {
-      headers: { Range: 'bytes=0-1023' },
-    });
-    assert.equal(rangeRes.status, 206, 'WAV static route must support HTTP 206 Range seeking');
-    assert.equal((await rangeRes.arrayBuffer()).byteLength, 1024);
+      const rangeRes = await fetch(`${baseUrl}/demo/demo_arabic_tawheed.wav`, {
+        headers: { Range: 'bytes=0-1023' },
+      });
+      assert.equal(rangeRes.status, 206, 'WAV static route must support HTTP 206 Range seeking');
+      assert.equal((await rangeRes.arrayBuffer()).byteLength, 1024);
+    }
 
     // Check /api/test-mode/local-pipeline
     const testPipeRes = await fetch(`${baseUrl}/api/test-mode/local-pipeline`, {

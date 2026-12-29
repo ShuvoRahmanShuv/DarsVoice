@@ -21,18 +21,19 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build Debug APK, Release APK & AAB
         working-directory: android
-        run: ./gradlew testDebugUnitTest assembleDebug assembleRelease bundleRelease --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease bundleRelease --no-daemon
 
       - name: Collect Android artifacts
         run: |
           mkdir -p dist-android
           cp android/app/build/outputs/apk/debug/app-debug.apk dist-android/DarsVoice-${{ github.ref_name }}-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-android/DarsVoice-Android.apk
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk dist-android/DarsVoice-${{ github.ref_name }}-release-unsigned.apk
           cp android/app/build/outputs/bundle/release/app-release.aab dist-android/DarsVoice-${{ github.ref_name }}.aab
 
@@ -65,8 +66,16 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
-          Get-ChildItem "desktop\src-tauri\target\release\bundle\nsis\*.exe" | Copy-Item -Destination dist-windows\
-          Get-ChildItem "desktop\src-tauri\target\release\bundle\msi\*.msi" | Copy-Item -Destination dist-windows\
+          $exe = Get-ChildItem "desktop\src-tauri\target\release\bundle\nsis\*.exe" | Select-Object -First 1
+          $msi = Get-ChildItem "desktop\src-tauri\target\release\bundle\msi\*.msi" | Select-Object -First 1
+          if ($exe) {
+            Copy-Item $exe.FullName -Destination dist-windows\
+            Copy-Item $exe.FullName -Destination (Join-Path dist-windows "DarsVoice-Windows-Setup.exe")
+          }
+          if ($msi) {
+            Copy-Item $msi.FullName -Destination dist-windows\
+            Copy-Item $msi.FullName -Destination (Join-Path dist-windows "DarsVoice-Windows.msi")
+          }
 
       - uses: actions/upload-artifact@v4
         with:

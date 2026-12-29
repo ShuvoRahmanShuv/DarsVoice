@@ -215,7 +215,7 @@ export function createDarsVoiceServer({
         "default-src 'self'",
         "script-src 'self' https://www.youtube.com https://s.ytimg.com",
         "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
-        "connect-src 'self' wss://generativelanguage.googleapis.com",
+        "connect-src 'self' wss://generativelanguage.googleapis.com https://api.github.com",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: https://i.ytimg.com https://i9.ytimg.com https://yt3.ggpht.com",

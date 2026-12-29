@@ -429,12 +429,70 @@ voiceSampleBtns.forEach((btn) => {
   });
 });
 
+function fmtMegabytes(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function wireDownloadButtons() {
+  document.querySelectorAll('[data-dl-feedback-target]').forEach((link) => {
+    link.addEventListener('click', () => {
+      const targetId = link.getAttribute('data-dl-feedback-target');
+      const label = link.getAttribute('data-dl-label') || 'installer';
+      const el = targetId ? $(targetId) : null;
+      if (!el) return;
+      el.textContent = `Starting download: ${label}...`;
+      setTimeout(() => {
+        if (el.textContent === `Starting download: ${label}...`) {
+          el.textContent = `Download requested (${label}). Check your browser downloads.`;
+        }
+      }, 2800);
+    });
+  });
+}
+
+async function hydrateLatestRelease() {
+  const setText = (id, val) => { const el = $(id); if (el && val) el.textContent = val; };
+  try {
+    const res = await fetch('https://api.github.com/repos/ShuvoRahmanShuv/DarsVoice/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (res.ok) {
+      const rel = await res.json();
+      const tag = rel?.tag_name;
+      const assets = Array.isArray(rel?.assets) ? rel.assets : [];
+      const findAsset = (name) => assets.find((a) => a.name === name);
+      const apk = findAsset('DarsVoice-Android.apk');
+      const exe = findAsset('DarsVoice-Windows-Setup.exe');
+      const msi = findAsset('DarsVoice-Windows.msi');
+      if (tag) { setText('dl-android-ver', tag); setText('dl-win-ver', tag); }
+      if (apk?.size) setText('dl-android-size', `${fmtMegabytes(apk.size)} APK`);
+      if (exe?.size) setText('dl-win-exe-size', `${fmtMegabytes(exe.size)} EXE`);
+      if (msi?.size) setText('dl-win-msi-size', `${fmtMegabytes(msi.size)} MSI`);
+      return;
+    }
+  } catch {}
+  try {
+    const metaRes = await fetch('/release-meta.json');
+    if (metaRes.ok) {
+      const m = await metaRes.json();
+      if (m?.version) { setText('dl-android-ver', m.version); setText('dl-win-ver', m.version); }
+      if (m?.android?.sizeLabel) setText('dl-android-size', `${m.android.sizeLabel} APK`);
+      if (m?.windowsExe?.sizeLabel) setText('dl-win-exe-size', `${m.windowsExe.sizeLabel} EXE`);
+      if (m?.windowsMsi?.sizeLabel) setText('dl-win-msi-size', `${m.windowsMsi.sizeLabel} MSI`);
+    }
+  } catch {}
+}
+
 async function init() {
   applyTheme(getSavedTheme());
   if (orbMotionBtn) orbMotionBtn.textContent = visualPaused ? 'Resume Visual' : 'Pause Visual';
   syncSlider(seekSlider);
   startOrbVisualizer();
   initScrollEffects();
+  wireDownloadButtons();
+  hydrateLatestRelease();
   try {
     const res = await fetch(`${window.DARSVOICE_API_BASE || ''}/api/demo/catalog`);
     if (res.ok) {

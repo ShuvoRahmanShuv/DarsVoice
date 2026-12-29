@@ -1,0 +1,28 @@
+{
+  "version": "v2.2.0",
+  "repo": "ShuvoRahmanShuv/DarsVoice",
+  "releasesApiUrl": "https://api.github.com/repos/ShuvoRahmanShuv/DarsVoice/releases/latest",
+  "android": {
+    "filename": "DarsVoice-Android.apk",
+    "url": "https://github.com/ShuvoRahmanShuv/DarsVoice/releases/latest/download/DarsVoice-Android.apk",
+    "sizeBytes": 56037156,
+    "sizeLabel": "53.4 MB",
+    "os": "Android 10+",
+    "signingStatus": "debug-signed-interim",
+    "signingNote": "Debug-signed direct APK (v2 verified; interim installable build until a private production keystore is configured)."
+  },
+  "windowsExe": {
+    "filename": "DarsVoice-Windows-Setup.exe",
+    "url": "https://github.com/ShuvoRahmanShuv/DarsVoice/releases/latest/download/DarsVoice-Windows-Setup.exe",
+    "sizeBytes": 13496452,
+    "sizeLabel": "12.9 MB",
+    "os": "Windows 11 / 10 (64-bit)"
+  },
+  "windowsMsi": {
+    "filename": "DarsVoice-Windows.msi",
+    "url": "https://github.com/ShuvoRahmanShuv/DarsVoice/releases/latest/download/DarsVoice-Windows.msi",
+    "sizeBytes": 14352384,
+    "sizeLabel": "13.7 MB",
+    "os": "Windows 11 / 10 (64-bit)"
+  }
+}
