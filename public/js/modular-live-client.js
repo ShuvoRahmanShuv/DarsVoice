@@ -26,7 +26,9 @@ export class ModularStudioTranslateClient {
     onError,
     onDiagnostic,
     onMeter,
+    onExternalWavPlayback,
   }) {
+    this.onExternalWavPlayback = onExternalWavPlayback || null;
     this.translateChunk = translateChunk;
     this.onStatusChange = onStatusChange || (() => {});
     this.onResult = onResult || (() => {});
@@ -50,6 +52,7 @@ export class ModularStudioTranslateClient {
     this.speechFramesInBuf = 0;
     this.quietStreak = 0;
     this.rollingArabicContext = [];
+    this.rollingTargetContext = [];
 
     this.queue = [];
     this.inFlight = false;
@@ -177,6 +180,7 @@ export class ModularStudioTranslateClient {
     this.lectureTitle = lectureTitle || '';
     this.activeBookId = activeBookId || null;
     this.rollingArabicContext = [];
+    this.rollingTargetContext = [];
     this.firstSpeechSentAtMs = null;
     this.firstAudioLatencyMs = null;
     this.totalOutputBytes = 0;
@@ -323,6 +327,7 @@ export class ModularStudioTranslateClient {
         activeBookId: this.activeBookId,
         lectureTitle: this.lectureTitle,
         rollingArabicContext: this.rollingArabicContext.slice(-4),
+        rollingTargetContext: this.rollingTargetContext.slice(-3),
       });
 
       if (myGen !== this.generation || this.state !== 'live') return;
@@ -335,6 +340,10 @@ export class ModularStudioTranslateClient {
       if (res.arabic) {
         this.rollingArabicContext.push(res.arabic);
         if (this.rollingArabicContext.length > 8) this.rollingArabicContext.shift();
+      }
+      if (res.translation && !res.blocked) {
+        this.rollingTargetContext.push(res.translation);
+        if (this.rollingTargetContext.length > 6) this.rollingTargetContext.shift();
       }
 
       this.onResult(res);
@@ -352,6 +361,25 @@ export class ModularStudioTranslateClient {
         this.firstAudioLatencyMs = Math.round(performance.now() - this.firstSpeechSentAtMs);
       }
       this.totalOutputBytes += wavBytes.byteLength;
+
+      // Windows 11 Tauri host-process playback hook (zero WebView2 feedback!)
+      if (typeof this.onExternalWavPlayback === 'function') {
+        const played = await this.onExternalWavPlayback(wavBytes, res);
+        if (played) {
+          this.onDiagnostic('output_audio_chunk', {
+            bytes: wavBytes.byteLength,
+            samples: played.samples || 0,
+            durationSec: played.durationSec || 0,
+            firstAudioLatencyMs: this.firstAudioLatencyMs,
+          });
+          this.onStatusChange({
+            state: 'live',
+            detail: `Playing ${res.engine?.voiceId} via host audio (${res.timings?.totalMs} ms)`,
+            firstAudioLatencyMs: this.firstAudioLatencyMs,
+          });
+          return;
+        }
+      }
 
       const decoded = await this._scheduleWavPlayback(wavBytes, myGen);
       this.onDiagnostic('output_audio_chunk', {

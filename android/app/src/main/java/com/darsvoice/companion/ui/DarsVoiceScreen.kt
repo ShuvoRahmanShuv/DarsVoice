@@ -1,8 +1,12 @@
 package com.darsvoice.companion.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -755,6 +759,74 @@ fun DarsVoiceScreen(
                     ),
                 )
                 Text(uiState.quotaSummary, fontSize = 11.sp, color = DvColors.Muted)
+
+                HorizontalDivider(color = DvColors.Border)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = DvColors.Elevated,
+                    border = BorderStroke(1.dp, DvColors.Gold.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "Support DarsVoice (Voluntary)",
+                            fontFamily = FontFamily.Serif,
+                            fontSize = 18.sp,
+                            color = DvColors.Gold,
+                        )
+                        Text(
+                            "Free forever with zero ads or subscriptions. If this app helps you, you may send voluntary Sadaqah Jariyah via bKash Send Money (Personal).",
+                            fontSize = 12.sp,
+                            color = DvColors.Ivory,
+                            lineHeight = 16.sp,
+                        )
+                        Text(
+                            "01643844182",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DvColors.Gold,
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Button(
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("DarsVoice bKash", "01643844182"))
+                                    Toast.makeText(context, "Copied 01643844182", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = DvColors.Gold,
+                                    contentColor = DvColors.GoldInk,
+                                ),
+                            ) {
+                                Text("Copy Number", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.bkash.com/index.php/en/products-services/send-money"))
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                                border = BorderStroke(1.dp, DvColors.Border),
+                            ) {
+                                Text("bKash Guide", color = DvColors.Ivory, fontSize = 12.sp)
+                            }
+                        }
+                        Text(
+                            "Use Send Money inside your bKash app only. Never share your PIN or OTP.",
+                            fontSize = 11.sp,
+                            color = DvColors.Muted,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
             }
         }

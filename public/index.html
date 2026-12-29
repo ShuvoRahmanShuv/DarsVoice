@@ -42,6 +42,7 @@
         <a href="#precision" class="nav-link">Precision</a>
         <a href="#how-it-works" class="nav-link">How It Works</a>
         <a href="#sources" class="nav-link">Haramain</a>
+        <a href="#support" class="nav-link">Support</a>
       </nav>
 
       <div class="nav-actions">
@@ -66,6 +67,8 @@
       <a href="#precision">Scholarly Precision</a>
       <a href="#how-it-works">How It Works</a>
       <a href="#sources">Haramain &amp; Android</a>
+      <a href="#support">Support DarsVoice</a>
+      <button type="button" class="btn btn-secondary" data-pwa-install hidden>Install App</button>
       <a href="/dars-room" class="btn btn-gold">Open Dars Room &rarr;</a>
     </nav>
   </header>
@@ -76,7 +79,7 @@
       <div class="hero-grid">
         <div>
           <div class="hero-badge hero-enter">
-            <span>Free Forever &middot; Sadaqah Jariyah</span>
+            <span>Free Forever</span>
             <span class="hero-badge-ar" lang="ar" dir="rtl">فَهِمَ الدَّرْسَ</span>
           </div>
 
@@ -115,7 +118,7 @@
         </div>
 
         <!-- ElevenLabs + Rask AI-inspired Interactive Acoustic Hero Centerpiece -->
-        <aside class="acoustic-stage hero-enter hero-enter-d2" aria-label="Interactive lecture voice preview">
+        <aside class="acoustic-stage hero-enter hero-enter-d2" data-parallax="0.65" aria-label="Interactive lecture voice preview">
           <div class="acoustic-stage-top">
             <span class="stage-live-label">
               <span class="stage-dot" aria-hidden="true"></span>
@@ -382,7 +385,7 @@
       <div class="band-inner cta-band-box reveal-on-scroll">
         <div class="band-eyebrow">
           <span>Always Free</span>
-          <span class="band-eyebrow-ar" lang="ar" dir="rtl">صدقة جارية</span>
+          <span class="band-eyebrow-ar" lang="ar" dir="rtl">عِلْمٌ نَافِعٌ</span>
         </div>
         <h2 class="display-h2">Sit calmly. <em>Listen deeply.</em></h2>
         <p class="band-lead" style="text-align:center;">
@@ -394,6 +397,78 @@
         </p>
       </div>
     </section>
+
+    <!-- 7. OBSIDIAN — VOLUNTARY bKASH SUPPORT SECTION -->
+    <section id="support" class="band-obsidian support-band" aria-labelledby="support-heading">
+      <div class="band-inner">
+        <div class="reveal-on-scroll">
+          <div class="band-eyebrow">
+            <span>Community Support</span>
+            <span class="band-eyebrow-ar" lang="ar" dir="rtl">صدقة جارية</span>
+          </div>
+          <h2 id="support-heading" class="display-h2">Support <em>DarsVoice</em></h2>
+          <p class="band-lead">
+            DarsVoice stays 100% free forever with zero ads, zero subscriptions, and zero paywalls. If this project benefits you or your family, you may voluntarily contribute via bKash Send Money as Sadaqah Jariyah to help cover ongoing maintenance and research.
+          </p>
+        </div>
+
+        <div class="support-grid reveal-on-scroll">
+          <article class="support-card support-card-primary">
+            <div class="support-card-head">
+              <div>
+                <span class="mini-kicker">bKash Personal &middot; Send Money</span>
+                <p id="support-bkash-number" class="bkash-number num-val">01643844182</p>
+              </div>
+              <span class="pill pill-gold">Voluntary</span>
+            </div>
+
+            <div class="support-copy-row">
+              <button
+                type="button"
+                class="btn btn-gold"
+                data-copy-btn
+                data-copy-target="support-bkash-number"
+                data-copy-status="support-copy-tip"
+                aria-label="Copy bKash number 01643844182"
+              >
+                <span data-copy-label>Copy Number</span>
+              </button>
+              <span id="support-copy-tip" class="copy-status-bubble" role="status"></span>
+              <a
+                href="https://www.bkash.com/index.php/en/products-services/send-money"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-secondary btn-sm"
+              >
+                Official bKash Guide &nearr;
+              </a>
+            </div>
+
+            <ol class="support-steps">
+              <li>Open the official <strong>bKash</strong> app (or dial <code>*247#</code>) on your phone.</li>
+              <li>Choose <strong>Send Money</strong> (this is a Personal number, not a Merchant Payment account).</li>
+              <li>Enter or paste recipient number <strong class="num-val">01643844182</strong>.</li>
+              <li>Enter any voluntary amount you wish and add reference <strong>DarsVoice</strong>.</li>
+              <li>Confirm inside your own bKash app only &mdash; we never ask for your PIN or OTP.</li>
+            </ol>
+            <p class="support-note">
+              This project does not process payments or collect PIN/OTP codes on this website. All support is completely optional.
+            </p>
+          </article>
+
+          <aside class="support-card support-qr-slot" aria-label="Optional bKash My QR slot">
+            <div class="qr-placeholder">
+              <span class="mini-kicker" style="color:var(--emerald);">Optional QR Slot</span>
+              <strong>My QR (Personal)</strong>
+              <p class="field-hint">
+                Open bKash App &rarr; Menu &rarr; <em>My QR</em> to save your personal QR image and place it at <code>public/assets/bkash-qr.png</code> whenever ready.
+              </p>
+              <span class="qr-number-tag num-val">01643844182</span>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -402,12 +477,14 @@
       <a href="/dars-room">Dars Room</a>
       <a href="#voices">Voices</a>
       <a href="#sources">Haramain</a>
+      <a href="#support">Support</a>
     </div>
     <p>DarsVoice &middot; Free Forever ($0) &middot; Verified Male Narrators Only &middot; Official YouTube Player API.</p>
   </footer>
 
   <script src="/js/runtime-config.js"></script>
   <script src="/js/pwa-init.js"></script>
+  <script src="/js/motion.js" defer></script>
   <script type="module" src="/js/home.js"></script>
 </body>
 </html>

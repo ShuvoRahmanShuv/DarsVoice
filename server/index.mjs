@@ -354,7 +354,7 @@ export function createDarsVoiceServer({
 
         if (req.method === 'GET' && pathname === '/api/bootstrap') {
           sendJson(res, 200, {
-            version: '2.0.0',
+            version: '2.2.0',
             csrfToken,
             apiKeyConfigured: Boolean(config.geminiApiKey),
             model: config.translateModel,
@@ -515,6 +515,7 @@ export function createDarsVoiceServer({
               activeBookId: body.activeBookId || null,
               lectureTitle: body.lectureTitle || '',
               rollingArabicContext: body.rollingArabicContext || [],
+              rollingTargetContext: body.rollingTargetContext || [],
               userGeminiApiKey: userKey,
               config,
               kbRetriever,

@@ -199,12 +199,20 @@ async function applyTrack({ preserveProgress = false } = {}) {
   }
 }
 
-// 60fps Audio-Reactive Harmonic Orb & Spectrum Visualizer
+// 60fps Luminous Multi-Ribbon Harmonic Waveform & Audio-Reactive Visualizer
 function startOrbVisualizer() {
   if (!orbCanvas) return;
   const ctx = orbCanvas.getContext('2d');
   if (!ctx) return;
   const freq = new Uint8Array(128);
+
+  const ribbons = [
+    { amp: 24, freq: 0.014, speed: 1.0, phase: 0.0, width: 2.8, alpha: 0.85, color: '30, 194, 131' },
+    { amp: 32, freq: 0.011, speed: -0.78, phase: 1.4, width: 2.2, alpha: 0.72, color: '223, 184, 104' },
+    { amp: 18, freq: 0.021, speed: 1.35, phase: 2.9, width: 1.7, alpha: 0.56, color: '96, 232, 179' },
+    { amp: 28, freq: 0.0085, speed: -0.52, phase: 4.1, width: 1.5, alpha: 0.42, color: '223, 184, 104' },
+    { amp: 14, freq: 0.027, speed: 1.72, phase: 5.2, width: 1.2, alpha: 0.34, color: '30, 194, 131' },
+  ];
 
   const render = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -226,45 +234,76 @@ function startOrbVisualizer() {
       energy = sum / (48 * 255);
     }
 
-    if (!visualPaused) orbPhase += playing ? 0.045 : 0.014;
+    if (!visualPaused) orbPhase += playing ? 0.055 : 0.026;
     const cx = w / 2;
     const cy = h / 2;
 
-    // 3 concentric harmonic acoustic rings
-    for (let r = 0; r < 3; r++) {
-      const baseR = 54 + r * 24 + energy * (18 + r * 10);
+    // Luminous breathing ambient halo behind center play button
+    const glowR = 82 + Math.sin(orbPhase * 0.9) * 14 + energy * 44;
+    const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, glowR);
+    glow.addColorStop(0, playing ? 'rgba(30, 194, 131, 0.36)' : 'rgba(223, 184, 104, 0.24)');
+    glow.addColorStop(0.55, 'rgba(30, 194, 131, 0.10)');
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5 living multi-ribbon harmonic waveforms spanning the full acoustic arena
+    ctx.save();
+    for (const r of ribbons) {
       ctx.beginPath();
-      const segs = 96;
-      for (let i = 0; i <= segs; i++) {
-        const ang = (i / segs) * Math.PI * 2;
-        const wave = visualPaused
-          ? 0
-          : Math.sin(ang * (3 + r) + orbPhase * (r % 2 === 0 ? 1 : -1.2)) * (2.5 + energy * 14);
-        const px = cx + Math.cos(ang) * (baseR + wave);
-        const py = cy + Math.sin(ang) * (baseR + wave);
+      const dynamicAmp = r.amp * (visualPaused ? 0.35 : 1 + energy * 1.45);
+      for (let x = 0; x <= w; x += 4) {
+        const edgeEnv = Math.sin((x / w) * Math.PI); // Smooth tapered ends
+        const fftBoost = playing ? (freq[Math.min(120, Math.floor((x / w) * 64))] / 255) * 26 : 0;
+        const y =
+          cy +
+          Math.sin(x * r.freq + orbPhase * r.speed + r.phase) *
+            (dynamicAmp + fftBoost) *
+            Math.pow(edgeEnv, 0.72) +
+          Math.cos(x * (r.freq * 1.9) - orbPhase * r.speed * 0.65) * (6 * edgeEnv);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = `rgba(${r.color}, ${r.alpha})`;
+      ctx.lineWidth = r.width;
+      ctx.shadowColor = `rgba(${r.color}, 0.55)`;
+      ctx.shadowBlur = playing ? 16 : 9;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2 subtle orbiting harmonic rings around play button
+    for (let ring = 0; ring < 2; ring++) {
+      const baseR = 52 + ring * 20 + Math.sin(orbPhase + ring) * 4 + energy * (14 + ring * 8);
+      ctx.beginPath();
+      for (let i = 0; i <= 72; i++) {
+        const ang = (i / 72) * Math.PI * 2;
+        const mod = visualPaused ? 0 : Math.sin(ang * (3 + ring) + orbPhase * (ring === 0 ? 1.4 : -1.1)) * (3 + energy * 10);
+        const px = cx + Math.cos(ang) * (baseR + mod);
+        const py = cy + Math.sin(ang) * (baseR + mod);
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
-      ctx.strokeStyle = r === 0
-        ? 'rgba(223, 184, 104, 0.42)'
-        : r === 1
-          ? 'rgba(30, 194, 131, 0.34)'
-          : 'rgba(30, 194, 131, 0.16)';
-      ctx.lineWidth = r === 0 ? 1.8 : 1.25;
+      ctx.strokeStyle = ring === 0 ? 'rgba(223, 184, 104, 0.5)' : 'rgba(30, 194, 131, 0.38)';
+      ctx.lineWidth = ring === 0 ? 1.6 : 1.2;
       ctx.stroke();
     }
 
-    // Symmetrical side spectrum bars reacting strictly to real audio
-    const bars = 26;
-    const barGap = (w - 130) / (bars * 2);
+    // Symmetrical outer acoustic spectrum bars (always subtly breathing, FFT reactive on Play)
+    const bars = 20;
+    const span = Math.max(40, (w - 190) / 2);
+    const step = span / bars;
     for (let i = 0; i < bars; i++) {
-      const val = playing ? freq[i * 2] / 255 : (visualPaused ? 0.08 : 0.1 + Math.sin(orbPhase + i * 0.4) * 0.06);
-      const bh = Math.max(4, val * (h * 0.46));
+      const val = playing
+        ? Math.max(0.08, freq[i * 2] / 255)
+        : (visualPaused ? 0.08 : 0.14 + Math.abs(Math.sin(orbPhase * 1.15 + i * 0.48)) * 0.22);
+      const bh = Math.max(4, val * (h * 0.44));
       const y = cy - bh / 2;
-      const color = i % 4 === 0 ? 'rgba(223, 184, 104, 0.72)' : 'rgba(30, 194, 131, 0.65)';
-      ctx.fillStyle = color;
-      ctx.fillRect(16 + i * barGap, y, Math.max(2, barGap * 0.52), bh);
-      ctx.fillRect(w - 16 - (i + 1) * barGap, y, Math.max(2, barGap * 0.52), bh);
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(223, 184, 104, 0.68)' : 'rgba(30, 194, 131, 0.6)';
+      ctx.fillRect(14 + i * step, y, Math.max(2, step * 0.48), bh);
+      ctx.fillRect(w - 14 - (i + 1) * step, y, Math.max(2, step * 0.48), bh);
     }
 
     requestAnimationFrame(render);
@@ -272,36 +311,13 @@ function startOrbVisualizer() {
   requestAnimationFrame(render);
 }
 
-// Scroll-driven header polish & fallback IntersectionObserver reveal
+// Scroll-driven header polish (reveals & parallax handled by shared motion.js)
 function initScrollEffects() {
   const onScroll = () => {
     if (siteHeader) siteHeader.classList.toggle('is-scrolled', window.scrollY > 24);
   };
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
-
-  const supportsNativeView =
-    CSS.supports('(animation-timeline: view()) and (animation-range: entry)');
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!supportsNativeView && !reduced && 'IntersectionObserver' in window) {
-    const items = document.querySelectorAll('.reveal-on-scroll');
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.remove('is-awaiting');
-            entry.target.classList.add('is-visible');
-            io.unobserve(entry.target);
-          }
-        }
-      },
-      { threshold: 0.12 }
-    );
-    items.forEach((el) => {
-      el.classList.add('is-awaiting');
-      io.observe(el);
-    });
-  }
 }
 
 // Wire Controls

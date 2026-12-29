@@ -1,0 +1,801 @@
+{
+  "date": "2026-12-29T16:53:13.334Z",
+  "model": "gemini-3.5-flash-lite",
+  "budgetUsd": 0,
+  "pacingSeconds": 5.2,
+  "kbCounts": {
+    "books": 61,
+    "scholars": 48,
+    "glossary": 105,
+    "total": 214
+  },
+  "before_v21": {
+    "en": {
+      "summary8": {
+        "segmentsEvaluated": 8,
+        "terminologyHit": 41,
+        "terminologyTotal": 42,
+        "terminologyRecallPct": 97.62,
+        "criticalErrorsTotal": 0,
+        "unspokenGradesTotal": 0,
+        "numeralWarningsTotal": 0,
+        "negationWarningsTotal": 0,
+        "avgLatencyMs": 1881
+      },
+      "summary12": {
+        "segmentsEvaluated": 12,
+        "terminologyHit": 58,
+        "terminologyTotal": 59,
+        "terminologyRecallPct": 98.31,
+        "criticalErrorsTotal": 0,
+        "unspokenGradesTotal": 0,
+        "numeralWarningsTotal": 0,
+        "negationWarningsTotal": 0,
+        "avgLatencyMs": 3049
+      },
+      "segments": [
+        {
+          "id": "seg_01_tawheed_shirk_quran",
+          "category": "Classical Aqidah + Quranic Quotation",
+          "latencyMs": 1064,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "Indeed, the greatest matter that Allah has commanded is Tawheed, which is singling out Allah, the Exalted, in worship. Allah, Mighty and Majestic, said: 'And I did not create the jinn and mankind except to worship Me.' And the greatest matter that Allah has forbidden is Shirk, which is invoking others besides Him along with Him.",
+          "humanReference": "Indeed, the greatest thing Allah has commanded is Tawheed, which is singling out Allah the Exalted alone in worship. Allah, Mighty and Majestic, said: 'And I did not create the jinn and mankind except to worship Me.' And the greatest thing Allah has forbidden is Shirk, which is calling upon others alongside Him."
+        },
+        {
+          "id": "seg_02_wasitiyyah_attributes",
+          "category": "Aqidah Technical Terms",
+          "latencyMs": 693,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "And the methodology of Ahl al-Sunnah wal-Jama'ah regarding the Tawheed of Allah's Names and Attributes is to affirm what Allah has affirmed for Himself without distortion (tahrif) or denial (ta'til), and without specifying how His Attributes are (takyif) or likening them to creation (tamthil).",
+          "humanReference": "The methodology of Ahl al-Sunnah wal-Jama'ah regarding the Tawheed of Allah's Names and Attributes is to affirm what Allah affirmed for Himself without distortion (tahrif), negation (ta'til), specifying how (takyif), or likening to creation (tamthil)."
+        },
+        {
+          "id": "seg_03_hadith_niyyat",
+          "category": "Hadith Quotation + Grading",
+          "latencyMs": 981,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "Imam al-Bukhari and Imam Muslim have related in the Two Sahihs from Umar ibn al-Khattab, may Allah be pleased with him, that the Prophet, may Allah's peace and blessings be upon him, said: \"Actions are judged only by intentions, and every person shall have only what they intended.\" This is a hadith agreed upon.",
+          "humanReference": "Imam al-Bukhari and Imam Muslim reported in the Two Sahihs from 'Umar ibn al-Khattab, may Allah be pleased with him, that the Prophet, may Allah's peace and blessings be upon him, said: 'Actions are judged only by intentions, and every person shall have only what they intended.' It is an agreed-upon hadith."
+        },
+        {
+          "id": "seg_04_hadith_bidah",
+          "category": "Manhaj + Hadith Quotation",
+          "latencyMs": 2732,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "The acceptance of righteous deeds depends upon two conditions: sincerity to Allah alone (ikhlas) and following His Messenger, may Allah's peace and blessings be upon him, based on his statement in the authentic hadith: \"Whoever introduces into this matter of ours (Islam) something that does not belong to it, it will be rejected.\" In this lies a severe warning against religious innovation (bid'ah).",
+          "humanReference": "Acceptance of a righteous deed depends on two conditions: sincerity to Allah alone (ikhlas) and following His Messenger (mutaba'ah), may Allah's peace and blessings be upon him, due to his statement in the authentic hadith: 'Whoever introduces into this matter of ours something that does not belong to it, it will be rejected.' In this is a stern warning against religious innovation (bid'ah)."
+        },
+        {
+          "id": "seg_05_mustalah_hadith",
+          "category": "Mustalah al-Hadith",
+          "latencyMs": 1334,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "Al-Hafiz Ibn Hajar al-'Asqalani said in Nuzhat al-Nazar: The authentic hadith (sahih) is that whose chain of narration (isnad) is continuous, transmitted by a trustworthy (adl) and precise (dabit) narrator from the like of him, up to its termination, without any irregularity (shudhudh) or hidden defect ('illah), unlike the weak hadith (da'if) or the fabricated narration (mawdu').",
+          "humanReference": "Al-Hafiz Ibn Hajar al-'Asqalani said in Nuzhat al-Nazar: An authentic (sahih) hadith is one whose chain of narration is connected through trustworthy, precise narrators from similar narrators to its end, without anomaly or hidden defect, unlike a weak (da'if) or fabricated (mawdu') hadith."
+        },
+        {
+          "id": "seg_06_fiqh_usul",
+          "category": "Fiqh + Usul al-Fiqh",
+          "latencyMs": 1131,
+          "terminologyHit": 7,
+          "terminologyTotal": 7,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "The legal ordinances (al-ahkam al-taklifiyyah) are five: the obligatory (al-wajib), the recommended (al-mustahhab), the permissible (al-mubah), the disliked (al-makruh), and the forbidden (al-haram). The scholars of Usul (jurisprudential foundations) differentiated between the condition (shart) and the pillar (rukn): the condition is external to the essence of worship ('ibadah), whereas the pillar is internal to it. This is established by consensus (ijma') and evidence.",
+          "humanReference": "The prescriptive legal rulings are five: obligatory (wajib), recommended (mustahabb), permissible (mubah), disliked (makruh), and prohibited (haram). Scholars of Usul al-Fiqh distinguish between a condition (shart) and a pillar (rukn): a condition lies outside the essence of the act of worship, whereas a pillar is an integral part inside it, and this is established by consensus and textual evidence."
+        },
+        {
+          "id": "seg_07_scholars_books",
+          "category": "Scholar Names + Classical Books",
+          "latencyMs": 2914,
+          "terminologyHit": 7,
+          "terminologyTotal": 8,
+          "missedTerms": [
+            "kitab al-tawheed"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "The author, may Allah have mercy on him, stated in Kitab al-Tawhid: This has been established by the Imams of the righteous predecessors (al-Salaf al-Salih), such as Imam Ahmad ibn Hanbal, Imam al-Barbahari in Sharh al-Sunnah, Imam al-Ajurri in al-Shari'ah, Imam al-Lalaka'i, Shaykh al-Islam Ibn Taymiyyah, Ibn al-Qayyim, and al-Hafiz Ibn Rajab in Jami' al-'Ulum wa al-Hikam.",
+          "humanReference": "The author, may Allah have mercy on him, said in Kitab al-Tawheed, and this was affirmed by the Imams of the righteous predecessors such as Imam Ahmad ibn Hanbal, Imam al-Barbahari in Sharh al-Sunnah, Imam al-Ajurri in al-Shari'ah, Imam al-Lalaka'i, Shaykh al-Islam Ibn Taymiyyah, Ibn al-Qayyim, and Al-Hafiz Ibn Rajab in Jami' al-'Ulum wal-Hikam."
+        },
+        {
+          "id": "seg_08_ikhtilaf_scholarly_cues",
+          "category": "Complex Classical Grammar + Scholarly Nuance",
+          "latencyMs": 4198,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "To proceed, there is a difference of opinion among the people of knowledge regarding this matter, and the preponderant view held by the majority of scholars, supported by strong textual evidence, is that it is obligatory. It is not fitting for the student of knowledge to show fanatical partisanship or engage in blind following of a scholarly opinion without knowing its evidence (taqlid), and Allah knows best.",
+          "humanReference": "To proceed: there is scholarly difference of opinion on this issue, and the stronger view held by the majority of scholars along with strong textual evidence is obligation. A student of knowledge should not fall into partisanship or blind following, and Allah knows best."
+        },
+        {
+          "id": "seg_09_gulf_spoken_transition",
+          "category": "Gulf/Spoken Discourse Fillers + Natural Transition",
+          "latencyMs": 13143,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "Well, brothers, let us examine the ruling on this matter, because the author, may Allah have mercy on him, intends to clarify for us that Tawheed is the foundation. So, let us focus on his words.",
+          "humanReference": "Now then, brothers, let us examine the ruling on this issue, because the author, may Allah have mercy on him, intends to explain to us that Tawheed is the foundation; so let us focus on his words."
+        },
+        {
+          "id": "seg_10_numbers_dates_chapters",
+          "category": "Numerals, Dates & Chapter References",
+          "latencyMs": 1206,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "FLAG_UNCERTAIN",
+          "criticalErrors": [],
+          "warnings": [
+            "PROTECTED_TERM_MISS (term_sunnah)"
+          ],
+          "translation": "In chapter number 12 of Kitab al-Tawheed, the author mentioned three conditions, and Shaykh al-Islam Ibn Taymiyyah passed away in the year 728 AH, may Allah have mercy on him.",
+          "humanReference": "In chapter 12 of Kitab al-Tawheed, the author mentioned 3 conditions, and Shaykh al-Islam Ibn Taymiyyah passed away in the year 728 AH, may Allah have mercy on him."
+        },
+        {
+          "id": "seg_11_context_continuity_pair",
+          "category": "Cross-Chunk Pronoun & Term Continuity",
+          "latencyMs": 1063,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "And therefore he said, may Allah have mercy on him: It behooves the servant to renew his intention concerning it every day so that Allah may accept it from him.",
+          "humanReference": "For this reason, he (may Allah have mercy on him) said that a servant should renew his intention in it every day so that Allah may accept it from him."
+        },
+        {
+          "id": "seg_12_uncertain_hadith_guard",
+          "category": "Zero Fabricated Hadith Grade Guard",
+          "latencyMs": 6124,
+          "terminologyHit": 3,
+          "terminologyTotal": 3,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "Some of the people of knowledge narrated in this chapter a hadith from the Prophet, may Allah's peace and blessings be upon him, concerning the virtue of truthfulness, but we need to review its chain of narration (isnad) before asserting its authenticity.",
+          "humanReference": "Some scholars narrated in this chapter a hadith from the Prophet, may Allah's peace and blessings be upon him, regarding the virtue of truthfulness, yet we need to review its chain of narration before affirming its authenticity."
+        }
+      ]
+    },
+    "bn": {
+      "summary8": {
+        "segmentsEvaluated": 8,
+        "terminologyHit": 38,
+        "terminologyTotal": 42,
+        "terminologyRecallPct": 90.48,
+        "criticalErrorsTotal": 0,
+        "unspokenGradesTotal": 0,
+        "numeralWarningsTotal": 0,
+        "negationWarningsTotal": 0,
+        "avgLatencyMs": 3976
+      },
+      "summary12": {
+        "segmentsEvaluated": 12,
+        "terminologyHit": 54,
+        "terminologyTotal": 59,
+        "terminologyRecallPct": 91.53,
+        "criticalErrorsTotal": 0,
+        "unspokenGradesTotal": 0,
+        "numeralWarningsTotal": 0,
+        "negationWarningsTotal": 0,
+        "avgLatencyMs": 3896
+      },
+      "segments": [
+        {
+          "id": "seg_01_tawheed_shirk_quran",
+          "category": "Classical Aqidah + Quranic Quotation",
+          "latencyMs": 8607,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "নিশ্চয়ই আল্লাহ তাআলা যে বিষয়ের সবচেয়ে বড় নির্দেশ দিয়েছেন তা হলো তাওহীদ, আর তা হলো ইবাদতের ক্ষেত্রে আল্লাহ তাআলাকে একক সাব্যস্ত করা। মহান আল্লাহ আয্‌যা ওয়া জাল্লা ইরশাদ করেছেন: \"আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি\"। আর আল্লাহ তাআলা যে বিষয়ের সবচেয়ে বড় নিষেধাজ্ঞা জারি করেছেন তা হলো শিরক, আর তা হলো তাঁর সাথে অন্য কাউকে আহ্বান করা (ইবাদতে শরিক করা)।",
+          "humanReference": "নিশ্চয়ই আল্লাহ যে বিষয়ের সবচেয়ে বড় আদেশ দিয়েছেন তা হলো তাওহীদ, আর তা হলো একমাত্র মহান আল্লাহকে ইবাদতে একক সাব্যস্ত করা। মহাপরাক্রমশালী আল্লাহ বলেছেন: 'আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি।' আর আল্লাহ যা থেকে সবচেয়ে বেশি নিষেধ করেছেন তা হলো শিরক, আর তা হলো তাঁর সাথে অন্য কাউকে আহ্বান করা।"
+        },
+        {
+          "id": "seg_02_wasitiyyah_attributes",
+          "category": "Aqidah Technical Terms",
+          "latencyMs": 1060,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আল্লাহর নাম ও গুণাবলীতে একত্ববাদের (তাওহীদুল আসমা ওয়াস সিফাত) ক্ষেত্রে আহলুস সুন্নাহ ওয়াল জামাআহ-এর মানহাজ বা পদ্ধতি হলো— আল্লাহ তাআলা নিজের জন্য যে সমস্ত নাম ও গুণাবলী সাব্যস্ত করেছেন, কোনো প্রকার বিকৃতি (তাহরীফ) ও অস্বীকার (তা'ত্বীল) এবং কোনো প্রকার ধরন নির্ধারণ (তাকয়ীফ) ও সৃষ্টির সাথে তুলনা (তামসীল) করা ছাড়াই সেগুলোকে অটুট রাখা এবং সাব্যস্ত করা।",
+          "humanReference": "তাওহীদুল আসমা ওয়াস সিফাত সম্পর্কে আহলুস সুন্নাহ ওয়াল জামাআতের মানহাজ হলো, আল্লাহ নিজের জন্য যা সাব্যস্ত করেছেন তা কোনো তাহরীফ (বিকৃতি), তা'তীল (অস্বীকার), তাকয়ীফ (ধরন নির্ধারণ) ও তামসীল (সৃষ্টির সাথে তুলনা) ছাড়াই সাব্যস্ত করা।"
+        },
+        {
+          "id": "seg_03_hadith_niyyat",
+          "category": "Hadith Quotation + Grading",
+          "latencyMs": 1289,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "ইমাম বুখারী ও ইমাম মুসলিম রহমাতুল্লাহি আলাইহিমা সহীহাইন-এ উমর ইবনুল খাত্তাব রাদিয়াল্লাহু আনহু থেকে বর্ণনা করেছেন যে, নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম বলেছেন: নিশ্চয়ই সকল আমল নিয়তের উপর নির্ভরশীল, আর প্রত্যেক ব্যক্তি তাই পাবে যা সে নিয়ত করেছে। এটি একটি মুত্তাফাকুন আলাইহি (বুখারী ও মুসলিম উভয়ে বর্ণিত) হাদিস।",
+          "humanReference": "ইমাম বুখারী ও ইমাম মুসলিম সহীহাইনে উমর ইবনুল খাত্তাব রাদিয়াল্লাহু আনহু থেকে বর্ণনা করেছেন যে, নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম বলেছেন: 'নিশ্চয়ই সকল আমল নিয়তের উপর নির্ভরশীল, আর প্রত্যেক ব্যক্তি তাই পাবে যা সে নিয়ত করেছে।' এটি একটি মুত্তাফাকুন আলাইহি হাদীস।"
+        },
+        {
+          "id": "seg_04_hadith_bidah",
+          "category": "Manhaj + Hadith Quotation",
+          "latencyMs": 3169,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আমল কবুল হওয়া দুটি শর্তের ওপর নির্ভরশীল: আল্লাহর জন্য ইখলাস বা একনিষ্ঠতা এবং রাসূল সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম-এর সুন্নাহর অনুসরণ। যেমনটি সহীহ হাদীসে বর্ণিত হয়েছে: যে ব্যক্তি আমাদের এই দ্বীনের মধ্যে নতুন কিছু উদ্ভাবন করবে যা এর অন্তর্ভুক্ত নয়, তা প্রত্যাখ্যাত হবে। আর এর মধ্যে বিদআতের ব্যাপারে কঠিন সতর্কবাণী রয়েছে।",
+          "humanReference": "সৎ আমল কবুল হওয়া দুটি শর্তের উপর নির্ভরশীল: একমাত্র আল্লাহর জন্য ইখলাস (একনিষ্ঠতা) এবং তাঁর রাসূল সাল্লাল্লাহু আলাইহি ওয়াসাল্লামের মুতাবাআহ (অনুসরণ)। কারণ সহীহ হাদীসে তিনি বলেছেন: 'যে ব্যক্তি আমাদের এই দ্বীনের মধ্যে নতুন কিছু উদ্ভাবন করবে যা এর অন্তর্ভুক্ত নয়, তা প্রত্যাখ্যাত হবে।' এতে বিদআতের বিরুদ্ধে কঠোর সতর্কবাণী রয়েছে।"
+        },
+        {
+          "id": "seg_05_mustalah_hadith",
+          "category": "Mustalah al-Hadith",
+          "latencyMs": 1123,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "হাফিয ইবনু হাজার আল-আসকালানী 'নুযহাতুন নাযার' গ্রন্থে বলেছেন: সহীহ হাদীস হলো সেই হাদীস, যার সনদ অবিচ্ছিন্ন এবং যা কোনো শায (বিরল ত্রুটি) কিংবা 'ইল্লত (সুক্ষ্ম ত্রুটি) মুক্ত হয়ে আদল ও যাবিত (ন্যায়পরায়ণ ও নিখুঁত স্মৃতিশক্তির অধিকারী) বর্ণনাকারী কর্তৃক সমকক্ষ বর্ণনাকারী থেকে শুরু পর্যন্ত নিরবচ্ছিন্নভাবে বর্ণিত হয়েছে; যা যঈফ (দুর্বল) কিংবা মাওযূ (জাল) হাদীসের বিপরীত।",
+          "humanReference": "আল-হাফিয ইবনু হাজার আল-আসকালানী নুযহাতুন নাযারে বলেছেন: সহীহ হাদীস হলো যার সনদ অবিচ্ছিন্নভাবে বিশ্বস্ত ও সূক্ষ্ম স্মৃতিশক্তিসম্পন্ন বর্ণনাকারীদের মাধ্যমে শেষ পর্যন্ত পৌঁছেছে এবং যাতে কোনো শুযূয (বিচ্ছিন্নতা) বা ইল্লাত (সূক্ষ্ম ত্রুটি) নেই; এটি যঈফ বা মাওযূ (জাল) হাদীসের বিপরীত।"
+        },
+        {
+          "id": "seg_06_fiqh_usul",
+          "category": "Fiqh + Usul al-Fiqh",
+          "latencyMs": 1283,
+          "terminologyHit": 7,
+          "terminologyTotal": 7,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আইনগত বিধান বা আহকাম আত-তাকলিসিয়া পাঁচটি: ওয়াজিব, মুস্তাহাব, মুবাহ, মাকরূহ এবং হারাম। উসূলবিদগণ শর্ত ও রুকনের মধ্যে পার্থক্য করেছেন; শর্ত হলো ইবাদতের মাহিয়াত বা সত্তার বাইরের বিষয় এবং রুকন হলো এর ভেতরের বিষয়। এটি ইজমা ও দলিলের মাধ্যমে প্রমাণিত।",
+          "humanReference": "শরয়ী তাকলীফী হুকুম পাঁচটি: ওয়াজিব, মুস্তাহাব, মুবাহ, মাকরূহ এবং হারাম। উসূলবিদ আলেমগণ শর্ত ও রুকনের মধ্যে পার্থক্য করেছেন; শর্ত ইবাদতের মূল কাঠামোর বাইরে থাকে আর রুকন এর ভেতরের অবিচ্ছেদ্য অংশ, এবং এটি ইজমা ও দলীল দ্বারা প্রতিষ্ঠিত।"
+        },
+        {
+          "id": "seg_07_scholars_books",
+          "category": "Scholar Names + Classical Books",
+          "latencyMs": 13934,
+          "terminologyHit": 5,
+          "terminologyTotal": 8,
+          "missedTerms": [
+            "বারবাহারী",
+            "আজুররী",
+            "ইবনুল কাইয়্যিম"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "গ্রন্থকার রাহিমাহুল্লাহ ‘কিতাবুত তাওহীদ’-এ বলেছেন, সালাফে সালিহীনের ইমামগণ এটি প্রতিষ্ঠিত করেছেন; যেমন— ইমাম আহমাদ ইবনু হাম্বল, ‘শারহুস সুন্নাহ’ গ্রন্থের রচয়িতা ইমাম আল-বারবাহারি, ‘আশ-শারিআ’ গ্রন্থের রচয়িতা ইমাম আল-আজুরি, ইমাম আল-লালাকাই, শাইখুল ইসলাম ইবনু তাইমিয়্যাহ, ইবনুল কাইয়্যেম এবং ‘জামিউল উলূম ওয়াল হিকাম’ গ্রন্থের রচয়িতা হাফিজ ইবনু রজব রাহিমাহুমুল্লাহ।",
+          "humanReference": "গ্রন্থকার রাহিমাহুল্লাহ কিতাবুত তাওহীদে বলেছেন, আর সালাফে সালিহীনের ইমামগণ এটি সুপ্রতিষ্ঠিত করেছেন—যেমন ইমাম আহমাদ ইবনু হাম্বল, শারহুস সুন্নাহ গ্রন্থে ইমাম বারবাহারী, আশ-শারীআহ গ্রন্থে ইমাম আজুররী, ইমাম লালাকাঈ, শাইখুল ইসলাম ইবনু তাইমিয়্যাহ, ইবনুল কাইয়্যিম এবং জামিউল উলূম ওয়াল হিকাম গ্রন্থে আল-হাফিয ইবনু রজব।"
+        },
+        {
+          "id": "seg_08_ikhtilaf_scholarly_cues",
+          "category": "Complex Classical Grammar + Scholarly Nuance",
+          "latencyMs": 1344,
+          "terminologyHit": 4,
+          "terminologyTotal": 5,
+          "missedTerms": [
+            "মতভেদ"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "অতঃপর, এই মাসআলার ব্যাপারে আলেমদের মধ্যে মতপার্থক্য রয়েছে। অধিকতর বিশুদ্ধ ও শক্তিশালী মত, যার পক্ষে জুমহুর আলেমগণ রয়েছেন এবং যার সপক্ষে দলীলও শক্তিশালী, তা হলো ওয়াজিব হওয়া। শিক্ষার্থীর জন্য কোনো বিষয়ে গোঁড়ামি করা বা অন্ধ তাকলীদ করা উচিত নয়। এবং আল্লাহই সর্বাধিক জ্ঞাত।",
+          "humanReference": "অতঃপর, এই মাসআলায় আলেমদের মধ্যে মতভেদ রয়েছে, তবে শক্তিশালী দলীলের ভিত্তিতে জুমহুর আলেমদের অধিকতর বিশুদ্ধ মত হলো এটি ওয়াজিব হওয়া। একজন জ্ঞান অন্বেষণকারীর জন্য গোঁড়ামি বা অন্ধ তাকলীদ করা উচিত নয়, এবং আল্লাহই সর্বাধিক জ্ঞাত।"
+        },
+        {
+          "id": "seg_09_gulf_spoken_transition",
+          "category": "Gulf/Spoken Discourse Fillers + Natural Transition",
+          "latencyMs": 1388,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আচ্ছা হে ভাইয়েরা, অর্থাৎ আমরা দেখি এই মাসআলার হুকুম কী; কারণ গ্রন্থকার রাহিমাহুল্লাহ আমাদের কাছে এটি স্পষ্ট করতে চান যে তাওহীদই হলো মূল ভিত্তি। সুতরাং, তাঁর কথার প্রতি আমরা যেন মনোনিবেশ করি।",
+          "humanReference": "আচ্ছা ভাইয়েরা, চলুন আমরা দেখি এই মাসআলার বিধান কী; কারণ গ্রন্থকার রাহিমাহুল্লাহ আমাদের স্পষ্ট করে বুঝিয়ে দিতে চান যে তাওহীদই হলো মূল ভিত্তি। তাই চলুন আমরা তাঁর কথার দিকে মনোযোগ দিই।"
+        },
+        {
+          "id": "seg_10_numbers_dates_chapters",
+          "category": "Numerals, Dates & Chapter References",
+          "latencyMs": 4264,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "FLAG_UNCERTAIN",
+          "criticalErrors": [],
+          "warnings": [
+            "PROTECTED_TERM_MISS (term_sunnah)"
+          ],
+          "translation": "কিতাবুত তাওহীদের ১২ নম্বর অধ্যায়ে গ্রন্থকার ৩টি শর্ত উল্লেখ করেছেন। শাইখুল ইসলাম ইবনু তাইমিয়্যাহ রাহিমাহুল্লাহ হিজরি ৭২৮ সনে ইন্তেকাল করেন।",
+          "humanReference": "কিতাবুত তাওহীদের 12 নম্বর অধ্যায়ে গ্রন্থকার 3টি শর্ত উল্লেখ করেছেন, এবং শাইখুল ইসলাম ইবনু তাইমিয়্যাহ 728 হিজরীতে ইন্তেকাল করেন, রাহিমাহুল্লাহ।"
+        },
+        {
+          "id": "seg_11_context_continuity_pair",
+          "category": "Cross-Chunk Pronoun & Term Continuity",
+          "latencyMs": 4046,
+          "terminologyHit": 3,
+          "terminologyTotal": 4,
+          "missedTerms": [
+            "নিয়ত"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আর এই কারণেই তিনি রাহিমাহুল্লাহ বলেছেন যে, বান্দার উচিত প্রতিদিন এতে তার নিয়্যত নবায়ন করা, যাতে আল্লাহ তাআলা তা তাঁর পক্ষ থেকে কবুল করেন।",
+          "humanReference": "এ কারণেই তিনি রাহিমাহুল্লাহ বলেছেন যে, বান্দার উচিত প্রতিদিন এর মধ্যে তার নিয়ত নবায়ন করা, যাতে আল্লাহ তার কাছ থেকে এটি কবুল করেন।"
+        },
+        {
+          "id": "seg_12_uncertain_hadith_guard",
+          "category": "Zero Fabricated Hadith Grade Guard",
+          "latencyMs": 5250,
+          "terminologyHit": 3,
+          "terminologyTotal": 3,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "ইলমের কিছু অধিকারী ব্যক্তি এই অধ্যায়ে সত্যবাদিতার ফযীলত সম্পর্কে নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম থেকে একটি হাদীস বর্ণনা করেছেন, তবে এর প্রমাণিত হওয়া নিশ্চিত করার পূর্বে এর সনদ (বর্ণনাশৃঙ্খলা) যাচাই করা আমাদের প্রয়োজন।",
+          "humanReference": "এই অধ্যায়ে কিছু আলেম সত্যবাদিতার ফযীলত সম্পর্কে নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম থেকে একটি হাদীস বর্ণনা করেছেন, তবে তা প্রমাণিত বলে নিশ্চিত করার আগে আমাদের এর সনদ পর্যালোচনা করা প্রয়োজন।"
+        }
+      ]
+    }
+  },
+  "after_v22": {
+    "en": {
+      "summary8": {
+        "segmentsEvaluated": 8,
+        "terminologyHit": 39,
+        "terminologyTotal": 42,
+        "terminologyRecallPct": 92.86,
+        "criticalErrorsTotal": 0,
+        "unspokenGradesTotal": 0,
+        "numeralWarningsTotal": 0,
+        "negationWarningsTotal": 0,
+        "avgLatencyMs": 4504
+      },
+      "summary12": {
+        "segmentsEvaluated": 12,
+        "terminologyHit": 56,
+        "terminologyTotal": 59,
+        "terminologyRecallPct": 94.92,
+        "criticalErrorsTotal": 0,
+        "unspokenGradesTotal": 0,
+        "numeralWarningsTotal": 0,
+        "negationWarningsTotal": 0,
+        "avgLatencyMs": 4556
+      },
+      "segments": [
+        {
+          "id": "seg_01_tawheed_shirk_quran",
+          "category": "Classical Aqidah + Quranic Quotation",
+          "latencyMs": 1042,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "Verily, the greatest thing that Allah has commanded is Tawheed, which is singling out Allah the Exalted with worship. Allah, Mighty and Majestic, said: And I did not create the jinn and mankind except to worship Me. And the greatest thing that Allah has forbidden is Shirk, which is calling upon someone other than Him alongside Him.",
+          "humanReference": "Indeed, the greatest thing Allah has commanded is Tawheed, which is singling out Allah the Exalted alone in worship. Allah, Mighty and Majestic, said: 'And I did not create the jinn and mankind except to worship Me.' And the greatest thing Allah has forbidden is Shirk, which is calling upon others alongside Him."
+        },
+        {
+          "id": "seg_02_wasitiyyah_attributes",
+          "category": "Aqidah Technical Terms",
+          "latencyMs": 935,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "The methodology of Ahl al-Sunnah wal-Jama'ah regarding the Tawheed of Allah's Names and Attributes is to affirm what Allah has affirmed for Himself, without distortion or negation, and without specifying how (takyif) or likening Allah to creation (tamthil).",
+          "humanReference": "The methodology of Ahl al-Sunnah wal-Jama'ah regarding the Tawheed of Allah's Names and Attributes is to affirm what Allah affirmed for Himself without distortion (tahrif), negation (ta'til), specifying how (takyif), or likening to creation (tamthil)."
+        },
+        {
+          "id": "seg_03_hadith_niyyat",
+          "category": "Hadith Quotation + Grading",
+          "latencyMs": 17550,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "Imam al-Bukhari and Imam Muslim have recorded in the Two Sahihs, on the authority of Umar ibn al-Khattab, may Allah be pleased with him, that the Prophet, may Allah's peace and blessings be upon him, said: Actions are judged only by intentions, and every person shall have only what they intended. And this is a hadith agreed upon.",
+          "humanReference": "Imam al-Bukhari and Imam Muslim reported in the Two Sahihs from 'Umar ibn al-Khattab, may Allah be pleased with him, that the Prophet, may Allah's peace and blessings be upon him, said: 'Actions are judged only by intentions, and every person shall have only what they intended.' It is an agreed-upon hadith."
+        },
+        {
+          "id": "seg_04_hadith_bidah",
+          "category": "Manhaj + Hadith Quotation",
+          "latencyMs": 2555,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "The acceptance of righteous deeds depends upon two conditions: sincerity to Allah alone and following His Messenger, may Allah's peace and blessings be upon him, due to his statement in the authentic hadith: \"Whoever introduces into this matter of ours something that does not belong to it, it will be rejected.\" In this lies a severe warning against religious innovation.",
+          "humanReference": "Acceptance of a righteous deed depends on two conditions: sincerity to Allah alone (ikhlas) and following His Messenger (mutaba'ah), may Allah's peace and blessings be upon him, due to his statement in the authentic hadith: 'Whoever introduces into this matter of ours something that does not belong to it, it will be rejected.' In this is a stern warning against religious innovation (bid'ah)."
+        },
+        {
+          "id": "seg_05_mustalah_hadith",
+          "category": "Mustalah al-Hadith",
+          "latencyMs": 10140,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "Al-Hafiz Ibn Hajar al-'Asqalani said in Nuzhat al-Nazar: The authentic hadith (sahih) is that whose chain of narration is continuous, transmitted by a trustworthy, precise narrator from the likes of him, up to its terminus, without any irregularity or hidden defect—unlike the weak hadith (da'if) or the fabricated narration (mawdu').",
+          "humanReference": "Al-Hafiz Ibn Hajar al-'Asqalani said in Nuzhat al-Nazar: An authentic (sahih) hadith is one whose chain of narration is connected through trustworthy, precise narrators from similar narrators to its end, without anomaly or hidden defect, unlike a weak (da'if) or fabricated (mawdu') hadith."
+        },
+        {
+          "id": "seg_06_fiqh_usul",
+          "category": "Fiqh + Usul al-Fiqh",
+          "latencyMs": 1569,
+          "terminologyHit": 6,
+          "terminologyTotal": 7,
+          "missedTerms": [
+            "prohibited"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "The legal ordinances of obligation are five: the obligatory, the recommended, the permissible, the disliked, and the unlawful. The scholars of legal theory differentiated between the condition and the pillar: the condition is external to the reality of worship, whereas the pillar is internal to it. This is established by consensus and evidence.",
+          "humanReference": "The prescriptive legal rulings are five: obligatory (wajib), recommended (mustahabb), permissible (mubah), disliked (makruh), and prohibited (haram). Scholars of Usul al-Fiqh distinguish between a condition (shart) and a pillar (rukn): a condition lies outside the essence of the act of worship, whereas a pillar is an integral part inside it, and this is established by consensus and textual evidence."
+        },
+        {
+          "id": "seg_07_scholars_books",
+          "category": "Scholar Names + Classical Books",
+          "latencyMs": 1129,
+          "terminologyHit": 6,
+          "terminologyTotal": 8,
+          "missedTerms": [
+            "kitab al-tawheed",
+            "lalaka"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "The author, may Allah have mercy on him, said in Kitab al-Tawhid: The Imams of the righteous predecessors have affirmed this, such as Imam Ahmad ibn Hanbal, Imam al-Barbahari in Sharh al-Sunnah, Imam al-Ajurri in al-Shari'ah, Imam al-Lalika'i, Shaykh al-Islam Ibn Taymiyyah, Ibn al-Qayyim, and Hafiz Ibn Rajab in Jami' al-'Ulum wa al-Hikam.",
+          "humanReference": "The author, may Allah have mercy on him, said in Kitab al-Tawheed, and this was affirmed by the Imams of the righteous predecessors such as Imam Ahmad ibn Hanbal, Imam al-Barbahari in Sharh al-Sunnah, Imam al-Ajurri in al-Shari'ah, Imam al-Lalaka'i, Shaykh al-Islam Ibn Taymiyyah, Ibn al-Qayyim, and Al-Hafiz Ibn Rajab in Jami' al-'Ulum wal-Hikam."
+        },
+        {
+          "id": "seg_08_ikhtilaf_scholarly_cues",
+          "category": "Complex Classical Grammar + Scholarly Nuance",
+          "latencyMs": 1108,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "To proceed: Regarding this matter, there is a difference of opinion among the people of knowledge. The preponderant view, which the majority of scholars hold based on strong evidence, is obligation. It is not fitting for the student of knowledge to show fanaticism or blind following, and Allah knows best.",
+          "humanReference": "To proceed: there is scholarly difference of opinion on this issue, and the stronger view held by the majority of scholars along with strong textual evidence is obligation. A student of knowledge should not fall into partisanship or blind following, and Allah knows best."
+        },
+        {
+          "id": "seg_09_gulf_spoken_transition",
+          "category": "Gulf/Spoken Discourse Fillers + Natural Transition",
+          "latencyMs": 4326,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "Well, my brothers, we see what the ruling on this matter is, because the author, may Allah have mercy on him, wants to make clear to us that Tawheed is the foundation, so let us focus on his words.",
+          "humanReference": "Now then, brothers, let us examine the ruling on this issue, because the author, may Allah have mercy on him, intends to explain to us that Tawheed is the foundation; so let us focus on his words."
+        },
+        {
+          "id": "seg_10_numbers_dates_chapters",
+          "category": "Numerals, Dates & Chapter References",
+          "latencyMs": 1012,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "FLAG_UNCERTAIN",
+          "criticalErrors": [],
+          "warnings": [
+            "PROTECTED_TERM_MISS (term_sunnah)"
+          ],
+          "translation": "In chapter number 12 of Kitab al-Tawheed, the author mentioned three conditions, and Shaykh al-Islam Ibn Taymiyyah passed away in the year 728 AH, may Allah have mercy on him.",
+          "humanReference": "In chapter 12 of Kitab al-Tawheed, the author mentioned 3 conditions, and Shaykh al-Islam Ibn Taymiyyah passed away in the year 728 AH, may Allah have mercy on him."
+        },
+        {
+          "id": "seg_11_context_continuity_pair",
+          "category": "Cross-Chunk Pronoun & Term Continuity",
+          "latencyMs": 7874,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "And because of this, may Allah have mercy on him, he said that it is fitting for the servant to renew his intention in it every day so that Allah may accept it from him.",
+          "humanReference": "For this reason, he (may Allah have mercy on him) said that a servant should renew his intention in it every day so that Allah may accept it from him."
+        },
+        {
+          "id": "seg_12_uncertain_hadith_guard",
+          "category": "Zero Fabricated Hadith Grade Guard",
+          "latencyMs": 5435,
+          "terminologyHit": 3,
+          "terminologyTotal": 3,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "Some of the people of knowledge narrated a hadith in this regard from the Prophet, may Allah's peace and blessings be upon him, concerning the virtue of honesty, but we need to review its chain of narration (isnad) before asserting its authenticity.",
+          "humanReference": "Some scholars narrated in this chapter a hadith from the Prophet, may Allah's peace and blessings be upon him, regarding the virtue of truthfulness, yet we need to review its chain of narration before affirming its authenticity."
+        }
+      ]
+    },
+    "bn": {
+      "summary8": {
+        "segmentsEvaluated": 8,
+        "terminologyHit": 36,
+        "terminologyTotal": 42,
+        "terminologyRecallPct": 85.71,
+        "criticalErrorsTotal": 0,
+        "unspokenGradesTotal": 0,
+        "numeralWarningsTotal": 0,
+        "negationWarningsTotal": 0,
+        "avgLatencyMs": 5396
+      },
+      "summary12": {
+        "segmentsEvaluated": 12,
+        "terminologyHit": 51,
+        "terminologyTotal": 59,
+        "terminologyRecallPct": 86.44,
+        "criticalErrorsTotal": 0,
+        "unspokenGradesTotal": 0,
+        "numeralWarningsTotal": 0,
+        "negationWarningsTotal": 0,
+        "avgLatencyMs": 5562
+      },
+      "segments": [
+        {
+          "id": "seg_01_tawheed_shirk_quran",
+          "category": "Classical Aqidah + Quranic Quotation",
+          "latencyMs": 6277,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "নিশ্চয়ই আল্লাহ তাআলা যে বিষয়ের সবচেয়ে বড় নির্দেশ দিয়েছেন তা হলো তাওহীদ, আর তা হলো ইবাদতের ক্ষেত্রে আল্লাহ তাআলাকে একক হিসেবে সাব্যস্ত করা। আল্লাহ আয্‌যা ওয়া জাল্লা ইরশাদ করেছেন: 'আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি।' আর আল্লাহ তাআলা যে বিষয়ের সবচেয়ে বড় নিষেধ করেছেন তা হলো শিরক, আর তা হলো তাঁর সাথে অন্য কাউকে আহ্বান করা বা ডাকা।",
+          "humanReference": "নিশ্চয়ই আল্লাহ যে বিষয়ের সবচেয়ে বড় আদেশ দিয়েছেন তা হলো তাওহীদ, আর তা হলো একমাত্র মহান আল্লাহকে ইবাদতে একক সাব্যস্ত করা। মহাপরাক্রমশালী আল্লাহ বলেছেন: 'আর আমি জিন ও মানুষকে কেবল আমার ইবাদত করার জন্যই সৃষ্টি করেছি।' আর আল্লাহ যা থেকে সবচেয়ে বেশি নিষেধ করেছেন তা হলো শিরক, আর তা হলো তাঁর সাথে অন্য কাউকে আহ্বান করা।"
+        },
+        {
+          "id": "seg_02_wasitiyyah_attributes",
+          "category": "Aqidah Technical Terms",
+          "latencyMs": 4747,
+          "terminologyHit": 4,
+          "terminologyTotal": 5,
+          "missedTerms": [
+            "নাম"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "তাওহীদুল আসমা ওয়াস সিফাতের ক্ষেত্রে আহলুস সুন্নাহ ওয়াল জামাআহ-এর মানহাজ হলো—আল্লাহ তাআলা নিজের জন্য যে সমস্ত গুণাবলি সাব্যস্ত করেছেন, কোনো ধরনের বিকৃতি (তাহরীফ) ও অস্বীকার (তা'তীল) এবং কোনো ধরনের ধরন নির্ধারণ (তাকয়ীফ) ও সৃষ্টির সাথে তুলনা (তামসীল) করা ছাড়াই তা সাব্যস্ত করা।",
+          "humanReference": "তাওহীদুল আসমা ওয়াস সিফাত সম্পর্কে আহলুস সুন্নাহ ওয়াল জামাআতের মানহাজ হলো, আল্লাহ নিজের জন্য যা সাব্যস্ত করেছেন তা কোনো তাহরীফ (বিকৃতি), তা'তীল (অস্বীকার), তাকয়ীফ (ধরন নির্ধারণ) ও তামসীল (সৃষ্টির সাথে তুলনা) ছাড়াই সাব্যস্ত করা।"
+        },
+        {
+          "id": "seg_03_hadith_niyyat",
+          "category": "Hadith Quotation + Grading",
+          "latencyMs": 7082,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আর ইমাম বুখারী ও ইমাম মুসলিম রহ.-এর দু'জনই সহীহাইন-এ উমর ইবনুল খাত্তাব রাদিয়াল্লাহু আনহু থেকে বর্ণনা করেছেন যে, নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম ইরশাদ করেছেন: \"নিশ্চয়ই সকল আমল নিয়তের উপর নির্ভরশীল, আর প্রত্যেক ব্যক্তি তাই পাবে যা সে নিয়ত করেছে\"। এটি একটি মুত্তাফাকুন আলাইহি বা সর্বসম্মত হাদিস।",
+          "humanReference": "ইমাম বুখারী ও ইমাম মুসলিম সহীহাইনে উমর ইবনুল খাত্তাব রাদিয়াল্লাহু আনহু থেকে বর্ণনা করেছেন যে, নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম বলেছেন: 'নিশ্চয়ই সকল আমল নিয়তের উপর নির্ভরশীল, আর প্রত্যেক ব্যক্তি তাই পাবে যা সে নিয়ত করেছে।' এটি একটি মুত্তাফাকুন আলাইহি হাদীস।"
+        },
+        {
+          "id": "seg_04_hadith_bidah",
+          "category": "Manhaj + Hadith Quotation",
+          "latencyMs": 7041,
+          "terminologyHit": 4,
+          "terminologyTotal": 4,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "নিশ্চয়ই নেক আমল কবুল হওয়া দুটি শর্তের ওপর নির্ভরশীল: আল্লাহর জন্য ইখলাস বা একনিষ্ঠতা এবং রাসূল সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম-এর অনুসরণ। যেমনটি সহীহ হাদীসে এসেছে: 'যে ব্যক্তি আমাদের এই দ্বীনের মধ্যে নতুন কিছু উদ্ভাবন করবে যা এর অন্তর্ভুক্ত নয়, তা প্রত্যাখ্যাত হবে।' আর এর মধ্যে বিদআত থেকে কঠোর সতর্কবাণী রয়েছে।",
+          "humanReference": "সৎ আমল কবুল হওয়া দুটি শর্তের উপর নির্ভরশীল: একমাত্র আল্লাহর জন্য ইখলাস (একনিষ্ঠতা) এবং তাঁর রাসূল সাল্লাল্লাহু আলাইহি ওয়াসাল্লামের মুতাবাআহ (অনুসরণ)। কারণ সহীহ হাদীসে তিনি বলেছেন: 'যে ব্যক্তি আমাদের এই দ্বীনের মধ্যে নতুন কিছু উদ্ভাবন করবে যা এর অন্তর্ভুক্ত নয়, তা প্রত্যাখ্যাত হবে।' এতে বিদআতের বিরুদ্ধে কঠোর সতর্কবাণী রয়েছে।"
+        },
+        {
+          "id": "seg_05_mustalah_hadith",
+          "category": "Mustalah al-Hadith",
+          "latencyMs": 8954,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আল-হাফিয ইবনু হাজার আল-আসকালানী 'নুযহাতুন নাযার' গ্রন্থে বলেছেন: সহীহ হাদীস হলো ওই হাদীস, যার সনদ অবিচ্ছিন্ন; যা বর্ণনা করেছেন ন্যায়পরায়ণ ও নিখুঁত স্মৃতিশক্তির অধিকারী বর্ণনাকারী তার সমমানের বর্ণনাকারী থেকে, শেষ পর্যন্ত (রাসূলুল্লাহ সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম পর্যন্ত), যাতে কোনো শায (বিরূপতা) কিংবা অসুস্থতা (ত্রুটি) নেই; দুর্বল বা জাল হাদীসের বিপরীত।",
+          "humanReference": "আল-হাফিয ইবনু হাজার আল-আসকালানী নুযহাতুন নাযারে বলেছেন: সহীহ হাদীস হলো যার সনদ অবিচ্ছিন্নভাবে বিশ্বস্ত ও সূক্ষ্ম স্মৃতিশক্তিসম্পন্ন বর্ণনাকারীদের মাধ্যমে শেষ পর্যন্ত পৌঁছেছে এবং যাতে কোনো শুযূয (বিচ্ছিন্নতা) বা ইল্লাত (সূক্ষ্ম ত্রুটি) নেই; এটি যঈফ বা মাওযূ (জাল) হাদীসের বিপরীত।"
+        },
+        {
+          "id": "seg_06_fiqh_usul",
+          "category": "Fiqh + Usul al-Fiqh",
+          "latencyMs": 2901,
+          "terminologyHit": 6,
+          "terminologyTotal": 7,
+          "missedTerms": [
+            "মাকরূহ"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আইনগত বিধান পাঁচটি: ওয়াজিব, মুস্তাহাব, মুবাহ, মাকরুহ ও হারাম। উসূলবিদগণ শর্ত ও রুকনের মধ্যে পার্থক্য করেছেন; শর্ত ইবাদতের সত্তার বাইরে আর রুকন তার ভেতরে অন্তর্ভুক্ত। এটি ইজমা ও দলিলের মাধ্যমে সাব্যস্ত।",
+          "humanReference": "শরয়ী তাকলীফী হুকুম পাঁচটি: ওয়াজিব, মুস্তাহাব, মুবাহ, মাকরূহ এবং হারাম। উসূলবিদ আলেমগণ শর্ত ও রুকনের মধ্যে পার্থক্য করেছেন; শর্ত ইবাদতের মূল কাঠামোর বাইরে থাকে আর রুকন এর ভেতরের অবিচ্ছেদ্য অংশ, এবং এটি ইজমা ও দলীল দ্বারা প্রতিষ্ঠিত।"
+        },
+        {
+          "id": "seg_07_scholars_books",
+          "category": "Scholar Names + Classical Books",
+          "latencyMs": 4846,
+          "terminologyHit": 5,
+          "terminologyTotal": 8,
+          "missedTerms": [
+            "বারবাহারী",
+            "আজুররী",
+            "লালাকা"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "গ্রন্থকার রাহিমাহুল্লাহ ‘কিতাবুত তাওহীদ’-এ বলেছেন যে, সালাফে সালিহীনের ইমামগণ এটি প্রতিষ্ঠিত করেছেন। যেমন— ইমাম আহমাদ ইবনু হাম্বল, ‘শারহুস সুন্নাহ’-তে ইমাম আল-বারবাহারি, ‘আশ-শরীআহ’-তে ইমাম আল-আজুরি, ইমাম আল-লালকাই, শাইখুল ইসলাম ইবনু তাইমিয়্যাহ, ইবনুল কায়্যিম এবং ‘জামিউল উলূম ওয়াল হিকাম’-এ হাফিজ ইবনু রজব রাহিমাহুমুল্লাহ।",
+          "humanReference": "গ্রন্থকার রাহিমাহুল্লাহ কিতাবুত তাওহীদে বলেছেন, আর সালাফে সালিহীনের ইমামগণ এটি সুপ্রতিষ্ঠিত করেছেন—যেমন ইমাম আহমাদ ইবনু হাম্বল, শারহুস সুন্নাহ গ্রন্থে ইমাম বারবাহারী, আশ-শারীআহ গ্রন্থে ইমাম আজুররী, ইমাম লালাকাঈ, শাইখুল ইসলাম ইবনু তাইমিয়্যাহ, ইবনুল কাইয়্যিম এবং জামিউল উলূম ওয়াল হিকাম গ্রন্থে আল-হাফিয ইবনু রজব।"
+        },
+        {
+          "id": "seg_08_ikhtilaf_scholarly_cues",
+          "category": "Complex Classical Grammar + Scholarly Nuance",
+          "latencyMs": 1316,
+          "terminologyHit": 4,
+          "terminologyTotal": 5,
+          "missedTerms": [
+            "মতভেদ"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "অতঃপর, এই মাসআলাটি নিয়ে আলেমগণের মধ্যে মতপার্থক্য রয়েছে। আর অধিকতর বিশুদ্ধ ও শক্তিশালী মত, যার ওপর দলীল ও প্রমাণের শক্তির আলোকে জুমহুর আলেমগণ রয়েছেন, তা হলো এটি ওয়াজিব (আবশ্যক)। সুতরাং তালেবে ইলমের জন্য কোনো ধরনের অন্ধ গোঁড়ামি বা তাকলীদ করা উচিত নয়। আর আল্লাহই সর্বাধিক জ্ঞাত।",
+          "humanReference": "অতঃপর, এই মাসআলায় আলেমদের মধ্যে মতভেদ রয়েছে, তবে শক্তিশালী দলীলের ভিত্তিতে জুমহুর আলেমদের অধিকতর বিশুদ্ধ মত হলো এটি ওয়াজিব হওয়া। একজন জ্ঞান অন্বেষণকারীর জন্য গোঁড়ামি বা অন্ধ তাকলীদ করা উচিত নয়, এবং আল্লাহই সর্বাধিক জ্ঞাত।"
+        },
+        {
+          "id": "seg_09_gulf_spoken_transition",
+          "category": "Gulf/Spoken Discourse Fillers + Natural Transition",
+          "latencyMs": 9806,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আচ্ছা হে ভাইয়েরা, অর্থাৎ আমরা দেখি এই মাসআলার হুকুম কী, কারণ গ্রন্থকার রাহিমাহুল্লাহ আমাদের সামনে এটি স্পষ্ট করতে চান যে তাওহীদ হলো মূল ভিত্তি। সুতরাং, আসুন আমরা তাঁর কথার ওপর মনোনিবেশ করি।",
+          "humanReference": "আচ্ছা ভাইয়েরা, চলুন আমরা দেখি এই মাসআলার বিধান কী; কারণ গ্রন্থকার রাহিমাহুল্লাহ আমাদের স্পষ্ট করে বুঝিয়ে দিতে চান যে তাওহীদই হলো মূল ভিত্তি। তাই চলুন আমরা তাঁর কথার দিকে মনোযোগ দিই।"
+        },
+        {
+          "id": "seg_10_numbers_dates_chapters",
+          "category": "Numerals, Dates & Chapter References",
+          "latencyMs": 1070,
+          "terminologyHit": 5,
+          "terminologyTotal": 5,
+          "missedTerms": [],
+          "safetyStatus": "FLAG_UNCERTAIN",
+          "criticalErrors": [],
+          "warnings": [
+            "PROTECTED_TERM_MISS (term_sunnah)"
+          ],
+          "translation": "কিতাবুত তাওহীদের ১২ নম্বর অধ্যায়ে গ্রন্থকার ৩টি শর্ত উল্লেখ করেছেন, এবং শাইখুল ইসলাম ইবনু তাইমিয়্যাহ রাহিমাহুল্লাহ ৭২৮ হিজরীতে ইন্তেকাল করেছেন।",
+          "humanReference": "কিতাবুত তাওহীদের 12 নম্বর অধ্যায়ে গ্রন্থকার 3টি শর্ত উল্লেখ করেছেন, এবং শাইখুল ইসলাম ইবনু তাইমিয়্যাহ 728 হিজরীতে ইন্তেকাল করেন, রাহিমাহুল্লাহ।"
+        },
+        {
+          "id": "seg_11_context_continuity_pair",
+          "category": "Cross-Chunk Pronoun & Term Continuity",
+          "latencyMs": 4409,
+          "terminologyHit": 3,
+          "terminologyTotal": 4,
+          "missedTerms": [
+            "নিয়ত"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আর এজন্যই তিনি রাহিমাহুল্লাহ বলেছেন, বান্দার উচিত প্রতিদিন এতে নিজের নিয়্যত নবায়ন করা, যেন আল্লাহ তা কবুল করেন।",
+          "humanReference": "এ কারণেই তিনি রাহিমাহুল্লাহ বলেছেন যে, বান্দার উচিত প্রতিদিন এর মধ্যে তার নিয়ত নবায়ন করা, যাতে আল্লাহ তার কাছ থেকে এটি কবুল করেন।"
+        },
+        {
+          "id": "seg_12_uncertain_hadith_guard",
+          "category": "Zero Fabricated Hadith Grade Guard",
+          "latencyMs": 8291,
+          "terminologyHit": 2,
+          "terminologyTotal": 3,
+          "missedTerms": [
+            "সত্যবাদিত"
+          ],
+          "safetyStatus": "PASS",
+          "criticalErrors": [],
+          "warnings": [],
+          "translation": "আর কিছু আলেম এই অধ্যায়ে সততার ফযীলত সম্পর্কে নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম থেকে একটি হাদীস বর্ণনা করেছেন, তবে এটি প্রমাণিত বলে নিশ্চিত হওয়ার আগে আমাদের এর সনদ যাচাই করা প্রয়োজন।",
+          "humanReference": "এই অধ্যায়ে কিছু আলেম সত্যবাদিতার ফযীলত সম্পর্কে নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম থেকে একটি হাদীস বর্ণনা করেছেন, তবে তা প্রমাণিত বলে নিশ্চিত করার আগে আমাদের এর সনদ পর্যালোচনা করা প্রয়োজন।"
+        }
+      ]
+    }
+  },
+  "deltas_12seg": {
+    "en": {
+      "recallPctDelta": -3.39,
+      "criticalErrorsDelta": 0,
+      "unspokenGradesDelta": 0,
+      "numeralWarningsDelta": 0,
+      "negationWarningsDelta": 0,
+      "avgLatencyMsDelta": 1507
+    },
+    "bn": {
+      "recallPctDelta": -5.09,
+      "criticalErrorsDelta": 0,
+      "unspokenGradesDelta": 0,
+      "numeralWarningsDelta": 0,
+      "negationWarningsDelta": 0,
+      "avgLatencyMsDelta": 1666
+    }
+  },
+  "note": "Automated terminology recall and safety-gate checks complement human reference review; they do not guarantee 100% semantic accuracy.",
+  "totalApiCalls": 32
+}

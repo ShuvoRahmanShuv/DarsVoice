@@ -6,6 +6,7 @@
  */
 
 import { normalizeArabic } from './kb-retriever.mjs';
+import { extractSpokenNumbers, extractNumberValueSet } from './text-continuity.mjs';
 
 const ARABIC_SCRIPT_RE = /[\u0600-\u06FF]/;
 const VERSE_NUM_RE = /\b\d{1,3}:\d{1,3}\b/g;
@@ -172,9 +173,72 @@ export function evaluateSegmentSafety({ arabic = '', translation = '', targetLan
     }
   }
 
+  // 3b. Unspoken Hadith grade check (never fabricate authentic/sahih/hasan/da'if/weak grades!)
+  const hadithMentioned =
+    normAr.includes('حديث') ||
+    normAr.includes('رواه') ||
+    normAr.includes('روي') ||
+    normAr.includes('عن النبي') ||
+    normAr.includes('قال رسول الله');
+  if (hadithMentioned) {
+    const GRADE_GUARDS = [
+      {
+        id: 'grade_sahih',
+        ar: ['صحيح', 'الصحيح', 'صحيحين', 'متفق عليه', 'صححه'],
+        en: [/\bsahih\b/i, /\bauthentic\b/i],
+        bn: ['সহীহ', 'সহিহ', 'বিশুদ্ধ হাদীস'],
+      },
+      {
+        id: 'grade_hasan',
+        ar: ['حسن', 'حسنه', 'اسناده حسن'],
+        en: [/\bhasan\b/i],
+        bn: ['হাসান হাদীস', 'হাদীসটি হাসান'],
+      },
+      {
+        id: 'grade_daif',
+        ar: ['ضعيف', 'ضعفه', 'واهي'],
+        en: [/\bda'?if\b/i, /\bweak hadith\b/i],
+        bn: ['যঈফ', 'জঈফ', 'দুর্বল হাদীস'],
+      },
+      {
+        id: 'grade_mawdu',
+        ar: ['موضوع', 'مكذوب', 'باطل'],
+        en: [/\bmawdu'?\b/i, /\bfabricated hadith\b/i],
+        bn: ['মাওযূ', 'জাল হাদীস'],
+      },
+    ];
+    for (const gg of GRADE_GUARDS) {
+      const spokenInAr = gg.ar.some((v) => normAr.includes(normalizeArabic(v)));
+      if (spokenInAr) continue;
+      const inserted =
+        targetLanguage === 'bn'
+          ? gg.bn.some((tok) => lowOut.includes(nfcLower(tok)))
+          : gg.en.some((re) => re.test(translation));
+      if (inserted) {
+        criticalErrors.push(`UNSPOKEN_GRADE_INSERTED (${gg.id})`);
+      }
+    }
+  }
+
+  // 3c. Spoken numeral / Hijri date / chapter drift check
+  const srcDigits = extractSpokenNumbers(arabic).filter((n) => !n.includes(':'));
+  if (srcDigits.length > 0) {
+    const outValues = extractNumberValueSet(translation);
+    const missing = srcDigits.filter((d) => !outValues.has(d));
+    if (missing.length > 0) {
+      warnings.push(`NUMERAL_DRIFT_RISK (missing: ${missing.join(', ')})`);
+    }
+  }
+
   // 4. Protected terminology check
   for (const term of PROTECTED_ISLAMIC_TERMS) {
-    const present = term.arabicVariants.some((v) => normAr.includes(normalizeArabic(v)));
+    let present = term.arabicVariants.some((v) => normAr.includes(normalizeArabic(v)));
+    if (present && term.id === 'term_sunnah') {
+      const hasAlSunnah = normAr.includes(normalizeArabic('السنة'));
+      const nonYearBareSunnah =
+        /(?:^|\s)سنه\s+(?!(?:\d|[٠-٩]|هجر|للهجر))/.test(normAr) || /(?:^|\s)سنه$/.test(normAr);
+      present = hasAlSunnah || nonYearBareSunnah;
+    }
     if (!present) continue;
     const okList = targetLanguage === 'bn' ? term.acceptableBn : term.acceptableEn;
     const badList = targetLanguage === 'bn' ? term.forbiddenBn : term.forbiddenEn;

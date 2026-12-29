@@ -430,6 +430,49 @@ const PROTECTED_TERMS = [
   { id: 'term_salaf', ar: ['السلف'], en: ['salaf', 'predecessors'], bn: ['সালাফ', 'পূর্বসূরী'], badEn: [], badBn: [] },
 ];
 
+const EASTERN_BN_DIGIT_MAP = {
+  '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+  '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+  '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+};
+
+function normDigits(s) {
+  return String(s || '').replace(/[٠-٩۰-۹০-৯]/g, (c) => EASTERN_BN_DIGIT_MAP[c] || c);
+}
+
+function dedupBoundaryOverlap(prevText, currText, minWords = 2, maxWords = 8) {
+  const prevRaw = String(prevText || '').trim();
+  const currRaw = String(currText || '').trim();
+  if (!prevRaw || !currRaw) return { text: currRaw, overlapWordsRemoved: 0 };
+  const normTok = (t) => normDigits(t).normalize('NFC').toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const pToks = prevRaw.split(/\s+/).map(normTok).filter(Boolean);
+  const cOrig = currRaw.split(/\s+/).filter(Boolean);
+  const cToks = cOrig.map(normTok);
+  for (let k = Math.min(maxWords, pToks.length, cToks.length); k >= minWords; k -= 1) {
+    let ok = true;
+    for (let i = 0; i < k; i += 1) {
+      if (!pToks[pToks.length - k + i] || pToks[pToks.length - k + i] !== cToks[i]) { ok = false; break; }
+    }
+    if (ok) {
+      const rem = cOrig.slice(k).join(' ').replace(/^[,;:—–\-।]+\s*/, '').trim();
+      if (rem.length > 0) return { text: rem, overlapWordsRemoved: k };
+    }
+  }
+  return { text: currRaw, overlapWordsRemoved: 0 };
+}
+
+function extractNumTokens(s) {
+  const vals = new Set(normDigits(s).match(/\b\d+(?::\d+)?\b/g) || []);
+  const low = normDigits(s).normalize('NFC').toLowerCase();
+  const pairs = [
+    ['one', '1'], ['two', '2'], ['three', '3'], ['four', '4'], ['five', '5'], ['ten', '10'], ['twelve', '12'],
+    ['এক', '1'], ['দুই', '2'], ['তিন', '3'], ['চার', '4'], ['পাঁচ', '5'], ['বারো', '12'],
+    ['واحد', '1'], ['اثنان', '2'], ['ثلاث', '3'], ['اربع', '4'], ['خمس', '5'], ['اثنا عشر', '12'],
+  ];
+  for (const [w, v] of pairs) if (low.includes(w)) vals.add(v);
+  return vals;
+}
+
 const NEG_GUARDS = [
   { id: 'neg_la_sharik', ar: ['لا شريك له', 'لا شريك'], en: ['no partner', 'without partner', 'no partners'], bn: ['কোনো শরীক নেই', 'শরীক নেই', 'অংশীদার নেই'] },
   { id: 'neg_tahrif_tatil', ar: ['من غير تحريف', 'ولا تعطيل', 'من غير تكييف', 'ولا تمثيل'], en: ['without', 'neither', 'nor'], bn: ['ছাড়া', 'ব্যতীত', 'কোনো', 'নেই', 'ছাড়াই'] },
@@ -452,8 +495,34 @@ function evaluateSafety(arabic, translation, lang) {
   for (const r of new Set(translation.match(VERSE_NUM_RE) || [])) {
     if (!srcRefs.has(r)) criticalErrors.push(`UNSPOKEN_CITATION_INSERTED (${r})`);
   }
+  const hasHadithCue = normAr.includes('حديث') || normAr.includes('رواه') || normAr.includes('روي') || normAr.includes('عن النبي') || normAr.includes('قال رسول الله');
+  if (hasHadithCue) {
+    const gradeGuards = [
+      { id: 'grade_sahih', ar: ['صحيح', 'الصحيح', 'صحيحين', 'متفق عليه', 'صححه'], en: [/\bsahih\b/i, /\bauthentic\b/i], bn: ['সহীহ', 'সহিহ', 'বিশুদ্ধ হাদীস'] },
+      { id: 'grade_hasan', ar: ['حسن', 'حسنه', 'اسناده حسن'], en: [/\bhasan\b/i], bn: ['হাসান হাদীস', 'হাদীসটি হাসান'] },
+      { id: 'grade_daif', ar: ['ضعيف', 'ضعفه', 'واهي'], en: [/\bda'?if\b/i, /\bweak hadith\b/i], bn: ['যঈফ', 'জঈফ', 'দুর্বল হাদীস'] },
+      { id: 'grade_mawdu', ar: ['موضوع', 'مكذوب', 'باطل'], en: [/\bmawdu'?\b/i, /\bfabricated hadith\b/i], bn: ['মাওযূ', 'জাল হাদীস'] },
+    ];
+    for (const gg of gradeGuards) {
+      if (gg.ar.some((v) => normAr.includes(normalizeArabic(v)))) continue;
+      const hit = lang === 'bn' ? gg.bn.some((t) => lowOut.includes(t.normalize('NFC').toLowerCase())) : gg.en.some((re) => re.test(translation));
+      if (hit) criticalErrors.push(`UNSPOKEN_GRADE_INSERTED (${gg.id})`);
+    }
+  }
+  const srcNums = [...new Set(normDigits(arabic).match(/\b\d+(?::\d+)?\b/g) || [])].filter((n) => !n.includes(':'));
+  if (srcNums.length > 0) {
+    const outVals = extractNumTokens(translation);
+    const missingNums = srcNums.filter((d) => !outVals.has(d));
+    if (missingNums.length > 0) warnings.push(`NUMERAL_DRIFT_RISK (missing: ${missingNums.join(', ')})`);
+  }
   for (const t of PROTECTED_TERMS) {
-    if (!t.ar.some((v) => normAr.includes(normalizeArabic(v)))) continue;
+    let matchedTerm = t.ar.some((v) => normAr.includes(normalizeArabic(v)));
+    if (matchedTerm && t.id === 'term_sunnah') {
+      const hasAlSunnah = normAr.includes(normalizeArabic('السنة'));
+      const nonYearBareSunnah = /(?:^|\s)سنه\s+(?!(?:\d|[٠-٩]|هجر|للهجر))/.test(normAr) || /(?:^|\s)سنه$/.test(normAr);
+      matchedTerm = hasAlSunnah || nonYearBareSunnah;
+    }
+    if (!matchedTerm) continue;
     const ok = (lang === 'bn' ? t.bn : t.en).some((x) => lowOut.includes(x.normalize('NFC').toLowerCase()));
     const bad = (lang === 'bn' ? t.badBn : t.badEn).filter((x) => lowOut.includes(x.normalize('NFC').toLowerCase()));
     if (bad.length > 0 && (!ok || t.id === 'term_wujub' || t.id === 'term_ibadah' || t.id === 'term_rukn')) {
@@ -500,6 +569,7 @@ function isAllowedOrigin(origin, env) {
   if (!origin) return true;
   if (origin === env.PRODUCTION_ORIGIN) return true;
   if (origin === 'http://127.0.0.1:3000' || origin === 'http://localhost:3000') return true;
+  if (origin === 'http://tauri.localhost' || origin === 'https://tauri.localhost' || origin === 'tauri://localhost') return true;
   if (origin.startsWith('chrome-extension://') || origin.startsWith('extension://')) return true;
   const slug = String(env.PAGES_PROJECT_SLUG || 'darsvoice').replace(/[^a-z0-9-]/gi, '');
   return new RegExp(`^https:\\/\\/[a-z0-9-]+\\.${slug}\\.pages\\.dev$`, 'i').test(origin);
@@ -621,8 +691,8 @@ function formatQuota(row, env) {
 function buildInstruction(targetLang, sourceBook) {
   const base =
     targetLang === 'bn'
-      ? 'এই সরাসরি ক্লাসিক্যাল আরবি ইসলামি দারস (বক্তব্য) স্পষ্ট, মার্জিত ও প্রমিত বাংলায় বিশ্বস্তভাবে অনুবাদ করুন। শুধুমাত্র একজন তাৎক্ষণিক দোভাষীর মতো আলেমের কথা অনুবাদ করুন; নিজের কোনো ব্যাখ্যা বা মন্তব্য যোগ করবেন না। ইসলামি পরিভাষা ধারাবাহিকভাবে ব্যবহার করুন: আল্লাহ, তাওহীদ, শিরক, সুন্নাহ, বিদআত, আকীদা, ফিকহ, হাদীস, সহীহ, যঈফ, তাকওয়া, ঈমান, ইহসান, সালাফ এবং তাফসীর। কুরআনের আয়াত ও হাদীস শ্রদ্ধার সাথে ও নির্ভুলভাবে অনুবাদ করুন; কোনো সূত্র বানিয়ে বলবেন না। বক্তা থামলে বা অস্পষ্ট হলে নীরব থাকুন।'
-      : 'Translate this live classical Arabic Islamic lecture (dars) faithfully into clear, dignified, formal English. Act strictly as a simultaneous interpreter without adding personal commentary or extra explanations. Use accurate Islamic terminology consistently: Allah, Tawheed, Shirk, Sunnah, Bid\'ah, Aqidah, Fiqh, Hadith, Sahih, Da\'if, Taqwa, Iman, Ihsan, Salaf, and Tafsir. Render Quranic verses and Hadith faithfully without fabricating words or references. If the speaker pauses or audio is unclear, remain silent rather than inventing phrases.';
+      ? 'এই সরাসরি ক্লাসিক্যাল আরবি ইসলামি দারস (বক্তব্য) স্পষ্ট, মার্জিত ও প্রমিত বাংলাদেশি বাংলায় (স্বাভাবিক SOV বাক্যগঠনে) বিশ্বস্তভাবে অনুবাদ করুন। শুধুমাত্র একজন তাৎক্ষণিক দোভাষীর মতো আলেমের কথা অনুবাদ করুন; নিজের কোনো ব্যাখ্যা বা মন্তব্য যোগ করবেন না। ইসলামি পরিভাষা ধারাবাহিকভাবে ব্যবহার করুন: আল্লাহ, তাওহীদ, শিরক, সুন্নাহ, বিদআত, আকীদা, ফিকহ, হাদীস, সহীহ, হাসান, যঈফ, তাকওয়া, ঈমান, ইহসান, সালাফ এবং তাফসীর; ইবাদতের অর্থে "পূজা" বা ওয়াজিবের অর্থে "অপরাধ" কখনো বলবেন না। বক্তা না বললে সূরা-আয়াত নম্বর বা হাদীসের মান বানিয়ে বলবেন না। সকল সংখ্যা, তারিখ ও অধ্যায় নম্বর এবং কথ্য সংযোগশব্দ (يعني, طيب, هذي, وش, نشوف) স্বাভাবিকভাবে রক্ষা করুন। বক্তা থামলে বা অস্পষ্ট হলে নীরব থাকুন।'
+      : 'Translate this live classical Arabic Islamic lecture (dars) faithfully into clear, dignified, formal English. Act strictly as a simultaneous interpreter without adding personal commentary or extra explanations. Use accurate Islamic terminology consistently: Allah, Tawheed, Shirk, Sunnah, Bid\'ah, Aqidah, Fiqh, Hadith, Sahih, Da\'if, Taqwa, Iman, Ihsan, Salaf, and Tafsir. Never fabricate verse numbers or Hadith grades (sahih/authentic/hasan/weak) unless spoken. Preserve all spoken numbers, dates, and chapter numbers, and smooth spoken Gulf fillers (يعني, طيب, هذي, وش, نشوف) naturally. If the speaker pauses or audio is unclear, remain silent rather than inventing phrases.';
   if (!sourceBook) return base;
   const title = targetLang === 'bn' ? `${sourceBook.bengali_title || sourceBook.english_title} (${sourceBook.arabic_title})` : `${sourceBook.english_title} (${sourceBook.arabic_title})`;
   return targetLang === 'bn'
@@ -787,7 +857,7 @@ export default {
         const csrfToken = await signCsrfToken(env.CSRF_SIGNING_SECRET || 'fallback-dev-only');
         const ledger = await getLedgerRow(env);
         return json({
-          version: '2.1.0-cloud',
+          version: '2.2.0-cloud',
           csrfToken,
           apiKeyConfigured: Boolean(env.GEMINI_API_KEY),
           model: env.GEMINI_TRANSLATE_MODEL || 'gemini-4-live-translate',
@@ -1040,13 +1110,20 @@ export default {
         const kbMs = Math.round(performance.now() - tKb);
 
         const tMt = performance.now();
-        const prev = Array.isArray(body.rollingArabicContext) ? body.rollingArabicContext.slice(-4).join(' | ') : '';
+        const prevAr = Array.isArray(body.rollingArabicContext) ? body.rollingArabicContext.slice(-4).map((s) => String(s || '').trim()).filter(Boolean).join(' | ') : '';
+        const prevTargetList = Array.isArray(body.rollingTargetContext) ? body.rollingTargetContext.slice(-3).map((s) => String(s || '').trim()).filter(Boolean) : [];
+        const prevTarget = prevTargetList.join(' | ');
+        const lastTarget = prevTargetList.length ? prevTargetList[prevTargetList.length - 1] : '';
+        const mtRules = lang === 'bn'
+          ? 'প্রাকৃতিক ও মর্যাদাপূর্ণ বাংলাদেশি বাংলা বাক্যগঠনে (SOV) অনুবাদ করুন। শুধুমাত্র যা বলা হয়েছে তাই অনুবাদ করুন। কথ্য খালিজি সংযোগশব্দ (يعني, طيب, هذي, وش, نشوف) স্বাভাবিকভাবে মসৃণ করুন। বক্তা না বললে আয়াত নম্বর বা হাদীসের মান (সহীহ/হাসান/যঈফ) যুক্ত করবেন না। সকল সংখ্যা, তারিখ ও অধ্যায় নম্বর হুবহু রাখুন। না-বোধক বাক্য এবং পরিভাষা (الوجوب=ওয়াজিব, إسناده=সনদ, العبادة=ইবাদত, التكييف=তাকয়ীফ) রক্ষা করুন।'
+          : 'Restructure classical Arabic VSO/nominal chains into clear, dignified formal English suitable for speech. Translate ONLY what is spoken. Smooth Gulf fillers (يعني, طيب, هذي, وش, نشوف) naturally. Never fabricate verse numbers or Hadith grades (sahih/authentic/hasan/weak) unless spoken. Preserve all spoken numbers, dates, chapter numbers, negations, scholar names, and verified terms (الوجوب=obligation/wajib, إسناده=chain, العبادة=worship, التكييف=specifying how).';
         const mt = await callGeminiFlashJson(
           effectiveKey, modModel,
-          [{ text: `Translate this classical Arabic Islamic lecture excerpt into ${lang === 'bn' ? 'natural, dignified Bangladeshi Bengali (বাংলা)' : 'clear, dignified formal English'}. Translate ONLY what is spoken. Preserve negations, scholar names, and verified terms (الوجوب=obligation/ওয়াজিব, إسناده=chain/সনদ, العبادة=worship/ইবাদত). Never invent verse numbers.\n${prev ? `Previous context (do not re-translate): ${prev}\n` : ''}${srcBook.identified ? `Source Book: ${srcBook.book.english_title}\n` : ''}${kbHints ? `KB Glossary: ${kbHints}\n` : ''}Arabic:\n${arabic}\nReturn strict JSON: {"translation": string, "uncertain": boolean}` }],
-          'Exact classical Arabic Islamic lecture translator. Zero commentary or fabrication.'
+          [{ text: `Translate this classical Arabic Islamic lecture excerpt into ${lang === 'bn' ? 'natural, dignified Bangladeshi Bengali (বাংলা)' : 'clear, dignified formal English'}.\n${mtRules}\n${prevAr ? `Previous Arabic context (do not re-translate): ${prevAr}\n` : ''}${prevTarget ? `Previous ${lang.toUpperCase()} context (for terminology & pronoun consistency only — do not repeat): ${prevTarget}\n` : ''}${srcBook.identified ? `Source Book: ${srcBook.book.english_title}\n` : ''}${kbHints ? `KB Glossary: ${kbHints}\n` : ''}Arabic:\n${arabic}\nReturn strict JSON: {"translation": string, "uncertain": boolean}` }],
+          'Exact classical Arabic Islamic lecture translator. Zero commentary, invented Hadith grades, or fabricated citations.'
         );
-        const translation = String(mt.translation || '').trim();
+        const dedup = dedupBoundaryOverlap(lastTarget, String(mt.translation || '').trim());
+        const translation = dedup.text;
         const mtMs = Math.round(performance.now() - tMt);
 
         const safety = evaluateSafety(arabic, translation, lang);
@@ -1074,6 +1151,7 @@ export default {
           inputRms: rms,
           arabic,
           translation,
+          deduplicated: { overlapWordsRemoved: dedup.overlapWordsRemoved },
           sourceBook: srcBook.identified ? { identified: true, id: srcBook.book.id, domain: srcBook.book.domain, arabicTitle: srcBook.book.arabic_title, englishTitle: srcBook.book.english_title, bengaliTitle: srcBook.book.bengali_title, author: srcBook.book.author_arabic } : { identified: false, book: null },
           kbHits: hits.map((h) => ({ kind: h.kind, id: h.id, score: h.score, arabic: h.entry.arabic || h.entry.arabic_title || '', english: h.entry.english || h.entry.english_title || '', bengali: h.entry.bengali || h.entry.bengali_title || '', source: h.entry.source_reference || '' })),
           safety,

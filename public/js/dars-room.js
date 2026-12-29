@@ -3,6 +3,7 @@ import { PcmPlaybackEngine } from './pcm-playback-engine.js';
 import { GeminiLiveTranslateClient } from './gemini-live-client.js';
 import { ModularStudioTranslateClient } from './modular-live-client.js';
 import { PipelineDiagnostics } from './diagnostics.js';
+import { bytesToBase64 } from './pcm-utils.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -100,6 +101,8 @@ const ui = {
   androidDlgRetryBtn: $('android-dlg-retry-btn'),
   androidDlgTestBtn: $('android-dlg-test-btn'),
   androidDlgCloseBtn: $('android-dlg-close-btn'),
+  openDonateBtn: $('open-donate-btn'),
+  donateDialog: $('donate-dialog'),
   stageJumpDemoBtn: $('stage-jump-demo-btn'),
   activeEngineBadge: $('active-engine-badge'),
   langSegBtns: document.querySelectorAll('[data-lang-btn]'),
@@ -221,8 +224,10 @@ const state = {
 
   // Active capture
   captureActive: false,
-  captureSourceType: null, // 'tab' | 'file' | 'demo-live'
+  captureSourceType: null, // 'tab' | 'file' | 'demo-live' | 'tauri-loopback'
   captureStream: null,
+  tauriUnlistenPcm: null,
+  tauriDesktop: Boolean(typeof window !== 'undefined' && (window.__TAURI_INTERNALS__ || window.__TAURI__)),
   captureCtx: null,
   captureSourceNode: null,
   captureWorkletNode: null,
@@ -547,13 +552,31 @@ const liveClient = new GeminiLiveTranslateClient({
     else if (type === 'reconnect') diagnostics.markReconnect(payload);
   },
   onAudioChunk: ({ base64Data, sampleRate, firstAudioLatencyMs }) => {
+    if (state.tauriDesktop && state.captureSourceType === 'tauri-loopback' && window.__TAURI__?.core?.invoke) {
+      const approxBytes = Math.floor((base64Data.length * 3) / 4);
+      const samples = Math.floor(approxBytes / 2);
+      const durSec = samples / (sampleRate || 24000);
+      window.__TAURI__.core.invoke('push_translated_pcm', {
+        pcmBase64: base64Data,
+        sampleRate: sampleRate || 24000,
+      }).catch(() => {});
+      diagnostics.recordOutputAudio(approxBytes, firstAudioLatencyMs, samples, durSec);
+      ui.outputMeter.value = 62;
+      if (firstAudioLatencyMs !== null) ui.latencyVal.textContent = `${(firstAudioLatencyMs / 1000).toFixed(2)} s`;
+      return;
+    }
     const enq = playback.enqueueBase64Pcm(base64Data, sampleRate);
     if (enq.accepted) {
       diagnostics.recordOutputAudio(enq.bytes, firstAudioLatencyMs, enq.samples, enq.durationSec);
     }
     if (firstAudioLatencyMs !== null) ui.latencyVal.textContent = `${(firstAudioLatencyMs / 1000).toFixed(2)} s`;
   },
-  onInterrupted: () => playback.flush(),
+  onInterrupted: () => {
+    if (state.tauriDesktop && window.__TAURI__?.core?.invoke) {
+      window.__TAURI__.core.invoke('flush_translated_audio').catch(() => {});
+    }
+    playback.flush();
+  },
   onTranscript: ({ source, text, languageCode }) => {
     if (source === 'arabic') {
       state.latestArabicChunk = text;
@@ -585,6 +608,21 @@ const liveClient = new GeminiLiveTranslateClient({
 const modularClient = new ModularStudioTranslateClient({
   translateChunk: (payload) =>
     apiJson('/api/modular/translate-chunk', { method: 'POST', body: JSON.stringify(payload) }),
+  onExternalWavPlayback: async (wavBytes) => {
+    if (!state.tauriDesktop || state.captureSourceType !== 'tauri-loopback' || !window.__TAURI__?.core?.invoke) {
+      return null;
+    }
+    if (wavBytes.byteLength <= 44) return null;
+    const view = new DataView(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
+    const sampleRate = view.getUint32(24, true) || 24000;
+    const pcm = wavBytes.subarray(44);
+    await window.__TAURI__.core.invoke('push_translated_pcm', {
+      pcmBase64: bytesToBase64(pcm),
+      sampleRate,
+    });
+    const samples = Math.floor(pcm.byteLength / 2);
+    return { samples, durationSec: samples / sampleRate };
+  },
   onDiagnostic: (type, payload) => {
     if (type === 'audio_context') diagnostics.markAudioContextState(payload);
     else if (type === 'api_accepted') diagnostics.markApiAccepted(payload);
@@ -670,7 +708,16 @@ function syncActiveEngineBanner() {
 
 function updateTransportButtons() {
   const active = state.sessionDesired || state.captureActive;
-  ui.startStopBtn.textContent = active ? 'Stop Translation' : '2. Start Translation (Select Tab Audio)';
+  const isAndroidUa = /Android/i.test(navigator.userAgent);
+  if (active) {
+    ui.startStopBtn.textContent = 'Stop Translation';
+  } else if (isAndroidUa && !state.tauriDesktop) {
+    ui.startStopBtn.textContent = 'Open & Translate in App →';
+  } else if (state.tauriDesktop) {
+    ui.startStopBtn.textContent = 'Translate Lecture';
+  } else {
+    ui.startStopBtn.textContent = 'Translate Lecture';
+  }
   ui.startStopBtn.dataset.active = active ? 'true' : 'false';
   ui.startStopBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
   ui.pauseResumeBtn.disabled = !active;
@@ -901,6 +948,13 @@ async function setupCaptureGraph(mediaStream, sourceType, trackLabel, suppressLo
 }
 
 async function teardownCaptureGraph() {
+  if (state.tauriUnlistenPcm) {
+    try { state.tauriUnlistenPcm(); } catch {}
+    state.tauriUnlistenPcm = null;
+  }
+  if (state.captureSourceType === 'tauri-loopback' && window.__TAURI__?.core?.invoke) {
+    try { await window.__TAURI__.core.invoke('stop_process_loopback_capture'); } catch {}
+  }
   if (state.liveDemoAudioEl) {
     state.liveDemoAudioEl.pause();
     state.liveDemoAudioEl.onended = null;
@@ -949,9 +1003,87 @@ async function startActiveEngineSession(lectureTitle) {
   }
 }
 
+async function startTauriNativeTranslation() {
+  clearError();
+  diagnostics.reset();
+  if (!state.apiKeyConfigured && !ui.userGeminiKeyInput?.value?.trim()) {
+    showError('GEMINI_API_KEY is not configured. Open Settings to paste your free Gemini API key (memory only) or test the bundled demos.');
+    return;
+  }
+  const core = window.__TAURI__?.core;
+  const evApi = window.__TAURI__?.event;
+  if (!core?.invoke || !evApi?.listen) {
+    showError('Desktop native audio bridge is initializing. Please wait a second and try again.');
+    return;
+  }
+  playback.unlockSync();
+  playback.setVolume(Number(ui.transVolumeSlider.value) / 100);
+  playback.setMuted(state.translatedMuted);
+  playback.setPlaybackRate(Number(ui.speedSlider.value) / 100);
+  playback.resetSessionMetrics();
+  modularClient.unlockSync();
+  modularClient.setVolume(Number(ui.transVolumeSlider.value) / 100);
+  modularClient.setMuted(state.translatedMuted);
+
+  try {
+    state.tauriUnlistenPcm = await evApi.listen('darsvoice-pcm-frame', (event) => {
+      const payload = event.payload || {};
+      const b64 = payload.pcm16kBase64;
+      const rms = Number(payload.rms) || 0;
+      if (!b64) return;
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      diagnostics.recordInputFrame(bytes.byteLength / 32000, rms);
+      ui.inputMeter.value = Math.min(100, Math.round(rms * 350));
+      if (state.pausedByUser) return;
+      if (state.translationMode === 'modular-studio') modularClient.pushPcm16kChunk(bytes, rms);
+      else if (liveClient.state === 'live') liveClient.sendPcm16kChunk(bytes, rms);
+    });
+
+    await core.invoke('start_process_loopback_capture');
+    diagnostics.markCaptureStarted({
+      mode: state.translationMode,
+      trackLabel: 'Windows 11 Process-Loopback (WebView2 isolated)',
+      sampleRate: 16000,
+      suppressLocalAudioPlayback: false,
+    });
+    state.captureActive = true;
+    state.captureSourceType = 'tauri-loopback';
+    state.sessionDesired = true;
+    state.pausedByUser = false;
+    state.pausedByPlayer = false;
+    state.sessionStartedAtMs = Date.now();
+    updateTransportButtons();
+    await startActiveEngineSession(state.loadedTitle || 'Desktop Lecture');
+  } catch (err) {
+    if (state.tauriUnlistenPcm) { try { state.tauriUnlistenPcm(); } catch {} state.tauriUnlistenPcm = null; }
+    showError(`Desktop audio capture failed: ${err?.message || err}`);
+    setConnectionUi('error', 'Desktop capture error');
+  }
+}
+
 async function startTabCaptureAndTranslate() {
   clearError();
   diagnostics.reset();
+
+  // Android browser / PWA NEVER hits desktop capture dead end — hand straight to native app!
+  if (/Android/i.test(navigator.userAgent) && !state.tauriDesktop) {
+    window.__darsvoiceSyncAndroidHandoff?.();
+    const href = ui.androidOpenAppBtn?.href;
+    if (href) {
+      window.location.href = href;
+    } else if (typeof ui.androidInstallDialog?.showModal === 'function') {
+      ui.androidInstallDialog.showModal();
+    }
+    return;
+  }
+
+  // Standalone Windows 11 Tauri desktop app uses native WASAPI Process-Loopback!
+  if (state.tauriDesktop) {
+    await startTauriNativeTranslation();
+    return;
+  }
 
   if (!state.apiKeyConfigured && !ui.userGeminiKeyInput?.value?.trim()) {
     showError('GEMINI_API_KEY is not configured. Open Settings to paste a free personal Gemini API key (in memory only) or use the prerecorded Demo.');
@@ -960,7 +1092,7 @@ async function startTabCaptureAndTranslate() {
 
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
     if (ui.captureCompatNote) ui.captureCompatNote.hidden = false;
-    const msg = 'This browser does not support getDisplayMedia() tab audio capture. Open Dars Room in desktop Chrome or Edge, use the extension, or run the real Live Inference Tests below.';
+    const msg = 'Direct tab audio capture is only available in desktop Chrome or Edge. Use our free DarsVoice Desktop/Android app, or run the Live Sample Tests below.';
     diagnostics.markError(msg);
     showError(msg);
     return;
@@ -1734,12 +1866,19 @@ ui.transVolumeSlider.addEventListener('input', () => {
   playback.setMuted(state.translatedMuted);
   modularClient.setVolume(pct / 100);
   modularClient.setMuted(state.translatedMuted);
+  if (state.tauriDesktop && window.__TAURI__?.core?.invoke) {
+    window.__TAURI__.core.invoke('set_playback_volume', { volume: state.translatedMuted ? 0 : pct / 100 }).catch(() => {});
+  }
   if (state.studioAudioEl) state.studioAudioEl.volume = state.translatedMuted ? 0 : pct / 100;
 });
 ui.muteTransBtn?.addEventListener('click', () => {
   state.translatedMuted = !state.translatedMuted;
   playback.setMuted(state.translatedMuted);
   modularClient.setMuted(state.translatedMuted);
+  if (state.tauriDesktop && window.__TAURI__?.core?.invoke) {
+    const vol = Number(ui.transVolumeSlider.value) / 100;
+    window.__TAURI__.core.invoke('set_playback_volume', { volume: state.translatedMuted ? 0 : vol }).catch(() => {});
+  }
   if (state.studioAudioEl) state.studioAudioEl.muted = state.translatedMuted;
   ui.muteTransBtn.textContent = state.translatedMuted ? 'Unmute Voice' : 'Mute Voice';
   ui.muteTransBtn.setAttribute('aria-pressed', state.translatedMuted ? 'true' : 'false');
@@ -1845,6 +1984,8 @@ function tickTelemetry() {
 
 function startLiveWaveformLoop() {
   const freq = new Uint8Array(128);
+  let wavePhase = 0;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const draw = () => {
     const canvas = ui.liveWaveCanvas;
     if (canvas) {
@@ -1856,28 +1997,44 @@ function startLiveWaveformLoop() {
         if (playback.isSpeaking) activeEngine = playback;
         else if (modularClient.isPlaying) activeEngine = modularClient;
 
+        if (!reduced) wavePhase += activeEngine ? 0.085 : 0.032;
+
         if (activeEngine && activeEngine.getFrequencyData(freq)) {
           const destRms = activeEngine.getOutputDestinationRms();
           diagnostics.recordDestinationRms(destRms);
           const pct = Math.min(100, Math.round(destRms * 340));
           ui.outputMeter.value = pct;
           if (ui.miniWaveBar) ui.miniWaveBar.style.width = `${Math.max(8, pct)}%`;
-          const bars = 40;
+          const bars = 44;
           const step = Math.max(1, Math.floor(freq.length / bars));
           const w = width / bars;
           for (let i = 0; i < bars; i++) {
-            const h = Math.max(3, (freq[i * step] / 255) * (height - 8));
-            ctx.fillStyle = i % 5 === 0 ? '#d8b467' : '#1da872';
+            const h = Math.max(4, (freq[i * step] / 255) * (height - 8));
+            ctx.fillStyle = i % 5 === 0 ? '#dfb868' : '#1ec283';
             ctx.fillRect(i * w + 2, (height - h) / 2, Math.max(2, w * 0.56), h);
           }
         } else {
-          if (ui.miniWaveBar) ui.miniWaveBar.style.width = '6%';
-          ctx.strokeStyle = 'rgba(216, 180, 103, 0.28)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(0, height / 2);
-          ctx.lineTo(width, height / 2);
-          ctx.stroke();
+          const busy = ui.connectionBadge?.dataset?.state === 'connecting' || ui.connectionBadge?.dataset?.state === 'buffering';
+          const barPct = busy ? 28 + Math.round(Math.abs(Math.sin(wavePhase)) * 34) : 12 + Math.round(Math.abs(Math.sin(wavePhase * 0.7)) * 10);
+          if (ui.miniWaveBar) ui.miniWaveBar.style.width = `${barPct}%`;
+
+          // Living calm dual-ribbon standby trace (shimmers brighter while connecting)
+          const layers = [
+            { amp: busy ? 12 : 7, freq: 0.022, spd: 1.1, col: busy ? 'rgba(223, 184, 104, 0.78)' : 'rgba(30, 194, 131, 0.52)', lw: 2.0 },
+            { amp: busy ? 9 : 4.5, freq: 0.031, spd: -0.8, col: 'rgba(223, 184, 104, 0.36)', lw: 1.4 },
+          ];
+          for (const l of layers) {
+            ctx.beginPath();
+            for (let x = 0; x <= width; x += 4) {
+              const env = Math.sin((x / width) * Math.PI);
+              const y = height / 2 + Math.sin(x * l.freq + wavePhase * l.spd) * l.amp * env;
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = l.col;
+            ctx.lineWidth = l.lw;
+            ctx.stroke();
+          }
         }
       }
     }
@@ -1992,12 +2149,31 @@ async function bootstrap() {
     if (ev.target === ui.androidInstallDialog) ui.androidInstallDialog.close();
   });
 
-  if (ui.mobileAndroidCard && isMobileViewport) {
+  if (ui.mobileAndroidCard && isMobileViewport && !state.tauriDesktop) {
     ui.mobileAndroidCard.hidden = false;
   }
-  if (ui.desktopCaptureBox && isAndroidBrowser) {
+  if (ui.desktopCaptureBox && (isAndroidBrowser || state.tauriDesktop)) {
     ui.desktopCaptureBox.hidden = true;
   }
+  updateTransportButtons();
+
+  // Studio Sidebar navigation & Voluntary bKash Donate Dialog
+  ui.openDonateBtn?.addEventListener('click', () => {
+    if (typeof ui.donateDialog?.showModal === 'function') ui.donateDialog.showModal();
+  });
+  document.querySelectorAll('[data-sidebar-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.sidebarTab;
+      switchStudioTab(tab);
+      ui.studioPanels[tab]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  document.querySelectorAll('[data-sidebar-jump="stage"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
   syncLangSeg();
 
   const syncNetwork = () => {

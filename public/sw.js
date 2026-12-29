@@ -1,13 +1,15 @@
 /**
- * DarsVoice static-shell Service Worker (v3.0).
+ * DarsVoice static-shell Service Worker (v4.0).
  *
- * Fixes ERR_TOO_MANY_REDIRECTS on Cloudflare Pages clean URLs:
+ * Clean-URL Cloudflare Pages safety:
  * - Precaches clean URLs ('/' and '/dars-room'), NEVER '/index.html' or
  *   '/dars-room.html' (which return 308 redirects on Cloudflare Pages).
  * - Never caches or serves redirected / non-200 navigation responses.
  * - Bypasses all live API, WebSocket, YouTube, WAV/MP3 media, and external origins.
+ * - Immediately activates and claims existing installed PWA clients so stale
+ *   mobile screens (e.g. old getDisplayMedia prompts) cannot linger.
  */
-const CACHE_NAME = 'darsvoice-shell-v3-1';
+const CACHE_NAME = 'darsvoice-shell-v4-0';
 const SHELL_ASSETS = [
   '/',
   '/dars-room',
@@ -19,6 +21,7 @@ const SHELL_ASSETS = [
   '/js/theme-init.js',
   '/js/runtime-config.js',
   '/js/pwa-init.js',
+  '/js/motion.js',
   '/js/home.js',
   '/js/dars-room.js',
   '/js/youtube-url.js',
@@ -58,6 +61,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -70,7 +79,10 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/.well-known/') ||
     url.pathname.endsWith('.wav') ||
     url.pathname.endsWith('.mp3') ||
-    url.pathname.endsWith('.apk')
+    url.pathname.endsWith('.apk') ||
+    url.pathname.endsWith('.aab') ||
+    url.pathname.endsWith('.exe') ||
+    url.pathname.endsWith('.msi')
   ) {
     return;
   }
@@ -78,7 +90,7 @@ self.addEventListener('fetch', (event) => {
   // Network-first for document navigations; never cache/return redirected responses.
   if (req.mode === 'navigate' || url.pathname.endsWith('.html')) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           if (isCacheableOkResponse(res)) {
             const copy = res.clone();
@@ -96,9 +108,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for CSS/JS so visual deploys apply promptly, with clean offline fallback.
+  // Network-first for CSS/JS so visual/logic deploys apply immediately, with offline fallback.
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (isCacheableOkResponse(res)) {
           const copy = res.clone();

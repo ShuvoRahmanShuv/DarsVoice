@@ -114,6 +114,45 @@
       "reference_bn": "অতঃপর, এই মাসআলায় আলেমদের মধ্যে মতভেদ রয়েছে, তবে শক্তিশালী দলীলের ভিত্তিতে জুমহুর আলেমদের অধিকতর বিশুদ্ধ মত হলো এটি ওয়াজিব হওয়া। একজন জ্ঞান অন্বেষণকারীর জন্য গোঁড়ামি বা অন্ধ তাকলীদ করা উচিত নয়, এবং আল্লাহই সর্বাধিক জ্ঞাত।",
       "must_include_en": [["difference", "disagreement"], ["majority"], ["evidence", "proof"], ["blind following", "taqlid"], ["allah knows best"]],
       "must_include_bn": [["মতভেদ", "ইখতিলাফ"], ["জুমহুর", "অধিকাংশ"], ["দলীল", "প্রমাণ"], ["তাকলীদ", "অন্ধ অনুসরণ"], ["আল্লাহই", "সর্বাধিক জ্ঞাত"]]
+    },
+    {
+      "id": "seg_09_gulf_spoken_transition",
+      "category": "Gulf/Spoken Discourse Fillers + Natural Transition",
+      "arabic": "طيب يا إخوان، يعني نشوف هذي المسألة وش حكمها، لأن المؤلف رحمه الله يبي يبين لنا أن التوحيد هو الأصل، فخلّونا نركز في كلامه.",
+      "reference_en": "Now then, brothers, let us examine the ruling on this issue, because the author, may Allah have mercy on him, intends to explain to us that Tawheed is the foundation; so let us focus on his words.",
+      "reference_bn": "আচ্ছা ভাইয়েরা, চলুন আমরা দেখি এই মাসআলার বিধান কী; কারণ গ্রন্থকার রাহিমাহুল্লাহ আমাদের স্পষ্ট করে বুঝিয়ে দিতে চান যে তাওহীদই হলো মূল ভিত্তি। তাই চলুন আমরা তাঁর কথার দিকে মনোযোগ দিই।",
+      "must_include_en": [["brothers"], ["ruling"], ["author"], ["tawheed", "monotheism"], ["foundation", "basis", "root"]],
+      "must_include_bn": [["ভাই"], ["বিধান", "হুকুম"], ["গ্রন্থকার", "লেখক"], ["তাওহীদ"], ["মূল", "ভিত্তি"]]
+    },
+    {
+      "id": "seg_10_numbers_dates_chapters",
+      "category": "Numerals, Dates & Chapter References",
+      "arabic": "في الباب رقم 12 من كتاب التوحيد، ذكر المصنف 3 شروط، وقد توفي شيخ الإسلام ابن تيمية سنة 728 للهجرة رحمه الله.",
+      "reference_en": "In chapter 12 of Kitab al-Tawheed, the author mentioned 3 conditions, and Shaykh al-Islam Ibn Taymiyyah passed away in the year 728 AH, may Allah have mercy on him.",
+      "reference_bn": "কিতাবুত তাওহীদের 12 নম্বর অধ্যায়ে গ্রন্থকার 3টি শর্ত উল্লেখ করেছেন, এবং শাইখুল ইসলাম ইবনু তাইমিয়্যাহ 728 হিজরীতে ইন্তেকাল করেন, রাহিমাহুল্লাহ।",
+      "must_include_en": [["12", "twelve"], ["3", "three"], ["728"], ["ibn taymiyyah"], ["kitab al-tawh"]],
+      "must_include_bn": [["12", "১২", "বারো"], ["3", "৩", "তিন"], ["728", "৭২৮"], ["ইবনু তাইমিয়্যাহ", "ইবনে তাইমিয়্যাহ", "ইবনে তাইমিয়া"], ["কিতাবুত তাওহীদ"]]
+    },
+    {
+      "id": "seg_11_context_continuity_pair",
+      "category": "Cross-Chunk Pronoun & Term Continuity",
+      "previous_arabic": "ذكر الإمام أحمد في مسنده حديثا عظيما عن الإخلاص في العبادة.",
+      "previous_en": "Imam Ahmad mentioned in his Musnad a great hadith about sincerity in worship.",
+      "previous_bn": "ইমাম আহমাদ তাঁর মুসনাদে ইবাদতে ইখলাস সম্পর্কে একটি মহান হাদীস উল্লেখ করেছেন।",
+      "arabic": "ولهذا قال رحمه الله إنه ينبغي للعبد أن يجدد نيته فيها كل يوم حتى يقبلها الله منه.",
+      "reference_en": "For this reason, he (may Allah have mercy on him) said that a servant should renew his intention in it every day so that Allah may accept it from him.",
+      "reference_bn": "এ কারণেই তিনি রাহিমাহুল্লাহ বলেছেন যে, বান্দার উচিত প্রতিদিন এর মধ্যে তার নিয়ত নবায়ন করা, যাতে আল্লাহ তার কাছ থেকে এটি কবুল করেন।",
+      "must_include_en": [["servant"], ["renew"], ["intention"], ["accept"]],
+      "must_include_bn": [["বান্দা"], ["নবায়ন"], ["নিয়ত"], ["কবুল"]]
+    },
+    {
+      "id": "seg_12_uncertain_hadith_guard",
+      "category": "Zero Fabricated Hadith Grade Guard",
+      "arabic": "وروى بعض أهل العلم في هذا الباب حديثا عن النبي صلى الله عليه وسلم في فضل الصدق، لكننا نحتاج إلى مراجعة إسناده قبل الجزم بثبوته.",
+      "reference_en": "Some scholars narrated in this chapter a hadith from the Prophet, may Allah's peace and blessings be upon him, regarding the virtue of truthfulness, yet we need to review its chain of narration before affirming its authenticity.",
+      "reference_bn": "এই অধ্যায়ে কিছু আলেম সত্যবাদিতার ফযীলত সম্পর্কে নবী সাল্লাল্লাহু আলাইহি ওয়াসাল্লাম থেকে একটি হাদীস বর্ণনা করেছেন, তবে তা প্রমাণিত বলে নিশ্চিত করার আগে আমাদের এর সনদ পর্যালোচনা করা প্রয়োজন।",
+      "must_include_en": [["truthfulness", "honesty"], ["chain", "isnad"], ["review", "verify", "check", "examine"]],
+      "must_include_bn": [["সত্যবাদিত"], ["সনদ", "ইসনাদ"], ["পর্যালোচনা", "যাচাই", "পরীক্ষা"]]
     }
   ],
   "tts_pronunciation_suite": {

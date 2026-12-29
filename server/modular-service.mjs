@@ -17,6 +17,8 @@
 
 import { evaluateSegmentSafety } from './safety-gate.mjs';
 import { V1_LOCAL_VOICE_CATALOG, isLoopbackUrl } from './local-tts-service.mjs';
+import { buildModularTranslationRules } from './prompts.mjs';
+import { deduplicateBoundaryOverlap } from './text-continuity.mjs';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com';
 const MODULAR_ASR_MT_MODEL = (process.env.DARSVOICE_MODULAR_FLASH_MODEL || 'gemini-3.5-flash-lite').trim();
@@ -279,6 +281,7 @@ export async function runModularChunkTranslation({
   activeBookId = null,
   lectureTitle = '',
   rollingArabicContext = [],
+  rollingTargetContext = [],
   userGeminiApiKey = '',
   config,
   kbRetriever,
@@ -442,11 +445,16 @@ export async function runModularChunkTranslation({
   }
   const kbMs = Math.round(performance.now() - tKb);
 
-  // Stage 2B: Contextual KB-Grounded Translation (Pass 2)
+  // Stage 2B: Contextual KB-Grounded Translation (Pass 2 — Dual Rolling Context)
   const tMt = performance.now();
-  const prevContext = Array.isArray(rollingArabicContext)
-    ? rollingArabicContext.slice(-4).join(' | ')
+  const prevArabic = Array.isArray(rollingArabicContext)
+    ? rollingArabicContext.slice(-4).map((s) => String(s || '').trim()).filter(Boolean).join(' | ')
     : '';
+  const prevTargetArr = Array.isArray(rollingTargetContext)
+    ? rollingTargetContext.slice(-3).map((s) => String(s || '').trim()).filter(Boolean)
+    : [];
+  const prevTarget = prevTargetArr.join(' | ');
+  const lastTarget = prevTargetArr.length > 0 ? prevTargetArr[prevTargetArr.length - 1] : '';
   const targetName =
     lang === 'bn'
       ? 'natural, dignified, formal Bangladeshi Bengali (বাংলা)'
@@ -455,12 +463,9 @@ export async function runModularChunkTranslation({
   const mtPromptLines = [
     `Translate the following classical Arabic Islamic lecture excerpt into ${targetName}.`,
     'Rules:',
-    '- Translate ONLY what the speaker actually said. Never add commentary, extra explanations, or invented references.',
-    '- Preserve Quranic verses and Hadith quotations faithfully without fabricating verse numbers or surah names not spoken.',
-    '- Preserve negation structures faithfully (e.g., لا شريك له = no partner, من غير تحريف ولا تعطيل = without distortion or negation, وما خلقت إلا = I did not create except).',
-    '- Preserve scholar names and classical book titles accurately.',
-    '- Respect verified Islamic terminology meanings (e.g., الوجوب = obligation/wajib/ওয়াজিব, إسناده = its chain of narration/সনদ, العبادة = worship/ইবাদত, التكييف = specifying how/তাকয়ীফ).',
-    prevContext ? `Previous Arabic context (for pronoun/sentence continuity ONLY — do not re-translate): ${prevContext}` : '',
+    ...buildModularTranslationRules(lang),
+    prevArabic ? `Previous Arabic context (for pronoun/sentence continuity ONLY — do not re-translate): ${prevArabic}` : '',
+    prevTarget ? `Previous ${lang.toUpperCase()} translation context (maintain consistent terminology & tone ONLY — do not repeat): ${prevTarget}` : '',
     sourceBookInfo.identified
       ? `Lecture Source Book: ${sourceBookInfo.book.english_title} (${sourceBookInfo.book.arabic_title}).`
       : '',
@@ -473,10 +478,12 @@ export async function runModularChunkTranslation({
     apiKey: effectiveApiKey,
     fetchImpl,
     systemInstruction:
-      'You are an exact, faithful Islamic Dars translator specializing in classical Arabic Aqeedah, Hadith, Tafsir, Fiqh, and grammar. Never invent missing text or doctrinal commentary.',
+      'You are an exact, faithful Islamic Dars translator specializing in classical Arabic Aqeedah, Hadith, Tafsir, Fiqh, and grammar. Never invent missing text, Hadith grades, verse citations, or doctrinal commentary.',
     parts: [{ text: mtPromptLines.join('\n') }],
   });
-  const translation = String(mtJson.translation || '').trim();
+  const rawTranslation = String(mtJson.translation || '').trim();
+  const dedup = deduplicateBoundaryOverlap(lastTarget, rawTranslation);
+  const translation = dedup.text;
   const mtMs = Math.round(performance.now() - tMt);
 
   // Stage 3: Theological Safety Gate (blocks critical reversals BEFORE speech!)
@@ -548,6 +555,10 @@ export async function runModularChunkTranslation({
     arabic: arabicTranscript,
     uncertainSpans,
     translation,
+    deduplicated: {
+      overlapWordsRemoved: dedup.overlapWordsRemoved,
+      matchedPhrase: dedup.matchedPhrase,
+    },
     modelUncertainty: Boolean(mtJson.uncertain),
     sourceBook: sourceBookInfo.identified
       ? {

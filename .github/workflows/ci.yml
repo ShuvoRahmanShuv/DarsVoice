@@ -1,0 +1,87 @@
+name: DarsVoice CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan-and-web-tests:
+    name: Secret Scan + Web/Server Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan tracked files for leaked secrets
+        run: |
+          if git grep -nE 'AIza[0-9A-Za-z_-]{30,}|BEGIN (RSA|OPENSSH|EC) PRIVATE KEY' -- ':!.github/workflows/*'; then
+            echo "::error::Potential secret detected in repository!"
+            exit 1
+          fi
+          echo "Secret scan clean."
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Syntax checks
+        run: |
+          node --check worker/src/index.mjs
+          node --check server/index.mjs
+          node --check server/text-continuity.mjs
+          node --check server/safety-gate.mjs
+          node --check server/modular-service.mjs
+          node --check public/sw.js
+          node --check public/js/motion.js
+          node --check public/js/pwa-init.js
+          node --check public/js/home.js
+          node --check public/js/dars-room.js
+
+      - name: Run unit & integration tests
+        run: |
+          npm test
+          node scripts/test-v1-features.mjs
+
+  android-build-check:
+    name: Android JVM Tests + Debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test & Assemble Debug APK
+        working-directory: android
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darsvoice-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  windows-desktop-check:
+    name: Windows 11 Tauri Rust Tests + Build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Run Rust unit tests
+        working-directory: desktop/src-tauri
+        run: cargo test --locked || cargo test
+
+      - name: Check Windows Tauri binary compilation
+        working-directory: desktop/src-tauri
+        run: cargo check --release

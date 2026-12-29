@@ -91,27 +91,103 @@
   </div>
 
   <!-- Android Seamless App Install / Fallback Dialog -->
-  <dialog id="android-install-dialog" class="dv-dialog" aria-labelledby="android-dlg-title">
+  <dialog id="android-install-dialog" class="dv-dialog" closedby="any" aria-labelledby="android-dlg-title">
     <div class="dv-dialog-inner">
       <span class="mini-kicker" style="color:var(--emerald);">DarsVoice for Android</span>
-      <h2 id="android-dlg-title">Continue listening inside one Android app.</h2>
+      <h1 id="android-dlg-title" class="dv-dlg-h1">Continue listening inside one Android app.</h1>
       <p class="field-hint" style="margin:0; font-size:0.88rem;">
         Android browsers do not let a website listen to a playing YouTube video. The free DarsVoice Android app opens this exact lecture link on one screen and starts translation in one tap.
       </p>
       <ol class="dv-dialog-steps">
-        <li>Install the free <strong>DarsVoice</strong> Android app if you have not installed it yet.</li>
-        <li>Return here and tap <strong>Open &amp; Translate in App</strong> — your lecture link transfers automatically.</li>
+        <li>Download and install the free <strong>DarsVoice</strong> Android app if you have not installed it yet.</li>
+        <li>Return here and tap <strong>Open &amp; Translate in App</strong> &mdash; your lecture link transfers automatically.</li>
         <li>Or test DarsVoice right now on this page using the live sample voice test below.</li>
       </ol>
       <div class="dv-dialog-actions">
         <a id="android-dlg-retry-btn" href="intent://open#Intent;scheme=darsvoice;package=com.darsvoice.companion;end;" class="btn btn-primary btn-sm">Open &amp; Translate in App</a>
+        <a href="https://github.com/ShuvoRahmanShuv/DarsVoice/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Download APK &nearr;</a>
         <button type="button" id="android-dlg-test-btn" class="btn btn-gold btn-sm">Run Live Sample Test</button>
-        <button type="button" id="android-dlg-close-btn" class="btn btn-ghost btn-sm">Close</button>
+        <form method="dialog" style="margin:0;">
+          <button type="submit" id="android-dlg-close-btn" class="btn btn-ghost btn-sm">Close</button>
+        </form>
       </div>
     </div>
   </dialog>
 
-  <main id="main-content" class="studio-shell">
+  <!-- Voluntary bKash Support Drawer / Modal Dialog -->
+  <dialog id="donate-dialog" class="dv-dialog dv-donate-dialog" closedby="any" aria-labelledby="donate-dlg-title">
+    <div class="dv-dialog-inner">
+      <div class="donate-dlg-head">
+        <div>
+          <span class="mini-kicker">bKash Personal &middot; Send Money</span>
+          <h1 id="donate-dlg-title" class="dv-dlg-h1">Donate as Sadaqah Jariyah</h1>
+        </div>
+        <form method="dialog" style="margin:0;">
+          <button type="submit" id="donate-dlg-close-btn" class="btn btn-ghost btn-xs" aria-label="Close donation dialog">Close</button>
+        </form>
+      </div>
+
+      <p class="field-hint" style="margin:0; font-size:0.88rem;">
+        DarsVoice is free forever with zero ads or subscriptions. Voluntary support via bKash Send Money helps sustain development and research.
+      </p>
+
+      <div class="donate-number-box">
+        <div>
+          <span class="mini-label">Recipient Number (Personal)</span>
+          <p id="donate-bkash-number" class="bkash-number num-val" style="margin:0.15rem 0 0;">01643844182</p>
+        </div>
+        <div class="donate-copy-wrap">
+          <button
+            type="button"
+            class="btn btn-gold btn-sm"
+            data-copy-btn
+            data-copy-target="donate-bkash-number"
+            data-copy-status="donate-copy-tip"
+            aria-label="Copy bKash number 01643844182"
+          >
+            <span data-copy-label>Copy Number</span>
+          </button>
+          <span id="donate-copy-tip" class="copy-status-bubble" role="status"></span>
+        </div>
+      </div>
+
+      <ol class="dv-dialog-steps">
+        <li>Open the official <strong>bKash</strong> app (or dial <code>*247#</code>).</li>
+        <li>Select <strong>Send Money</strong> (Personal account, not Merchant Payment).</li>
+        <li>Paste number <strong class="num-val">01643844182</strong> and choose any voluntary amount.</li>
+        <li>Add reference <strong>DarsVoice</strong> and confirm only inside your bKash app.</li>
+      </ol>
+
+      <p class="support-note" style="margin:0;">
+        Never enter your bKash PIN or OTP on any website. DarsVoice does not process payments directly.
+      </p>
+
+      <div class="dv-dialog-actions">
+        <a href="https://www.bkash.com/index.php/en/products-services/send-money" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Official bKash Guide &nearr;</a>
+        <a href="/#support" class="btn btn-ghost btn-sm">Full Support Info</a>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="studio-layout">
+    <aside class="studio-sidebar" aria-label="Studio navigation and support">
+      <nav class="sidebar-nav">
+        <a href="/" class="sidebar-link">&larr; Home</a>
+        <button type="button" class="sidebar-link is-active" data-sidebar-jump="stage">Lecture Stage</button>
+        <button type="button" class="sidebar-link" data-sidebar-tab="demo">Live Tests &amp; Demo</button>
+        <button type="button" class="sidebar-link" data-sidebar-tab="voices">Male Voices</button>
+        <button type="button" class="sidebar-link" data-sidebar-tab="reference">Reference &amp; Flags</button>
+      </nav>
+      <div class="sidebar-support-box">
+        <span class="sidebar-support-kicker">Keep It Free Forever</span>
+        <button type="button" id="open-donate-btn" class="btn btn-gold btn-sm sidebar-donate-btn">
+          Donate as Sadaqah Jariyah
+        </button>
+        <span class="sidebar-support-sub num-val">bKash &middot; 01643844182</span>
+      </div>
+    </aside>
+
+    <main id="main-content" class="studio-shell">
     <!-- Alerts -->
     <section id="api-key-banner" class="banner banner-warn" hidden>
       <div>
@@ -568,6 +644,7 @@
       <strong>Educational Aid &amp; AI Narration Notice:</strong> Spoken voices are AI-generated male narrators (never cloned from scholars). Verify rulings, Qur&rsquo;an verses, and Hadith citations with primary texts and qualified scholars.
     </div>
   </main>
+  </div>
 
   <footer class="site-footer mobile-footer-pad">
     <p>DarsVoice Studio &middot; Free Forever ($0) &middot; Male Narrators Only &middot; Zero Permanent Keys in Browser Code.</p>
@@ -597,6 +674,7 @@
 
   <script src="/js/runtime-config.js"></script>
   <script src="/js/pwa-init.js"></script>
+  <script src="/js/motion.js" defer></script>
   <script type="module" src="/js/dars-room.js"></script>
 </body>
 </html>

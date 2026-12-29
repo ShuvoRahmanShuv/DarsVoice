@@ -2,14 +2,33 @@
  * DarsVoice Runtime API Configuration.
  *
  * - On localhost / 127.0.0.1: uses same-origin Node server ('').
- * - On Cloudflare Pages (`*.pages.dev`): routes API calls to the deployed
- *   `darsvoice-api` Cloudflare Worker (zero secrets in frontend code!).
+ * - On Cloudflare Pages (`*.pages.dev`) and Tauri Desktop (`tauri.localhost`):
+ *   routes API calls to the deployed `darsvoice-api` Cloudflare Worker (zero secrets in frontend code!).
+ * - Inside Tauri static frontendDist, rewrites clean `/dars-room` anchor links
+ *   to `/dars-room.html` (preserving query/hash) so navigation never 404s.
  */
 (function () {
   const host = window.location.hostname;
-  const isLocal = host === '127.0.0.1' || host === 'localhost';
+  const isTauri = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
+  const isLocal = !isTauri && (host === '127.0.0.1' || host === 'localhost');
   window.DARSVOICE_API_BASE = isLocal
     ? ''
     : 'https://darsvoice-api.bayan-studio.workers.dev';
   window.DARSVOICE_IS_CLOUD = !isLocal;
+
+  if (isTauri) {
+    document.addEventListener('click', (ev) => {
+      const a = ev.target.closest?.('a[href]');
+      if (!a) return;
+      const rawHref = a.getAttribute('href') || '';
+      if (rawHref.startsWith('#') || /^https?:\/\//i.test(rawHref) || rawHref.startsWith('intent://')) return;
+      try {
+        const u = new URL(a.href, window.location.origin);
+        if (u.origin === window.location.origin && u.pathname === '/dars-room') {
+          ev.preventDefault();
+          window.location.href = `/dars-room.html${u.search}${u.hash}`;
+        }
+      } catch {}
+    });
+  }
 })();

@@ -16,6 +16,8 @@ import { buildEphemeralTokenPayload } from '../server/token-service.mjs';
 import { FreeTierQuotaGuard } from '../server/quota.mjs';
 import { createDarsVoiceServer } from '../server/index.mjs';
 import { GeminiLiveTranslateClient } from '../public/js/gemini-live-client.js';
+import { deduplicateBoundaryOverlap, extractSpokenNumbers } from '../server/text-continuity.mjs';
+import { evaluateSegmentSafety } from '../server/safety-gate.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -481,6 +483,89 @@ await test('gemini-live-client: handles setupComplete, audio frames, GoAway refr
   } finally {
     globalThis.WebSocket = originalWebSocket;
   }
+});
+
+// 7. DarsVoice 2.2 Text Continuity & Expanded Safety Gate
+await test('text-continuity + safety-gate v2.2: strips overlap, checks numerals, and blocks unspoken hadith grades', () => {
+  // Boundary-overlap deduplication
+  const dedupEn = deduplicateBoundaryOverlap(
+    'Indeed the greatest command is Tawheed and worship.',
+    'Tawheed and worship are the foundation of every deed.'
+  );
+  assert.equal(dedupEn.overlapWordsRemoved, 3);
+  assert.equal(dedupEn.text, 'are the foundation of every deed.');
+
+  const dedupBn = deduplicateBoundaryOverlap(
+    'একমাত্র আল্লাহর ইবাদত করাই হলো মূল',
+    'করাই হলো মূল তাওহীদের শিক্ষা।'
+  );
+  assert.equal(dedupBn.overlapWordsRemoved, 3);
+  assert.equal(dedupBn.text, 'তাওহীদের শিক্ষা।');
+
+  // Preserve internal repetition (zero cross-boundary match)
+  const noOverlap = deduplicateBoundaryOverlap('Peace be upon him.', 'Verily, verily Allah is Forgiving.');
+  assert.equal(noOverlap.overlapWordsRemoved, 0);
+  assert.equal(noOverlap.text, 'Verily, verily Allah is Forgiving.');
+
+  // Eastern Arabic & Bengali digits extraction
+  assert.deepEqual(extractSpokenNumbers('في الباب ١٢ ذكر ٣ شروط سنة 728'), ['12', '3', '728']);
+
+  // Unspoken Hadith grade blocked
+  const badGradeEn = evaluateSegmentSafety({
+    arabic: 'روى بعض أهل العلم حديثا عن النبي صلى الله عليه وسلم في فضل الصدق',
+    translation: 'Some scholars narrated an authentic hadith from the Prophet regarding truthfulness.',
+    targetLanguage: 'en',
+  });
+  assert.equal(badGradeEn.passed, false);
+  assert.ok(badGradeEn.criticalErrors.some((e) => e.startsWith('UNSPOKEN_GRADE_INSERTED')));
+
+  const badGradeBn = evaluateSegmentSafety({
+    arabic: 'روى بعض أهل العلم حديثا في فضل الصدق',
+    translation: 'কিছু আলেম সত্যবাদিতার ফযীলত সম্পর্কে একটি সহীহ হাদীস বর্ণনা করেছেন।',
+    targetLanguage: 'bn',
+  });
+  assert.equal(badGradeBn.passed, false);
+  assert.ok(badGradeBn.criticalErrors.some((e) => e.startsWith('UNSPOKEN_GRADE_INSERTED')));
+
+  // Spoken Hadith grade allowed
+  const okGradeEn = evaluateSegmentSafety({
+    arabic: 'رواه البخاري في الحديث الصحيح عن عمر',
+    translation: 'Al-Bukhari narrated it in the authentic hadith from Umar.',
+    targetLanguage: 'en',
+  });
+  assert.equal(okGradeEn.passed, true);
+
+  // Numeral drift warning
+  const drift = evaluateSegmentSafety({
+    arabic: 'في الباب رقم 12 ذكر المصنف 3 شروط سنة 728',
+    translation: 'In chapter 12 the author mentioned conditions in 728.',
+    targetLanguage: 'en',
+  });
+  assert.ok(drift.warnings.some((w) => w.startsWith('NUMERAL_DRIFT_RISK') && w.includes('3')));
+
+  const noDriftBn = evaluateSegmentSafety({
+    arabic: 'في الباب رقم 12 ذكر المصنف 3 شروط سنة 728',
+    translation: '১২ নম্বর অধ্যায়ে গ্রন্থকার ৩টি শর্ত ৭২৮ হিজরীতে উল্লেখ করেছেন।',
+    targetLanguage: 'bn',
+  });
+  assert.equal(noDriftBn.warnings.some((w) => w.startsWith('NUMERAL_DRIFT_RISK')), false);
+
+  // Bare "سنة <year>" (Hijri year) must NOT trigger term_sunnah false positive
+  const hijriYear = evaluateSegmentSafety({
+    arabic: 'وقد توفي شيخ الإسلام ابن تيمية سنة 728 للهجرة رحمه الله',
+    translation: 'Shaykh al-Islam Ibn Taymiyyah passed away in the year 728 AH, may Allah have mercy on him.',
+    targetLanguage: 'en',
+  });
+  assert.equal(hijriYear.warnings.some((w) => w.includes('term_sunnah')), false);
+  assert.equal(hijriYear.status, 'PASS');
+
+  // Actual "السنة النبوية" MUST still guard term_sunnah
+  const realSunnahMiss = evaluateSegmentSafety({
+    arabic: 'التمسك بالسنة النبوية واجب',
+    translation: 'Holding fast to the practice is required.',
+    targetLanguage: 'en',
+  });
+  assert.equal(realSunnahMiss.warnings.some((w) => w.includes('term_sunnah')), true);
 });
 
 if (!process.exitCode) {
