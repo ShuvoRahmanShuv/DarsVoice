@@ -62,6 +62,9 @@
         <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="Switch color theme">
           <span id="theme-toggle-label">Dark</span>
         </button>
+        <button type="button" id="account-trigger" class="icon-btn" aria-haspopup="dialog" aria-controls="account-dialog">
+          <span id="account-trigger-label">Guest</span>
+        </button>
         <button type="button" id="settings-trigger" class="icon-btn" popovertarget="settings-popover" aria-haspopup="dialog" aria-controls="settings-popover">Settings</button>
       </div>
     </div>
@@ -106,8 +109,78 @@
         <label for="external-tts-url" class="setting-label">Optional Loopback TTS Server (Localhost Only)</label>
         <input type="url" id="external-tts-url" placeholder="http://127.0.0.1:8000/v1/audio/speech" autocomplete="off">
       </div>
+
+      <div class="setting-group" style="border-top:1px solid var(--border-hair); padding-top:.75rem;">
+        <a href="/privacy" class="inline-link">Privacy Policy &amp; Data Handling &rarr;</a>
+      </div>
     </div>
   </div>
+
+  <!-- Account, Guest Mode & Per-User Quota Dialog (v2.5) -->
+  <dialog id="account-dialog" class="dv-dialog" closedby="any" aria-labelledby="account-dlg-title">
+    <div class="dv-dialog-inner">
+      <div class="donate-dlg-head">
+        <div>
+          <span class="mini-kicker" id="account-tier-kicker">Guest Mode &middot; Free Forever</span>
+          <h1 id="account-dlg-title" class="dv-dlg-h1">Your DarsVoice Account</h1>
+        </div>
+        <form method="dialog" style="margin:0;">
+          <button type="submit" id="account-dlg-close-btn" class="btn btn-ghost btn-xs" aria-label="Close account dialog">Close</button>
+        </form>
+      </div>
+
+      <div id="account-profile-row" class="account-profile-row">
+        <img id="account-avatar-img" src="" alt="" width="44" height="44" class="account-avatar" hidden referrerpolicy="no-referrer">
+        <div id="account-avatar-fallback" class="account-avatar account-avatar-fallback" aria-hidden="true">G</div>
+        <div style="min-width:0;">
+          <strong id="account-display-name" style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Guest</strong>
+          <span id="account-email-line" class="field-hint" style="display:block; margin:0;">Anonymous server-managed guest session</span>
+        </div>
+      </div>
+
+      <div class="account-quota-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:.5rem;">
+          <span class="mini-label">Daily Usage Quota (UTC)</span>
+          <span id="account-quota-tier-pill" class="pill pill-state">Guest Tier</span>
+        </div>
+        <div class="account-quota-grid">
+          <div>
+            <span class="mini-label">Sessions</span>
+            <strong id="account-quota-sessions" class="num-val">0 / 8</strong>
+          </div>
+          <div>
+            <span class="mini-label">Minutes</span>
+            <strong id="account-quota-minutes" class="num-val">0 / 30 min</strong>
+          </div>
+          <div>
+            <span class="mini-label">Chunks</span>
+            <strong id="account-quota-chunks" class="num-val">0 / 80</strong>
+          </div>
+        </div>
+        <p id="account-quota-reset" class="field-hint" style="margin:.35rem 0 0;">Resets daily at 00:00 UTC. Zero subscriptions or payment cards.</p>
+      </div>
+
+      <p id="account-status-msg" class="field-hint" role="status" aria-live="polite" style="margin:0;"></p>
+
+      <div class="dv-dialog-actions">
+        <a id="account-google-signin-btn" href="/api/auth/google/start?returnTo=/dars-room" class="btn btn-gold btn-sm">Sign in with Google</a>
+        <button type="button" id="account-logout-btn" class="btn btn-secondary btn-sm" hidden>Sign Out</button>
+        <button type="button" id="account-delete-btn" class="btn btn-ghost btn-sm" hidden style="color:var(--danger);">Delete Account</button>
+        <a href="/privacy" class="btn btn-ghost btn-sm">Privacy Policy</a>
+      </div>
+
+      <div id="account-delete-confirm" class="account-delete-confirm" hidden>
+        <p class="field-hint" style="margin:0 0 .5rem; color:var(--danger);">
+          This permanently deletes your Google profile, active sessions, and saved work sessions. Today&rsquo;s numeric quota count moves to an anonymous hash until 00:00 UTC.
+        </p>
+        <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center;">
+          <input type="text" id="account-delete-input" placeholder="Type DELETE to confirm" autocomplete="off" style="max-width:190px;">
+          <button type="button" id="account-delete-submit" class="btn btn-secondary btn-xs" style="border-color:var(--danger-border); color:var(--danger);">Confirm Delete</button>
+          <button type="button" id="account-delete-cancel" class="btn btn-ghost btn-xs">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
 
   <!-- Android Seamless App Install / Fallback Dialog -->
   <dialog id="android-install-dialog" class="dv-dialog" closedby="any" aria-labelledby="android-dlg-title">
@@ -268,6 +341,20 @@
         </a>
         <div id="recent-sessions-list" class="recent-chips"></div>
       </div>
+
+      <!-- v2.5 Saved Work Sessions (metadata only; zero raw audio stored) -->
+      <div id="saved-sessions-bar" class="saved-sessions-bar" aria-label="Saved work sessions">
+        <div class="saved-sessions-head">
+          <div style="display:flex; align-items:center; gap:.5rem; flex-wrap:wrap;">
+            <span class="mini-label">Saved Work Sessions</span>
+            <span id="saved-sessions-count" class="pill pill-state">0</span>
+          </div>
+          <button type="button" id="save-work-session-btn" class="btn btn-secondary btn-xs">Save Current Session</button>
+        </div>
+        <div id="saved-sessions-list" class="saved-sessions-list">
+          <span class="field-hint" style="margin:0;">Save the current lecture link, language, mode, and male voice to reopen anytime.</span>
+        </div>
+      </div>
     </section>
 
     <!-- Primary 2-Column Cinema Stage + Audio Translation Console -->
@@ -343,6 +430,15 @@
       <!-- Right: Focused Translation Console -->
       <div class="studio-card console-panel">
         <div class="console-section">
+          <div class="field-box" style="margin-bottom:0.55rem;">
+            <label for="source-language" class="mini-label">Spoken Source</label>
+            <select id="source-language" aria-label="Spoken Source Language">
+              <option value="ar" selected>Arabic (Classical Duroos)</option>
+              <option value="bn">Bangla (বাংলা)</option>
+              <option value="en">English</option>
+              <option value="auto">Auto-Detect (AR / BN / EN)</option>
+            </select>
+          </div>
           <span class="mini-kicker">Target Language</span>
           <div class="lang-seg-grid" role="group" aria-label="Target language selector">
             <button type="button" class="lang-seg-btn" data-lang-btn="en" aria-pressed="true">English</button>
@@ -666,7 +762,7 @@
   </div>
 
   <footer class="site-footer mobile-footer-pad">
-    <p>DarsVoice Studio &middot; Free Forever ($0) &middot; Male Narrators Only &middot; Zero Permanent Keys in Browser Code.</p>
+    <p>DarsVoice Studio &middot; Free Forever ($0) &middot; Male Narrators Only &middot; <a href="/privacy" class="inline-link">Privacy Policy</a></p>
   </footer>
 
   <!-- Sticky Mobile Bottom Mini-Player -->

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Privacy Policy — DarsVoice</title>
+  <meta name="description" content="Accurate code-verified Privacy Policy covering DarsVoice guest sessions, optional Google Sign-In, saved work sessions, audio processing, Cloudflare infrastructure, and account deletion.">
+  <link rel="canonical" href="https://darsvoice.pages.dev/privacy">
+  <link rel="icon" href="/assets/darsvoice.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to Privacy Policy</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a href="/" class="btn btn-ghost btn-xs">&larr; Home</a>
+        <img src="/assets/logo.svg" alt="" width="28" height="28" class="brand-mark">
+        <div class="brand-copy">
+          <span class="brand-name">DarsVoice</span>
+          <span class="brand-sub">Privacy &amp; Data Handling</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a href="/dars-room" class="btn btn-gold btn-xs">Open Dars Room</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="band-obsidian" style="min-height:80vh; padding:3rem 1.25rem 4rem;">
+    <article class="band-inner" style="max-width:780px; margin-inline:auto; line-height:1.72;">
+      <div class="band-eyebrow"><span>Transparency</span></div>
+      <h1 class="display-h2" style="margin-bottom:0.5rem;">Privacy <em>Policy</em></h1>
+      <p class="field-hint" style="margin-bottom:2rem;">Last updated: December 30, 2026 &middot; Free Forever ($0) &middot; Zero ads or paid subscriptions.</p>
+
+      <p>This policy describes DarsVoice&rsquo;s actual data flows across the website (<code>darsvoice.pages.dev</code>), the API (<code>darsvoice-api.bayan-studio.workers.dev</code>), and self-hosted local instances. We never sell user data, show ads, or place authentication tokens in <code>localStorage</code>.</p>
+
+      <h2 style="margin-top:2rem;">1. Information We Collect</h2>
+      <ul>
+        <li><strong>Guest mode (default):</strong> A random anonymous guest ID (<code>gst_&hellip;</code>) and an opaque <code>HttpOnly</code> session cookie (<code>dv_session</code>). Only the <strong>SHA-256 hash</strong> of the session token is stored server-side.</li>
+        <li><strong>Optional Google Sign-In:</strong> If you sign in via Google OpenID Connect (<code>openid email profile</code>), we store Google&rsquo;s immutable account subject ID (<code>sub</code>), your verified email address, display name, and HTTPS profile photo URL. We never store passwords, OAuth access tokens, or refresh tokens.</li>
+        <li><strong>Saved work sessions:</strong> Title, YouTube link/video ID, source language, target language, translation mode, male voice ID, optional source book ID, playback speed, and timestamps. We do <strong>not</strong> permanently store raw audio recordings, transcripts, or bookmarks in v2.5.</li>
+        <li><strong>Quota &amp; abuse protection:</strong> Salted SHA-256 IP hashes and numeric daily/hourly usage counters. Raw IP addresses are not stored in our database tables.</li>
+      </ul>
+
+      <h2 style="margin-top:2rem;">2. Audio Processing &amp; Third-Party Services</h2>
+      <ul>
+        <li><strong>Google Gemini API:</strong> Live audio chunks (16 kHz Int16 PCM) are sent transiently to Google&rsquo;s Gemini API (<code>gemini-4-live-translate</code>, <code>gemini-3.5-flash-lite</code>, <code>gemini-3.8-flash-lite-tts</code>) for recognition, translation, and speech synthesis. Because DarsVoice runs on Google&rsquo;s free-tier API, we do <strong>not</strong> claim &ldquo;zero data retention&rdquo; on Google&rsquo;s side; processing is governed by Google&rsquo;s API Terms and Privacy Policy.</li>
+        <li><strong>Optional local TTS:</strong> When running locally with <code>.venv-tts</code> (Kokoro-82M, Piper, Libra-TTS), synthesized audio stays on your machine.</li>
+        <li><strong>Cloudflare &amp; YouTube:</strong> Hosting runs on Cloudflare Pages, Workers, and D1. Lecture video playback uses YouTube&rsquo;s official IFrame Player API, subject to YouTube&rsquo;s Terms and Privacy Policy.</li>
+      </ul>
+
+      <h2 style="margin-top:2rem;">3. Cookies &amp; Personal API Keys</h2>
+      <p>The strictly necessary <code>dv_session</code> cookie uses <code>HttpOnly</code> (and <code>Secure; SameSite=None</code> across HTTPS Pages&ndash;to&ndash;Worker origins; <code>SameSite=Lax</code> locally). Optional personal Gemini API keys pasted in Studio Settings stay strictly in tab memory and are never persisted or logged.</p>
+
+      <h2 style="margin-top:2rem;">4. Session Expiration, Logging &amp; Deletion</h2>
+      <ul>
+        <li>OAuth states expire after <strong>10 minutes</strong> (single use). Guest sessions expire after <strong>30 days</strong>; Google sessions expire after <strong>14 days</strong> and revoke immediately on sign-out.</li>
+        <li>Diagnostics automatically strip API keys, session tokens, cookies, OAuth codes/verifiers, and audio payloads.</li>
+        <li><strong>Account deletion:</strong> Signed-in Google users may delete their account directly inside the <strong>Dars Room &rarr; Account</strong> dialog (<code>DELETE /api/account</code>). This immediately deletes your profile, active sessions, linked guest records, and saved work sessions. Today&rsquo;s numeric quota counter is moved to a one-way hashed anonymous key until the 00:00 UTC reset to prevent quota-reset abuse.</li>
+      </ul>
+
+      <h2 style="margin-top:2rem;">5. Voluntary Support &amp; Source Code</h2>
+      <p>Optional bKash Send Money donations (<code>01643844182</code>) take place solely in the official bKash app; DarsVoice never asks for PINs or OTPs. Source code: <a href="https://github.com/ShuvoRahmanShuv/DarsVoice" target="_blank" rel="noopener noreferrer">github.com/ShuvoRahmanShuv/DarsVoice</a>.</p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="/dars-room">Dars Room</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+    <p>DarsVoice &middot; Free Forever ($0) &middot; Verified Male Narrators Only.</p>
+  </footer>
+</body>
+</html>

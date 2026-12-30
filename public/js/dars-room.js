@@ -69,6 +69,7 @@ const ui = {
   modeRadios: document.querySelectorAll('input[name="translation-mode"]'),
   activeEngineSummary: $('active-engine-summary'),
   modularModeNotice: $('modular-mode-notice'),
+  sourceLangSelect: $('source-language'),
   targetLangSelect: $('target-language'),
   directVoiceWrap: $('direct-voice-wrap'),
   voiceSelect: $('voice-select'),
@@ -103,6 +104,30 @@ const ui = {
   androidDlgCloseBtn: $('android-dlg-close-btn'),
   openDonateBtn: $('open-donate-btn'),
   donateDialog: $('donate-dialog'),
+  accountTrigger: $('account-trigger'),
+  accountTriggerLabel: $('account-trigger-label'),
+  accountDialog: $('account-dialog'),
+  accountTierKicker: $('account-tier-kicker'),
+  accountAvatarImg: $('account-avatar-img'),
+  accountAvatarFallback: $('account-avatar-fallback'),
+  accountDisplayName: $('account-display-name'),
+  accountEmailLine: $('account-email-line'),
+  accountQuotaTierPill: $('account-quota-tier-pill'),
+  accountQuotaSessions: $('account-quota-sessions'),
+  accountQuotaMinutes: $('account-quota-minutes'),
+  accountQuotaChunks: $('account-quota-chunks'),
+  accountQuotaReset: $('account-quota-reset'),
+  accountStatusMsg: $('account-status-msg'),
+  accountGoogleSigninBtn: $('account-google-signin-btn'),
+  accountLogoutBtn: $('account-logout-btn'),
+  accountDeleteBtn: $('account-delete-btn'),
+  accountDeleteConfirm: $('account-delete-confirm'),
+  accountDeleteInput: $('account-delete-input'),
+  accountDeleteSubmit: $('account-delete-submit'),
+  accountDeleteCancel: $('account-delete-cancel'),
+  saveWorkSessionBtn: $('save-work-session-btn'),
+  savedSessionsCount: $('saved-sessions-count'),
+  savedSessionsList: $('saved-sessions-list'),
   stageJumpDemoBtn: $('stage-jump-demo-btn'),
   activeEngineBadge: $('active-engine-badge'),
   langSegBtns: document.querySelectorAll('[data-lang-btn]'),
@@ -259,6 +284,8 @@ const state = {
   latestArabicChunk: '',
   latestTranslatedChunk: '',
   inspectTimer: null,
+  auth: { authenticated: false, mode: 'guest', googleAuthConfigured: false, user: null },
+  savedWorkSessions: [],
 };
 
 const playerChannel = new BroadcastChannel('darsvoice-player');
@@ -296,14 +323,15 @@ function apiUrl(pathname) {
 
 async function apiJson(url, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (state.csrfToken && (options.method || 'GET').toUpperCase() !== 'GET') {
+  const method = (options.method || 'GET').toUpperCase();
+  if (state.csrfToken && method !== 'GET' && method !== 'HEAD') {
     headers['x-darsvoice-csrf'] = state.csrfToken;
   }
   const userKey = ui.userGeminiKeyInput?.value?.trim();
-  if (userKey && (options.method || 'GET').toUpperCase() !== 'GET') {
+  if (userKey && method !== 'GET' && method !== 'HEAD') {
     headers['x-user-gemini-key'] = userKey;
   }
-  const res = await fetch(apiUrl(url), { ...options, headers });
+  const res = await fetch(apiUrl(url), { ...options, credentials: 'include', headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || `HTTP ${res.status}`);
@@ -449,7 +477,9 @@ function scheduleKbAndSafetyInspection() {
       const res = await apiJson('/api/kb/inspect', {
         method: 'POST',
         body: JSON.stringify({
+          sourceText: state.latestArabicChunk,
           arabic: state.latestArabicChunk,
+          sourceLanguage: ui.sourceLangSelect?.value || 'ar',
           translation: state.latestTranslatedChunk,
           targetLanguage: ui.targetLangSelect.value,
           lectureTitle: state.loadedTitle || ui.ytUrlInput.value.trim(),
@@ -492,10 +522,185 @@ function setConnectionUi(status, detail) {
 function updateQuotaUi(quota) {
   if (!quota) return;
   ui.quotaSessions.textContent = `${quota.activeSessions}/${quota.maxConcurrentSessions} active`;
-  ui.quotaTpm.textContent = `${quota.rollingTpm.toLocaleString()} / ${quota.freeTierTpmLimit.toLocaleString()} TPM`;
-  ui.quotaTpmBar.value = Math.min(quota.freeTierTpmLimit, quota.rollingTpm);
-  ui.quotaTpmBar.max = quota.freeTierTpmLimit;
+  if (quota.freeTierTpmLimit) {
+    ui.quotaTpm.textContent = `${(quota.rollingTpm || 0).toLocaleString()} / ${quota.freeTierTpmLimit.toLocaleString()} TPM`;
+    ui.quotaTpmBar.value = Math.min(quota.freeTierTpmLimit, quota.rollingTpm || 0);
+    ui.quotaTpmBar.max = quota.freeTierTpmLimit;
+  }
   ui.quotaDaily.textContent = `${quota.dailyMinutesUsed} / ${quota.dailyMinutesLimit} min`;
+  const acct = quota.account || (quota.accountTier ? quota : null);
+  if (acct && ui.accountQuotaSessions) {
+    ui.accountQuotaTierPill.textContent = acct.accountTier === 'google' ? 'Google Free Tier' : 'Guest Tier';
+    ui.accountQuotaSessions.textContent = `${acct.sessionsStartedToday ?? 0} / ${acct.dailySessionLimit ?? '—'}`;
+    ui.accountQuotaMinutes.textContent = `${acct.dailyMinutesUsed ?? 0} / ${acct.dailyMinutesLimit ?? '—'} min`;
+    ui.accountQuotaChunks.textContent = `${acct.modularChunksToday ?? 0} / ${acct.dailyChunksLimit ?? '—'}`;
+    if (acct.nextResetUtc && ui.accountQuotaReset) {
+      ui.accountQuotaReset.textContent = `Resets daily at 00:00 UTC (${acct.nextResetUtc.slice(0, 10)}). Zero subscriptions or payment cards.`;
+    }
+  }
+}
+
+function safeAvatarSrc(raw) {
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' ? u.toString() : '';
+  } catch {
+    return '';
+  }
+}
+
+function renderAccountUi(authInfo, quota) {
+  state.auth = authInfo || { authenticated: false, mode: 'guest', googleAuthConfigured: false, user: null };
+  const user = state.auth.user;
+  const isGoogle = Boolean(state.auth.authenticated && user && user.role === 'google');
+  const label = isGoogle ? (user.displayName || 'Account').slice(0, 20) : 'Guest';
+
+  if (ui.accountTriggerLabel) ui.accountTriggerLabel.textContent = label;
+  if (ui.accountTierKicker) {
+    ui.accountTierKicker.textContent = isGoogle ? 'Signed in with Google · Free Forever' : 'Guest Mode · Free Forever';
+  }
+  if (ui.accountDisplayName) ui.accountDisplayName.textContent = isGoogle ? (user.displayName || 'DarsVoice User') : 'Guest Session';
+  if (ui.accountEmailLine) {
+    ui.accountEmailLine.textContent = isGoogle
+      ? (user.email || 'Verified Google account')
+      : 'Anonymous server-managed guest session (saved sessions upgrade automatically on sign-in).';
+  }
+  const avatar = isGoogle ? safeAvatarSrc(user?.avatarUrl) : '';
+  if (ui.accountAvatarImg && ui.accountAvatarFallback) {
+    if (avatar) {
+      ui.accountAvatarImg.src = avatar;
+      ui.accountAvatarImg.hidden = false;
+      ui.accountAvatarFallback.hidden = true;
+    } else {
+      ui.accountAvatarImg.hidden = true;
+      ui.accountAvatarImg.src = '';
+      ui.accountAvatarFallback.hidden = false;
+      ui.accountAvatarFallback.textContent = label.charAt(0).toUpperCase() || 'G';
+    }
+  }
+  if (ui.accountGoogleSigninBtn) {
+    ui.accountGoogleSigninBtn.hidden = isGoogle;
+    const base = apiUrl('/api/auth/google/start');
+    ui.accountGoogleSigninBtn.href = `${base}?returnTo=${encodeURIComponent('/dars-room')}`;
+    ui.accountGoogleSigninBtn.setAttribute('aria-disabled', state.auth.googleAuthConfigured ? 'false' : 'true');
+  }
+  if (ui.accountLogoutBtn) ui.accountLogoutBtn.hidden = !isGoogle;
+  if (ui.accountDeleteBtn) ui.accountDeleteBtn.hidden = !isGoogle;
+  if (ui.accountStatusMsg && !isGoogle && !state.auth.googleAuthConfigured) {
+    ui.accountStatusMsg.textContent = 'Google Sign-In is not configured on this server yet. Guest mode and saved sessions work normally.';
+  } else if (ui.accountStatusMsg && isGoogle) {
+    ui.accountStatusMsg.textContent = '';
+  }
+  if (quota) updateQuotaUi(quota);
+}
+
+function renderSavedWorkSessions(list) {
+  state.savedWorkSessions = Array.isArray(list) ? list : [];
+  if (ui.savedSessionsCount) ui.savedSessionsCount.textContent = String(state.savedWorkSessions.length);
+  if (!ui.savedSessionsList) return;
+  ui.savedSessionsList.innerHTML = '';
+  if (state.savedWorkSessions.length === 0) {
+    const empty = document.createElement('span');
+    empty.className = 'field-hint';
+    empty.style.margin = '0';
+    empty.textContent = 'Save the current lecture link, language, mode, and male voice to reopen anytime.';
+    ui.savedSessionsList.appendChild(empty);
+    return;
+  }
+  for (const ws of state.savedWorkSessions) {
+    const chip = document.createElement('div');
+    chip.className = 'saved-session-chip';
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'saved-session-open';
+    openBtn.textContent = `${ws.title} (${(ws.targetLanguage || 'en').toUpperCase()})`;
+    openBtn.title = `Reopen ${ws.title}`;
+    openBtn.addEventListener('click', () => {
+      if (ws.sourceLanguage && ui.sourceLangSelect) ui.sourceLangSelect.value = ws.sourceLanguage;
+      if (ws.targetLanguage && ui.targetLangSelect) {
+        ui.targetLangSelect.value = ws.targetLanguage;
+        ui.targetLangSelect.dispatchEvent(new Event('change'));
+      }
+      if (ws.translationMode) {
+        for (const r of ui.modeRadios) r.checked = r.value === ws.translationMode;
+        state.translationMode = ws.translationMode;
+      }
+      if (ws.activeBookId !== undefined && ui.sourceBookSelect) {
+        ui.sourceBookSelect.value = ws.activeBookId || '';
+      }
+      if (ws.speed && ui.speedSlider) {
+        ui.speedSlider.value = String(Math.round(Number(ws.speed) * 100));
+        syncSlider(ui.speedSlider, `${Number(ws.speed).toFixed(2)} times`);
+      }
+      if (ws.videoId && isValidYouTubeVideoId(ws.videoId)) {
+        ui.ytUrlInput.value = `https://www.youtube.com/watch?v=${ws.videoId}`;
+        ui.ytForm?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      } else if (ws.sourceUrl) {
+        ui.ytUrlInput.value = ws.sourceUrl;
+        ui.ytForm?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      }
+    });
+
+    const renameBtn = document.createElement('button');
+    renameBtn.type = 'button';
+    renameBtn.className = 'saved-session-act';
+    renameBtn.dataset.act = 'rename';
+    renameBtn.title = 'Rename saved session';
+    renameBtn.textContent = 'Rename';
+    renameBtn.addEventListener('click', async () => {
+      const next = window.prompt('Rename saved work session:', ws.title);
+      if (!next || !next.trim() || next.trim() === ws.title) return;
+      try {
+        await apiJson(`/api/work-sessions/${encodeURIComponent(ws.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ title: next.trim() }),
+        });
+        await refreshSavedWorkSessions();
+      } catch (err) {
+        showError(`Could not rename session: ${err.message}`);
+      }
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'saved-session-act';
+    delBtn.dataset.act = 'delete';
+    delBtn.title = 'Delete saved session';
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', async () => {
+      try {
+        await apiJson(`/api/work-sessions/${encodeURIComponent(ws.id)}`, { method: 'DELETE' });
+        await refreshSavedWorkSessions();
+      } catch (err) {
+        showError(`Could not delete session: ${err.message}`);
+      }
+    });
+
+    chip.append(openBtn, renameBtn, delBtn);
+    ui.savedSessionsList.appendChild(chip);
+  }
+}
+
+async function refreshSavedWorkSessions() {
+  try {
+    const data = await apiJson('/api/work-sessions');
+    renderSavedWorkSessions(data.sessions || []);
+  } catch {}
+}
+
+async function ensureGuestAndAccount() {
+  try {
+    const me = await apiJson('/api/auth/me');
+    if (!me.user && state.csrfToken) {
+      const provisioned = await apiJson('/api/auth/guest', { method: 'POST', body: '{}' });
+      renderAccountUi(provisioned.auth, provisioned.quota);
+    } else {
+      renderAccountUi(me.auth, me.quota);
+    }
+    await refreshSavedWorkSessions();
+  } catch {}
 }
 
 function applyOriginalDucking(speaking) {
@@ -981,11 +1186,17 @@ async function teardownCaptureGraph() {
 }
 
 async function startActiveEngineSession(lectureTitle) {
+  let sourceLanguage = ui.sourceLangSelect?.value || 'ar';
   const targetLanguage = ui.targetLangSelect.value === 'bn' ? 'bn' : 'en';
+  if (sourceLanguage === targetLanguage) {
+    sourceLanguage = targetLanguage === 'bn' ? 'en' : 'bn';
+    if (ui.sourceLangSelect) ui.sourceLangSelect.value = sourceLanguage;
+  }
   const speed = Number(ui.speedSlider.value) / 100;
   const activeBookId = ui.sourceBookSelect.value || null;
   if (state.translationMode === 'modular-studio') {
     await modularClient.start({
+      sourceLanguage,
       targetLanguage,
       voiceId: ui.modularVoiceSelect.value,
       style: ui.vsStyleSelect.value,
@@ -995,6 +1206,7 @@ async function startActiveEngineSession(lectureTitle) {
     });
   } else {
     await liveClient.start({
+      sourceLanguage,
       targetLanguage,
       voiceId: ui.voiceSelect.value || 'auto',
       lectureTitle,
@@ -1659,6 +1871,7 @@ async function playStudioVoice(voiceId) {
       if (userKey) headers['x-user-gemini-key'] = userKey;
       const res = await fetch(apiUrl('/api/tts/preview'), {
         method: 'POST',
+        credentials: 'include',
         headers,
         body: JSON.stringify({ voiceId, text: textToUse, speed, style, customEndpoint }),
       });
@@ -1962,6 +2175,7 @@ window.addEventListener('beforeunload', () => {
   if (liveClient.sessionId && state.csrfToken) {
     fetch(apiUrl('/api/session/end'), {
       method: 'POST',
+      credentials: 'include',
       keepalive: true,
       headers: { 'Content-Type': 'application/json', 'x-darsvoice-csrf': state.csrfToken },
       body: JSON.stringify({ sessionId: liveClient.sessionId }),
@@ -2161,6 +2375,66 @@ async function bootstrap() {
   ui.openDonateBtn?.addEventListener('click', () => {
     if (typeof ui.donateDialog?.showModal === 'function') ui.donateDialog.showModal();
   });
+  ui.accountTrigger?.addEventListener('click', async () => {
+    if (ui.accountDeleteConfirm) ui.accountDeleteConfirm.hidden = true;
+    await ensureGuestAndAccount();
+    if (typeof ui.accountDialog?.showModal === 'function') ui.accountDialog.showModal();
+  });
+  ui.accountLogoutBtn?.addEventListener('click', async () => {
+    try {
+      await apiJson('/api/auth/logout', { method: 'POST', body: '{}' });
+      if (ui.accountStatusMsg) ui.accountStatusMsg.textContent = 'Signed out cleanly. Switched back to guest mode.';
+      await ensureGuestAndAccount();
+    } catch (err) {
+      if (ui.accountStatusMsg) ui.accountStatusMsg.textContent = err.message;
+    }
+  });
+  ui.accountDeleteBtn?.addEventListener('click', () => {
+    if (ui.accountDeleteConfirm) ui.accountDeleteConfirm.hidden = false;
+    if (ui.accountDeleteInput) ui.accountDeleteInput.value = '';
+  });
+  ui.accountDeleteCancel?.addEventListener('click', () => {
+    if (ui.accountDeleteConfirm) ui.accountDeleteConfirm.hidden = true;
+  });
+  ui.accountDeleteSubmit?.addEventListener('click', async () => {
+    if ((ui.accountDeleteInput?.value || '').trim() !== 'DELETE') {
+      if (ui.accountStatusMsg) ui.accountStatusMsg.textContent = 'Type DELETE exactly to confirm permanent account deletion.';
+      return;
+    }
+    try {
+      await apiJson('/api/account', { method: 'DELETE', body: JSON.stringify({ confirm: 'DELETE' }) });
+      if (ui.accountDeleteConfirm) ui.accountDeleteConfirm.hidden = true;
+      if (ui.accountStatusMsg) ui.accountStatusMsg.textContent = 'Your Google account and saved work sessions have been deleted.';
+      await ensureGuestAndAccount();
+    } catch (err) {
+      if (ui.accountStatusMsg) ui.accountStatusMsg.textContent = err.message;
+    }
+  });
+  ui.saveWorkSessionBtn?.addEventListener('click', async () => {
+    const defaultTitle = state.loadedTitle || (state.loadedVideoId ? `Lecture ${state.loadedVideoId}` : 'Dars Room Session');
+    const title = (window.prompt('Name this work session:', defaultTitle) || '').trim();
+    if (!title) return;
+    try {
+      await ensureGuestAndAccount();
+      await apiJson('/api/work-sessions', {
+        method: 'POST',
+        body: JSON.stringify({
+          title,
+          videoId: state.loadedVideoId || null,
+          sourceUrl: state.loadedUrl || null,
+          sourceLanguage: ui.sourceLangSelect?.value || 'ar',
+          targetLanguage: ui.targetLangSelect?.value || 'en',
+          translationMode: state.translationMode || 'direct-live',
+          voiceId: state.translationMode === 'modular-studio' ? (ui.modularVoiceSelect?.value || 'gemini_charon') : (ui.voiceSelect?.value || 'auto'),
+          activeBookId: ui.sourceBookSelect?.value || null,
+          speed: Number((Number(ui.speedSlider?.value || 100) / 100).toFixed(2)),
+        }),
+      });
+      await refreshSavedWorkSessions();
+    } catch (err) {
+      showError(`Could not save work session: ${err.message}`);
+    }
+  });
   document.querySelectorAll('[data-sidebar-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.sidebarTab;
@@ -2211,6 +2485,10 @@ async function bootstrap() {
     ui.apiBanner.hidden = state.apiKeyConfigured;
     updateQuotaUi(boot.quota);
     renderRecentSessions(boot.recentSessions || []);
+    if (boot.auth) {
+      renderAccountUi(boot.auth, boot.quota);
+    }
+    await ensureGuestAndAccount();
 
     ui.voiceSelect.innerHTML = '';
     for (const v of state.liveVoices) {
@@ -2239,6 +2517,20 @@ async function bootstrap() {
 
     // Deep-link & homepage-composer URL query intake (?v=...&url=...&lang=en|bn&voice=...&android_install=1)
     const params = new URLSearchParams(window.location.search);
+    const authError = params.get('auth_error');
+    if (authError) {
+      const authErrorMap = {
+        oauth_denied: 'Google sign-in was cancelled. You are still in guest mode.',
+        invalid_state: 'Sign-in session expired or looked invalid. Please try again.',
+        verification_failed: 'Could not verify the Google sign-in token. Please try again.',
+        rate_limited: 'Too many sign-in attempts. Please wait a bit before retrying.',
+        not_configured: 'Google Sign-In is not configured on this server yet.',
+      };
+      showError(authErrorMap[authError] || 'Sign-in could not be completed. Please try again.');
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('auth_error');
+      window.history.replaceState({}, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+    }
     const qLang = params.get('lang');
     if (qLang === 'en' || qLang === 'bn') {
       ui.targetLangSelect.value = qLang;

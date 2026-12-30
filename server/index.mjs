@@ -11,6 +11,20 @@ import { IslamicKBRetriever } from './kb-retriever.mjs';
 import { evaluateSegmentSafety } from './safety-gate.mjs';
 import { LocalTtsService } from './local-tts-service.mjs';
 import { runModularChunkTranslation, GEMINI_STUDIO_MALE_VOICES, synthesizeGeminiStudioMaleWav } from './modular-service.mjs';
+import { LocalAccountStore } from './account-store.mjs';
+import {
+  GOOGLE_TOKEN_ENDPOINT,
+  SESSION_COOKIE_NAME,
+  buildGoogleAuthorizeUrl,
+  formatPublicUser,
+  isAllowedRedirectUri,
+  parseCookies,
+  sanitizeReturnTo,
+  serializeSessionCookie,
+  sha256Hex,
+  validateWorkSessionInput,
+  verifyGoogleIdToken,
+} from '../worker/src/auth-crypto.mjs';
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -133,11 +147,14 @@ class DiagnosticsBuffer {
     const safeDetail = String(detail || '').slice(0, 260);
     const safeMeta = meta && typeof meta === 'object' ? { ...meta } : null;
     if (safeMeta) {
-      delete safeMeta.apiKey;
-      delete safeMeta.token;
-      delete safeMeta.wsUrl;
-      delete safeMeta.audioBase64;
-      delete safeMeta.pcm16kBase64;
+      for (const secretKey of [
+        'apiKey', 'token', 'wsUrl', 'audioBase64', 'pcm16kBase64',
+        'cookie', 'authorization', 'id_token', 'idToken', 'access_token', 'accessToken',
+        'refresh_token', 'refreshToken', 'code', 'code_verifier', 'codeVerifier',
+        'state', 'nonce', 'client_secret', 'clientSecret',
+      ]) {
+        delete safeMeta[secretKey];
+      }
     }
     const entry = { ts: new Date().toISOString(), type: safeType, detail: safeDetail, meta: safeMeta };
     this.events.push(entry);
@@ -166,6 +183,12 @@ export function createDarsVoiceServer({
   mintTokenImpl = mintEphemeralTranslateToken,
   ttsService = new LocalTtsService(config.rootDir),
   modularTranslateImpl = runModularChunkTranslation,
+  accountStore = new LocalAccountStore({
+    dbPath: path.join(config.dataDir, 'darsvoice.sqlite'),
+    migrationsDir: path.join(config.rootDir, 'worker', 'migrations'),
+  }),
+  oauthTokenFetcher = fetch,
+  jwksFetcher = null,
 } = {}) {
   const csrfToken = crypto.randomBytes(24).toString('base64url');
   let boundPort = config.port;
@@ -173,6 +196,47 @@ export function createDarsVoiceServer({
   const kbDir = path.join(config.rootDir, 'knowledge-base');
   const kbRetriever = fs.existsSync(path.join(kbDir, 'books.json')) ? new IslamicKBRetriever(kbDir) : null;
   const diagnostics = new DiagnosticsBuffer(100);
+  const accountQuotaLimits = config.accountQuotaLimits || {
+    guestDailySessionLimit: 8,
+    guestDailyMinutesLimit: 30,
+    guestDailyChunksLimit: 80,
+    guestMaxConcurrentSessions: 1,
+    authDailySessionLimit: 25,
+    authDailyMinutesLimit: 120,
+    authDailyChunksLimit: 240,
+    authMaxConcurrentSessions: 2,
+  };
+  const googleAuthConfigured = () => Boolean(config.googleClientId && config.googleClientSecret && config.googleRedirectUri);
+
+  async function computeClientIpHash(req) {
+    const remoteIp = req.socket?.remoteAddress || '127.0.0.1';
+    return sha256Hex(`${config.ipHashSalt || 'dv-local-salt'}:${remoteIp}`);
+  }
+
+  function isHttpsReq(req) {
+    return req.socket?.encrypted === true || req.headers['x-forwarded-proto'] === 'https';
+  }
+
+  function buildAuthPayload(resolved) {
+    const user = resolved?.user || null;
+    return {
+      authenticated: Boolean(user && user.role === 'google'),
+      mode: user ? user.role : 'guest',
+      googleAuthConfigured: googleAuthConfigured(),
+      user,
+    };
+  }
+
+  function redirectWithCookie(res, location, setCookieHeader = null) {
+    const headers = {
+      Location: location,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    };
+    if (setCookieHeader) headers['Set-Cookie'] = setCookieHeader;
+    res.writeHead(302, headers);
+    res.end();
+  }
 
   function serveStatic(req, res, reqPathname) {
     const cleanPath = reqPathname.replace(/\/+$/, '') || '/';
@@ -181,6 +245,8 @@ export function createDarsVoiceServer({
       relPath = 'index.html';
     } else if (cleanPath === '/dars-room' || cleanPath === '/dars-room.html') {
       relPath = 'dars-room.html';
+    } else if (cleanPath === '/privacy' || cleanPath === '/privacy.html') {
+      relPath = 'privacy.html';
     } else if (cleanPath === '/player' || cleanPath === '/player.html') {
       relPath = 'player.html';
     } else {
@@ -218,7 +284,7 @@ export function createDarsVoiceServer({
         "connect-src 'self' wss://generativelanguage.googleapis.com https://api.github.com",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
-        "img-src 'self' data: https://i.ytimg.com https://i9.ytimg.com https://yt3.ggpht.com",
+        "img-src 'self' data: https://i.ytimg.com https://i9.ytimg.com https://yt3.ggpht.com https://*.googleusercontent.com",
         "media-src 'self' blob: data:",
         "worker-src 'self'",
       ].join('; ');
@@ -341,8 +407,9 @@ export function createDarsVoiceServer({
           origin.startsWith('chrome-extension://') || origin.startsWith('extension://')
             ? {
                 'Access-Control-Allow-Origin': origin,
-                'Access-Control-Allow-Headers': 'Content-Type, x-darsvoice-csrf, x-user-gemini-key',
-                'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+                'Access-Control-Allow-Credentials': 'true',
+                'Access-Control-Allow-Headers': 'Content-Type, x-darsvoice-csrf, x-user-gemini-key, x-idempotency-key',
+                'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
               }
             : {};
 
@@ -352,10 +419,131 @@ export function createDarsVoiceServer({
           return;
         }
 
+        const cookies = parseCookies(req.headers.cookie);
+        const rawSessionToken = cookies[SESSION_COOKIE_NAME] || '';
+        const resolvedAuth = await accountStore.resolveSession(rawSessionToken);
+        const ipHash = await computeClientIpHash(req);
+        const authPayload = buildAuthPayload(resolvedAuth);
+        const acctQuota = accountStore.getAccountQuotaStatus({
+          user: resolvedAuth?.user || null,
+          ipHash,
+          limits: accountQuotaLimits,
+        });
+
+        // ===== v2.5 Authentication Endpoints =====
+        if (req.method === 'GET' && pathname === '/api/auth/me') {
+          sendJson(res, 200, { ...authPayload, auth: authPayload, quota: acctQuota }, extCors);
+          return;
+        }
+
+        if (req.method === 'GET' && pathname === '/api/auth/google/start') {
+          const rl = accountStore.checkIpRateLimit(ipHash, 'auth_start', 20);
+          if (!rl.ok) {
+            sendJson(res, 429, { code: 'RATE_LIMITED', error: 'Too many sign-in attempts. Please wait and retry.' }, extCors);
+            return;
+          }
+          if (!googleAuthConfigured()) {
+            sendJson(res, 503, {
+              code: 'GOOGLE_AUTH_NOT_CONFIGURED',
+              error: 'Google Sign-In is not configured on this server (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).',
+            }, extCors);
+            return;
+          }
+          const allowlist = Array.isArray(config.allowedRedirectUris) && config.allowedRedirectUris.length > 0
+            ? config.allowedRedirectUris
+            : [config.googleRedirectUri];
+          if (!isAllowedRedirectUri(config.googleRedirectUri, allowlist)) {
+            sendJson(res, 500, { code: 'INVALID_REDIRECT_CONFIG', error: 'Server redirect URI is not allowlisted.' }, extCors);
+            return;
+          }
+          const returnTo = sanitizeReturnTo(parsedUrl.searchParams.get('returnTo'));
+          const guestUserId = resolvedAuth?.user?.role === 'guest' ? resolvedAuth.user.id : null;
+          const oauth = await accountStore.createOAuthState({
+            guestUserId,
+            returnTo,
+            redirectUri: config.googleRedirectUri,
+          });
+          const authUrl = buildGoogleAuthorizeUrl({
+            clientId: config.googleClientId,
+            redirectUri: config.googleRedirectUri,
+            state: oauth.state,
+            nonce: oauth.nonce,
+            codeChallenge: oauth.codeChallenge,
+          });
+          diagnostics.record('oauth_started', 'Google OIDC PKCE flow initiated');
+          redirectWithCookie(res, authUrl);
+          return;
+        }
+
+        if (req.method === 'GET' && pathname === '/api/auth/google/callback') {
+          const rl = accountStore.checkIpRateLimit(ipHash, 'auth_callback', 30);
+          if (!rl.ok) {
+            redirectWithCookie(res, '/dars-room?auth_error=rate_limited');
+            return;
+          }
+          if (!googleAuthConfigured()) {
+            redirectWithCookie(res, '/dars-room?auth_error=not_configured');
+            return;
+          }
+          if (parsedUrl.searchParams.get('error')) {
+            redirectWithCookie(res, '/dars-room?auth_error=oauth_denied');
+            return;
+          }
+          const code = parsedUrl.searchParams.get('code') || '';
+          const stateParam = parsedUrl.searchParams.get('state') || '';
+          const stateRec = await accountStore.consumeOAuthState(stateParam);
+          if (!stateRec || !code) {
+            redirectWithCookie(res, '/dars-room?auth_error=invalid_state');
+            return;
+          }
+          try {
+            const tokRes = await oauthTokenFetcher(GOOGLE_TOKEN_ENDPOINT, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({
+                code,
+                client_id: config.googleClientId,
+                client_secret: config.googleClientSecret,
+                redirect_uri: stateRec.redirectUri,
+                grant_type: 'authorization_code',
+                code_verifier: stateRec.codeVerifier,
+              }).toString(),
+            });
+            const tokData = await tokRes.json().catch(() => null);
+            if (!tokRes.ok || !tokData?.id_token) {
+              throw new Error('OAuth token exchange failed.');
+            }
+            const claims = await verifyGoogleIdToken({
+              idToken: tokData.id_token,
+              expectedClientId: config.googleClientId,
+              expectedNonce: stateRec.nonce,
+              jwksFetcher,
+            });
+            const loginRes = await accountStore.completeGoogleLogin({
+              claims,
+              guestUserId: stateRec.guestUserId,
+              oldTokenHash: resolvedAuth?.tokenHash || null,
+              ipHash,
+            });
+            const cookieHdr = serializeSessionCookie(loginRes.rawToken, {
+              isHttps: isHttpsReq(req),
+              crossSite: false,
+              maxAgeSec: 14 * 24 * 3600,
+            });
+            diagnostics.record('oauth_login_ok', `migrated=${loginRes.migratedSessions}`);
+            redirectWithCookie(res, sanitizeReturnTo(stateRec.returnTo), cookieHdr);
+          } catch (err) {
+            diagnostics.record('oauth_error', err.message || 'OAuth verification failed');
+            redirectWithCookie(res, '/dars-room?auth_error=verification_failed');
+          }
+          return;
+        }
+
         if (req.method === 'GET' && pathname === '/api/bootstrap') {
           sendJson(res, 200, {
-            version: '2.4.0',
+            version: '2.5.0',
             csrfToken,
+            auth: authPayload,
             apiKeyConfigured: Boolean(config.geminiApiKey),
             model: config.translateModel,
             modularBackendReady: Boolean(config.geminiApiKey) && ttsService.isLocalWorkerAvailable(),
@@ -374,7 +562,7 @@ export function createDarsVoiceServer({
                 }
               : null,
             recentSessions: loadRecentSessions(recentSessionsPath),
-            quota: quotaGuard.getStatus(),
+            quota: { ...quotaGuard.getStatus(), account: acctQuota },
             channels: [
               {
                 name: 'Al-Masjid al-Haram',
@@ -444,8 +632,17 @@ export function createDarsVoiceServer({
         if (req.method === 'GET' && pathname === '/api/quota') {
           sendJson(res, 200, {
             apiKeyConfigured: Boolean(config.geminiApiKey),
-            quota: quotaGuard.getStatus(),
+            quota: { ...quotaGuard.getStatus(), account: acctQuota },
           });
+          return;
+        }
+
+        if (req.method === 'GET' && pathname === '/api/work-sessions') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 200, { sessions: [] }, extCors);
+            return;
+          }
+          sendJson(res, 200, { sessions: accountStore.listWorkSessions(resolvedAuth.user.id) }, extCors);
           return;
         }
 
@@ -475,12 +672,121 @@ export function createDarsVoiceServer({
           return;
         }
 
-        if (req.method === 'POST') {
+        if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) {
           const suppliedCsrf = req.headers['x-darsvoice-csrf'];
           if (suppliedCsrf !== csrfToken) {
-            sendJson(res, 403, { error: 'Missing or invalid local session token. Reload the page.' });
+            sendJson(res, 403, { error: 'Missing or invalid local session token. Reload the page.' }, extCors);
             return;
           }
+        }
+
+        // ===== v2.5 State-Changing Auth, Account & Saved Work Sessions Routes =====
+        if (req.method === 'POST' && pathname === '/api/auth/guest') {
+          if (resolvedAuth?.user) {
+            sendJson(res, 200, { auth: authPayload, quota: acctQuota }, extCors);
+            return;
+          }
+          const rl = accountStore.checkIpRateLimit(ipHash, 'guest_provision', 30);
+          if (!rl.ok) {
+            sendJson(res, 429, { code: 'RATE_LIMITED', error: 'Too many guest sessions created this hour.' }, extCors);
+            return;
+          }
+          const created = await accountStore.createGuestSession({ ipHash });
+          const cookieHdr = serializeSessionCookie(created.rawToken, {
+            isHttps: isHttpsReq(req),
+            crossSite: false,
+            maxAgeSec: 30 * 24 * 3600,
+          });
+          const gAuth = { authenticated: false, mode: 'guest', googleAuthConfigured: googleAuthConfigured(), user: created.user };
+          const gQuota = accountStore.getAccountQuotaStatus({ user: created.user, ipHash, limits: accountQuotaLimits });
+          sendJson(res, 200, { auth: gAuth, quota: gQuota }, { ...extCors, 'Set-Cookie': cookieHdr });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/auth/logout') {
+          if (rawSessionToken) {
+            await accountStore.revokeSession(rawSessionToken);
+          }
+          const clearHdr = serializeSessionCookie('', { isHttps: isHttpsReq(req), crossSite: false, clear: true });
+          diagnostics.record('auth_logout', 'Session revoked');
+          sendJson(res, 200, { ok: true }, { ...extCors, 'Set-Cookie': clearHdr });
+          return;
+        }
+
+        if (req.method === 'DELETE' && pathname === '/api/account') {
+          if (!resolvedAuth?.user || resolvedAuth.user.role !== 'google') {
+            sendJson(res, 401, { error: 'Google sign-in required to delete an account.' }, extCors);
+            return;
+          }
+          const body = await readJsonBody(req);
+          if (body.confirm !== 'DELETE') {
+            sendJson(res, 400, { error: 'Confirmation required: send {"confirm":"DELETE"}.' }, extCors);
+            return;
+          }
+          const del = await accountStore.deleteGoogleAccount(resolvedAuth.user.id);
+          if (!del.ok) {
+            sendJson(res, 404, { error: 'Account not found.' }, extCors);
+            return;
+          }
+          const clearHdr = serializeSessionCookie('', { isHttps: isHttpsReq(req), crossSite: false, clear: true });
+          diagnostics.record('account_deleted', 'Google account and saved sessions deleted');
+          sendJson(res, 200, { ok: true, deleted: true }, { ...extCors, 'Set-Cookie': clearHdr });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/work-sessions') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const check = validateWorkSessionInput(body, { partial: false });
+          if (!check.ok) {
+            sendJson(res, 400, { error: check.error }, extCors);
+            return;
+          }
+          const created = accountStore.createWorkSession(resolvedAuth.user.id, check.value);
+          if (!created.ok) {
+            sendJson(res, 429, { code: created.code, error: created.error }, extCors);
+            return;
+          }
+          sendJson(res, 201, { session: created.session }, extCors);
+          return;
+        }
+
+        const wsMatch = pathname.match(/^\/api\/work-sessions\/([A-Za-z0-9_-]{3,80})$/);
+        if (wsMatch && req.method === 'PATCH') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const check = validateWorkSessionInput(body, { partial: true });
+          if (!check.ok) {
+            sendJson(res, 400, { error: check.error }, extCors);
+            return;
+          }
+          const updated = accountStore.updateWorkSession(resolvedAuth.user.id, wsMatch[1], check.value);
+          if (!updated) {
+            sendJson(res, 404, { error: 'Work session not found.' }, extCors);
+            return;
+          }
+          sendJson(res, 200, { session: updated }, extCors);
+          return;
+        }
+
+        if (wsMatch && req.method === 'DELETE') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          const removed = accountStore.deleteWorkSession(resolvedAuth.user.id, wsMatch[1]);
+          if (!removed) {
+            sendJson(res, 404, { error: 'Work session not found.' }, extCors);
+            return;
+          }
+          sendJson(res, 200, { ok: true, deleted: true }, extCors);
+          return;
         }
 
         if (req.method === 'POST' && pathname === '/api/diagnostics/event') {
@@ -505,9 +811,27 @@ export function createDarsVoiceServer({
             return;
           }
 
+          const userKey = String(req.headers['x-user-gemini-key'] || '').trim();
+          const idemKey = String(req.headers['x-idempotency-key'] || '').trim();
+          if (!userKey) {
+            const chunkCheck = accountStore.consumeModularChunk({
+              user: resolvedAuth?.user || null,
+              ipHash,
+              limits: accountQuotaLimits,
+              idempotencyKey: idemKey,
+            });
+            if (!chunkCheck.ok) {
+              sendJson(res, 429, {
+                code: chunkCheck.code,
+                error: chunkCheck.error,
+                quota: { ...quotaGuard.getStatus(), account: accountStore.getAccountQuotaStatus({ user: resolvedAuth?.user || null, ipHash, limits: accountQuotaLimits }) },
+              }, extCors);
+              return;
+            }
+          }
+
           diagnostics.record('modular_chunk_received', `Source=${sourceLanguage} -> Target=${targetLanguage}, voice=${body.voiceId || 'default'}`);
           try {
-            const userKey = String(req.headers['x-user-gemini-key'] || '').trim();
             const result = await modularTranslateImpl({
               pcm16kBase64: body.pcm16kBase64,
               sourceLanguage,
@@ -733,15 +1057,38 @@ export function createDarsVoiceServer({
 
           if (body.replaceSessionId) {
             quotaGuard.endSession(String(body.replaceSessionId));
+            accountStore.releaseActiveSession({ user: resolvedAuth?.user || null, ipHash });
+          }
+
+          const idemKey = String(req.headers['x-idempotency-key'] || '').trim();
+          let acctStart = null;
+          if (!userKey) {
+            acctStart = accountStore.consumeSessionStart({
+              user: resolvedAuth?.user || null,
+              ipHash,
+              limits: accountQuotaLimits,
+              idempotencyKey: idemKey,
+            });
+            if (!acctStart.ok) {
+              sendJson(res, 429, {
+                code: acctStart.code,
+                error: acctStart.error,
+                quota: { ...quotaGuard.getStatus(), account: accountStore.getAccountQuotaStatus({ user: resolvedAuth?.user || null, ipHash, limits: accountQuotaLimits }) },
+              }, extCors);
+              return;
+            }
           }
 
           const reservation = quotaGuard.startSession({ targetLanguage, voiceId });
           if (!reservation.ok) {
+            if (acctStart?.ok && !acctStart.idempotentReplay) {
+              accountStore.releaseActiveSession({ user: resolvedAuth?.user || null, ipHash });
+            }
             sendJson(res, 429, {
               code: reservation.error.code,
               error: reservation.error.message,
-              quota: quotaGuard.getStatus(),
-            });
+              quota: { ...quotaGuard.getStatus(), account: accountStore.getAccountQuotaStatus({ user: resolvedAuth?.user || null, ipHash, limits: accountQuotaLimits }) },
+            }, extCors);
             return;
           }
 
@@ -757,6 +1104,7 @@ export function createDarsVoiceServer({
             });
 
             diagnostics.record('token_minted', `Target=${targetLanguage}, voice=${voiceId}${resolvedBook ? `, book=${resolvedBook.id}` : ''}`);
+            const updatedAcct = accountStore.getAccountQuotaStatus({ user: resolvedAuth?.user || null, ipHash, limits: accountQuotaLimits });
             sendJson(res, 200, {
               sessionId: reservation.sessionId,
               wsUrl: minted.wsUrl,
@@ -767,10 +1115,11 @@ export function createDarsVoiceServer({
               sourceBookTitle: resolvedBook ? resolvedBook.english_title : null,
               expireTime: minted.expireTime,
               newSessionExpireTime: minted.newSessionExpireTime,
-              quota: quotaGuard.getStatus(),
+              quota: { ...quotaGuard.getStatus(), account: updatedAcct },
             }, extCors);
           } catch (err) {
             quotaGuard.endSession(reservation.sessionId);
+            accountStore.releaseActiveSession({ user: resolvedAuth?.user || null, ipHash });
             diagnostics.record('error', `Token mint failed: ${err.message}`);
             if (err.code === 'RESOURCE_EXHAUSTED' || err.statusCode === 429) {
               quotaGuard.recordUpstreamRateLimit(err.message, 60);
@@ -778,8 +1127,8 @@ export function createDarsVoiceServer({
             sendJson(res, err.statusCode || 502, {
               code: err.code || 'TOKEN_MINT_FAILED',
               error: err.message || 'Failed to mint ephemeral session token.',
-              quota: quotaGuard.getStatus(),
-            });
+              quota: { ...quotaGuard.getStatus(), account: accountStore.getAccountQuotaStatus({ user: resolvedAuth?.user || null, ipHash, limits: accountQuotaLimits }) },
+            }, extCors);
           }
           return;
         }
@@ -792,27 +1141,42 @@ export function createDarsVoiceServer({
             reportedPromptTokens: body.reportedPromptTokens,
             reportedResponseTokens: body.reportedResponseTokens,
           });
-          sendJson(res, 200, { ...result, quota: result.status }, extCors);
+          const userKey = String(req.headers['x-user-gemini-key'] || '').trim();
+          const idemKey = String(req.headers['x-idempotency-key'] || '').trim();
+          const updatedAcct = userKey
+            ? accountStore.getAccountQuotaStatus({ user: resolvedAuth?.user || null, ipHash, limits: accountQuotaLimits })
+            : accountStore.recordAudioUsage({
+                user: resolvedAuth?.user || null,
+                ipHash,
+                deltaSeconds: body.deltaAudioSeconds,
+                limits: accountQuotaLimits,
+                idempotencyKey: idemKey,
+              });
+          sendJson(res, 200, { ...result, quota: { ...result.status, account: updatedAcct } }, extCors);
           return;
         }
 
         if (req.method === 'POST' && pathname === '/api/session/rate-limit') {
           const body = await readJsonBody(req);
-          if (body.sessionId) quotaGuard.endSession(String(body.sessionId));
+          if (body.sessionId) {
+            quotaGuard.endSession(String(body.sessionId));
+            accountStore.releaseActiveSession({ user: resolvedAuth?.user || null, ipHash });
+          }
           diagnostics.record('error', `Rate limit: ${body.message || '429'}`);
           quotaGuard.recordUpstreamRateLimit(
             String(body.message || 'Upstream rate limit hit'),
             Math.max(15, Math.min(Number(body.cooldownSeconds) || 60, 300))
           );
-          sendJson(res, 200, { ok: true, quota: quotaGuard.getStatus() }, extCors);
+          sendJson(res, 200, { ok: true, quota: { ...quotaGuard.getStatus(), account: accountStore.getAccountQuotaStatus({ user: resolvedAuth?.user || null, ipHash, limits: accountQuotaLimits }) } }, extCors);
           return;
         }
 
         if (req.method === 'POST' && pathname === '/api/session/end') {
           const body = await readJsonBody(req);
           const result = quotaGuard.endSession(String(body.sessionId || ''));
+          accountStore.releaseActiveSession({ user: resolvedAuth?.user || null, ipHash });
           diagnostics.record('session_ended', `Session closed (existed=${result.ok})`);
-          sendJson(res, 200, { ...result, quota: result.status }, extCors);
+          sendJson(res, 200, { ...result, quota: { ...result.status, account: accountStore.getAccountQuotaStatus({ user: resolvedAuth?.user || null, ipHash, limits: accountQuotaLimits }) } }, extCors);
           return;
         }
 
@@ -843,9 +1207,10 @@ export function createDarsVoiceServer({
 
   server.on('close', () => {
     ttsService?.close?.().catch?.(() => {});
+    accountStore?.close?.();
   });
 
-  return { server, quotaGuard, config, csrfToken, diagnostics };
+  return { server, quotaGuard, accountStore, config, csrfToken, diagnostics };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

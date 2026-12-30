@@ -9,10 +9,11 @@
  * - Immediately activates and claims existing installed PWA clients so stale
  *   mobile screens (e.g. old getDisplayMedia prompts) cannot linger.
  */
-const CACHE_NAME = 'darsvoice-shell-v4-2';
+const CACHE_NAME = 'darsvoice-shell-v4-4';
 const SHELL_ASSETS = [
   '/',
   '/dars-room',
+  '/privacy',
   '/player.html',
   '/styles.css',
   '/manifest.webmanifest',

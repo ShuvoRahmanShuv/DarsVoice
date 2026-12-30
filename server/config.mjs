@@ -44,12 +44,22 @@ function parseRatio(raw, fallback) {
 
 export function loadConfig(envPath) {
   loadDotEnv(envPath);
+  const host = process.env.HOST || '127.0.0.1';
+  const port = parsePositiveInt(process.env.PORT, 3000);
+  const defaultRedirect = `http://${host}:${port}/api/auth/google/callback`;
+  const googleRedirectUri = (process.env.GOOGLE_REDIRECT_URI || defaultRedirect).trim();
+  const extraRedirects = String(process.env.ALLOWED_REDIRECT_URIS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allowedRedirectUris = [...new Set([googleRedirectUri, defaultRedirect, ...extraRedirects])];
+
   return {
     rootDir: ROOT_DIR,
     publicDir: path.join(ROOT_DIR, 'public'),
     dataDir: path.join(ROOT_DIR, 'data'),
-    host: process.env.HOST || '127.0.0.1',
-    port: parsePositiveInt(process.env.PORT, 3000),
+    host,
+    port,
     geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
     translateModel: (process.env.GEMINI_TRANSLATE_MODEL || 'gemini-4-live-translate').trim(),
     apiVersion: 'v1beta',
@@ -62,5 +72,22 @@ export function loadConfig(envPath) {
       parsePositiveInt(process.env.EPHEMERAL_TOKEN_TTL_MINUTES, 30),
       60
     ),
+    // v2.5 Optional Google OIDC & Per-User Quota Config (zero secrets committed!)
+    googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
+    googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || '').trim(),
+    googleRedirectUri,
+    allowedRedirectUris,
+    sessionSecret: (process.env.SESSION_SECRET || '').trim(),
+    ipHashSalt: (process.env.IP_HASH_SALT || 'dv-local-salt').trim(),
+    accountQuotaLimits: {
+      guestDailySessionLimit: parsePositiveInt(process.env.GUEST_DAILY_SESSION_LIMIT, 8),
+      guestDailyMinutesLimit: parsePositiveInt(process.env.GUEST_DAILY_MINUTES_LIMIT, 30),
+      guestDailyChunksLimit: parsePositiveInt(process.env.GUEST_DAILY_CHUNKS_LIMIT, 80),
+      guestMaxConcurrentSessions: parsePositiveInt(process.env.GUEST_MAX_CONCURRENT_SESSIONS, 1),
+      authDailySessionLimit: parsePositiveInt(process.env.AUTH_DAILY_SESSION_LIMIT, 25),
+      authDailyMinutesLimit: parsePositiveInt(process.env.AUTH_DAILY_MINUTES_LIMIT, 120),
+      authDailyChunksLimit: parsePositiveInt(process.env.AUTH_DAILY_CHUNKS_LIMIT, 240),
+      authMaxConcurrentSessions: parsePositiveInt(process.env.AUTH_MAX_CONCURRENT_SESSIONS, 2),
+    },
   };
 }

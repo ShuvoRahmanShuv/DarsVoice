@@ -13,6 +13,22 @@
  */
 
 import { KB_GLOSSARY, KB_SCHOLARS, KB_BOOKS, KB_TERMINOLOGY_BN_EN } from './kb-bundle.mjs';
+import {
+  GOOGLE_TOKEN_ENDPOINT,
+  SESSION_COOKIE_NAME,
+  buildGoogleAuthorizeUrl,
+  formatPublicUser,
+  formatWorkSession,
+  isAllowedRedirectUri,
+  parseCookies,
+  randomBase64Url,
+  sanitizeReturnTo,
+  serializeSessionCookie,
+  sha256Base64Url,
+  sha256Hex,
+  validateWorkSessionInput,
+  verifyGoogleIdToken,
+} from './auth-crypto.mjs';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com';
 const WS_CONSTRAINED_BASE =
@@ -814,23 +830,171 @@ function corsHeaders(origin, env) {
   };
   if (origin && isAllowedOrigin(origin, env)) {
     h['Access-Control-Allow-Origin'] = origin;
-    h['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
-    h['Access-Control-Allow-Headers'] = 'Content-Type, x-darsvoice-csrf, x-user-gemini-key';
+    h['Access-Control-Allow-Credentials'] = 'true';
+    h['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, DELETE, OPTIONS';
+    h['Access-Control-Allow-Headers'] = 'Content-Type, x-darsvoice-csrf, x-user-gemini-key, x-idempotency-key';
     h['Access-Control-Max-Age'] = '600';
   }
   return h;
 }
 
-function json(data, status, origin, env) {
+function json(data, status, origin, env, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders(origin, env) },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders(origin, env), ...extraHeaders },
   });
 }
 
-async function sha256Hex(s) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+function redirectEdge(location, setCookieHeader = null) {
+  const h = { Location: location, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  if (setCookieHeader) h['Set-Cookie'] = setCookieHeader;
+  return new Response(null, { status: 302, headers: h });
+}
+
+function getTierLimitsEdge(role, env) {
+  if (role === 'google') {
+    return {
+      tier: 'google',
+      dailySessionLimit: Number(env.AUTH_DAILY_SESSION_LIMIT || 25),
+      dailyMinutesLimit: Number(env.AUTH_DAILY_MINUTES_LIMIT || 120),
+      dailyChunksLimit: Number(env.AUTH_DAILY_CHUNKS_LIMIT || 240),
+      maxConcurrentSessions: Number(env.AUTH_MAX_CONCURRENT_SESSIONS || 2),
+    };
+  }
+  return {
+    tier: 'guest',
+    dailySessionLimit: Number(env.GUEST_DAILY_SESSION_LIMIT || 8),
+    dailyMinutesLimit: Number(env.GUEST_DAILY_MINUTES_LIMIT || 30),
+    dailyChunksLimit: Number(env.GUEST_DAILY_CHUNKS_LIMIT || 80),
+    maxConcurrentSessions: Number(env.GUEST_MAX_CONCURRENT_SESSIONS || 1),
+  };
+}
+
+async function resolveSessionEdge(env, rawToken) {
+  if (!rawToken || rawToken.length < 16 || rawToken.length > 256) return null;
+  try {
+    const tokenHash = await sha256Hex(rawToken);
+    const now = Date.now();
+    const row = await env.DB.prepare(
+      `SELECT s.token_hash, s.user_id, s.kind, s.expires_at_ms, s.revoked_at_ms,
+              u.id, u.email, u.display_name, u.avatar_url, u.role, u.created_at_ms
+         FROM auth_sessions s JOIN users u ON u.id = s.user_id
+        WHERE s.token_hash = ?`
+    ).bind(tokenHash).first();
+    if (!row || row.revoked_at_ms !== null || Number(row.expires_at_ms) <= now) return null;
+    await env.DB.prepare('UPDATE auth_sessions SET last_seen_at_ms = ? WHERE token_hash = ?').bind(now, tokenHash).run();
+    return { tokenHash, user: formatPublicUser(row) };
+  } catch {
+    return null;
+  }
+}
+
+async function getAccountQuotaEdge(env, user, ipHash) {
+  const role = user?.role === 'google' ? 'google' : 'guest';
+  const limits = getTierLimitsEdge(role, env);
+  const dateUtc = todayUtc();
+  const nextResetMs = Date.parse(`${dateUtc}T00:00:00.000Z`) + 24 * 3600_000;
+  try {
+    const uRow = user?.id
+      ? await env.DB.prepare('SELECT * FROM user_daily_usage WHERE user_id = ? AND date_utc = ?').bind(user.id, dateUtc).first()
+      : null;
+    const ipRow = role !== 'google' && ipHash
+      ? await env.DB.prepare('SELECT * FROM ip_daily_usage WHERE ip_hash = ? AND date_utc = ?').bind(ipHash, dateUtc).first()
+      : null;
+    const sessionsStarted = Math.max(Number(uRow?.sessions_started || 0), Number(ipRow?.guest_sessions_started || 0));
+    const audioSec = Math.max(Number(uRow?.total_audio_seconds || 0), Number(ipRow?.guest_audio_seconds || 0));
+    const chunks = Math.max(Number(uRow?.modular_chunks || 0), Number(ipRow?.guest_modular_chunks || 0));
+    return {
+      accountTier: limits.tier,
+      todayDateUtc: dateUtc,
+      nextResetUtc: new Date(nextResetMs).toISOString(),
+      sessionsStartedToday: sessionsStarted,
+      dailySessionLimit: limits.dailySessionLimit,
+      dailyMinutesUsed: Number((audioSec / 60).toFixed(2)),
+      dailyMinutesLimit: limits.dailyMinutesLimit,
+      modularChunksToday: chunks,
+      dailyChunksLimit: limits.dailyChunksLimit,
+      ttsPreviewsToday: Number(uRow?.tts_previews || 0),
+      activeSessions: Number(uRow?.active_sessions || 0),
+      maxConcurrentSessions: limits.maxConcurrentSessions,
+    };
+  } catch {
+    return {
+      accountTier: limits.tier,
+      todayDateUtc: dateUtc,
+      nextResetUtc: new Date(nextResetMs).toISOString(),
+      sessionsStartedToday: 0,
+      dailySessionLimit: limits.dailySessionLimit,
+      dailyMinutesUsed: 0,
+      dailyMinutesLimit: limits.dailyMinutesLimit,
+      modularChunksToday: 0,
+      dailyChunksLimit: limits.dailyChunksLimit,
+      ttsPreviewsToday: 0,
+      activeSessions: 0,
+      maxConcurrentSessions: limits.maxConcurrentSessions,
+    };
+  }
+}
+
+async function consumeQuotaEdge(env, user, ipHash, kind, idemKey) {
+  const role = user?.role === 'google' ? 'google' : 'guest';
+  const userId = user?.id || `anon:${ipHash.slice(0, 24)}`;
+  const limits = getTierLimitsEdge(role, env);
+  const dateUtc = todayUtc();
+  const now = Date.now();
+  try {
+    if (idemKey) {
+      const clean = String(idemKey).trim().slice(0, 128);
+      if (clean) {
+        const res = await env.DB.prepare(
+          'INSERT OR IGNORE INTO quota_idempotency (idempotency_key, user_id, kind, created_at_ms) VALUES (?, ?, ?, ?)'
+        ).bind(`${kind}:${userId}:${clean}`, userId, kind, now).run();
+        if (Number(res?.meta?.changes || 0) === 0) {
+          return { ok: true, idempotentReplay: true };
+        }
+      }
+    }
+    const q = await getAccountQuotaEdge(env, user, ipHash);
+    if (kind === 'session_start') {
+      if (q.sessionsStartedToday >= limits.dailySessionLimit) {
+        return { ok: false, code: role === 'guest' ? 'GUEST_DAILY_SESSION_LIMIT' : 'ACCOUNT_DAILY_SESSION_LIMIT', error: `Daily session limit (${limits.dailySessionLimit}) reached.` };
+      }
+      if (q.dailyMinutesUsed >= limits.dailyMinutesLimit) {
+        return { ok: false, code: role === 'guest' ? 'GUEST_DAILY_MINUTES_LIMIT' : 'ACCOUNT_DAILY_MINUTES_LIMIT', error: `Daily listening limit (${limits.dailyMinutesLimit} min) reached.` };
+      }
+      await env.DB.prepare(
+        `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
+         VALUES (?, ?, 1, 0, 0, 0, 1, ?)
+         ON CONFLICT(user_id, date_utc) DO UPDATE SET sessions_started = sessions_started + 1, active_sessions = active_sessions + 1, updated_at_ms = excluded.updated_at_ms`
+      ).bind(userId, dateUtc, now).run();
+      if (role !== 'google') {
+        await env.DB.prepare(
+          `INSERT INTO ip_daily_usage (ip_hash, date_utc, guest_sessions_started, guest_audio_seconds, guest_modular_chunks, updated_at_ms)
+           VALUES (?, ?, 1, 0, 0, ?)
+           ON CONFLICT(ip_hash, date_utc) DO UPDATE SET guest_sessions_started = guest_sessions_started + 1, updated_at_ms = excluded.updated_at_ms`
+        ).bind(ipHash, dateUtc, now).run();
+      }
+    } else if (kind === 'chunk') {
+      if (q.modularChunksToday >= limits.dailyChunksLimit) {
+        return { ok: false, code: role === 'guest' ? 'GUEST_DAILY_CHUNKS_LIMIT' : 'ACCOUNT_DAILY_CHUNKS_LIMIT', error: `Daily modular chunk limit (${limits.dailyChunksLimit}) reached.` };
+      }
+      await env.DB.prepare(
+        `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
+         VALUES (?, ?, 0, 0, 1, 0, 0, ?)
+         ON CONFLICT(user_id, date_utc) DO UPDATE SET modular_chunks = modular_chunks + 1, updated_at_ms = excluded.updated_at_ms`
+      ).bind(userId, dateUtc, now).run();
+      if (role !== 'google') {
+        await env.DB.prepare(
+          `INSERT INTO ip_daily_usage (ip_hash, date_utc, guest_sessions_started, guest_audio_seconds, guest_modular_chunks, updated_at_ms)
+           VALUES (?, ?, 0, 0, 1, ?)
+           ON CONFLICT(ip_hash, date_utc) DO UPDATE SET guest_modular_chunks = guest_modular_chunks + 1, updated_at_ms = excluded.updated_at_ms`
+        ).bind(ipHash, dateUtc, now).run();
+      }
+    }
+    return { ok: true, idempotentReplay: false };
+  } catch {
+    return { ok: true, idempotentReplay: false };
+  }
 }
 
 async function signCsrfToken(secret) {
@@ -1215,12 +1379,129 @@ export default {
         }, 200, origin, env);
       }
 
+      const ip = request.headers.get('CF-Connecting-IP') || 'local';
+      const ipHash = await sha256Hex(`${env.IP_HASH_SALT || 'dv'}:${ip}`);
+      const cookies = parseCookies(request.headers.get('Cookie'));
+      const rawSessionToken = cookies[SESSION_COOKIE_NAME] || '';
+      const resolvedAuth = await resolveSessionEdge(env, rawSessionToken);
+      const googleAuthConfigured = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GOOGLE_REDIRECT_URI);
+      const authPayload = {
+        authenticated: Boolean(resolvedAuth?.user && resolvedAuth.user.role === 'google'),
+        mode: resolvedAuth?.user ? resolvedAuth.user.role : 'guest',
+        googleAuthConfigured,
+        user: resolvedAuth?.user || null,
+      };
+      const isHttps = url.protocol === 'https:';
+
+      if (request.method === 'GET' && pathname === '/api/auth/me') {
+        const acctQuota = await getAccountQuotaEdge(env, resolvedAuth?.user || null, ipHash);
+        return json({ ...authPayload, auth: authPayload, quota: acctQuota }, 200, origin, env);
+      }
+
+      if (request.method === 'GET' && pathname === '/api/auth/google/start') {
+        const rate = await bumpIpRate(env, ipHash, 'auth_start', Number(env.AUTH_STARTS_PER_HOUR || 20));
+        if (!rate.ok) return json({ code: 'RATE_LIMITED', error: 'Too many sign-in attempts this hour.' }, 429, origin, env);
+        if (!googleAuthConfigured) return json({ code: 'GOOGLE_AUTH_NOT_CONFIGURED', error: 'Google Sign-In is not configured on this Worker.' }, 503, origin, env);
+        const allowlist = [env.GOOGLE_REDIRECT_URI, ...String(env.ALLOWED_REDIRECT_URIS || '').split(',').map((s) => s.trim()).filter(Boolean)];
+        if (!isAllowedRedirectUri(env.GOOGLE_REDIRECT_URI, allowlist)) return json({ code: 'INVALID_REDIRECT_CONFIG', error: 'Redirect URI not allowlisted.' }, 500, origin, env);
+        const state = randomBase64Url(24);
+        const stateHash = await sha256Hex(state);
+        const nonce = randomBase64Url(24);
+        const codeVerifier = randomBase64Url(32);
+        const codeChallenge = await sha256Base64Url(codeVerifier);
+        const returnTo = sanitizeReturnTo(url.searchParams.get('returnTo'));
+        const guestUserId = resolvedAuth?.user?.role === 'guest' ? resolvedAuth.user.id : null;
+        const now = Date.now();
+        await env.DB.prepare('DELETE FROM oauth_states WHERE expires_at_ms <= ?').bind(now).run();
+        await env.DB.prepare(
+          'INSERT INTO oauth_states (state_hash, nonce, code_verifier, guest_user_id, return_to, redirect_uri, expires_at_ms, used_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)'
+        ).bind(stateHash, nonce, codeVerifier, guestUserId, returnTo, env.GOOGLE_REDIRECT_URI, now + 600_000).run();
+        return redirectEdge(buildGoogleAuthorizeUrl({ clientId: env.GOOGLE_CLIENT_ID, redirectUri: env.GOOGLE_REDIRECT_URI, state, nonce, codeChallenge }));
+      }
+
+      if (request.method === 'GET' && pathname === '/api/auth/google/callback') {
+        const rate = await bumpIpRate(env, ipHash, 'auth_callback', 30);
+        if (!rate.ok) return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=rate_limited`);
+        if (!googleAuthConfigured || url.searchParams.get('error')) {
+          return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=oauth_denied`);
+        }
+        const code = url.searchParams.get('code') || '';
+        const stateParam = url.searchParams.get('state') || '';
+        if (!code || stateParam.length < 16) return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=invalid_state`);
+        const stateHash = await sha256Hex(stateParam);
+        const now = Date.now();
+        const st = await env.DB.prepare('SELECT * FROM oauth_states WHERE state_hash = ?').bind(stateHash).first();
+        if (!st || st.used_at_ms !== null || Number(st.expires_at_ms) <= now) {
+          return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=invalid_state`);
+        }
+        const mark = await env.DB.prepare('UPDATE oauth_states SET used_at_ms = ? WHERE state_hash = ? AND used_at_ms IS NULL').bind(now, stateHash).run();
+        if (Number(mark?.meta?.changes || 0) !== 1) return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=invalid_state`);
+        try {
+          const tokRes = await fetch(GOOGLE_TOKEN_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
+              redirect_uri: st.redirect_uri, grant_type: 'authorization_code', code_verifier: st.code_verifier,
+            }).toString(),
+          });
+          const tokData = await tokRes.json().catch(() => null);
+          if (!tokRes.ok || !tokData?.id_token) throw new Error('Token exchange failed');
+          const claims = await verifyGoogleIdToken({ idToken: tokData.id_token, expectedClientId: env.GOOGLE_CLIENT_ID, expectedNonce: st.nonce });
+          const existing = await env.DB.prepare('SELECT id FROM users WHERE google_sub = ?').bind(claims.sub).first();
+          const userId = existing ? existing.id : `usr_${randomBase64Url(18)}`;
+          if (existing) {
+            await env.DB.prepare('UPDATE users SET email = ?, email_verified = 1, display_name = ?, avatar_url = ?, updated_at_ms = ? WHERE id = ?')
+              .bind(claims.email, claims.displayName, claims.avatarUrl, now, userId).run();
+          } else {
+            await env.DB.prepare('INSERT INTO users (id, google_sub, email, email_verified, display_name, avatar_url, role, created_at_ms, updated_at_ms) VALUES (?, ?, ?, 1, ?, ?, \'google\', ?, ?)')
+              .bind(userId, claims.sub, claims.email, claims.displayName, claims.avatarUrl, now, now).run();
+          }
+          if (resolvedAuth?.tokenHash) {
+            await env.DB.prepare('UPDATE auth_sessions SET revoked_at_ms = ? WHERE token_hash = ? AND revoked_at_ms IS NULL').bind(now, resolvedAuth.tokenHash).run();
+          }
+          if (st.guest_user_id && st.guest_user_id !== userId) {
+            const linked = await env.DB.prepare('SELECT google_user_id FROM account_links WHERE guest_user_id = ?').bind(st.guest_user_id).first();
+            if (!linked) {
+              await env.DB.prepare('INSERT INTO account_links (guest_user_id, google_user_id, linked_at_ms) VALUES (?, ?, ?)').bind(st.guest_user_id, userId, now).run();
+              await env.DB.prepare('UPDATE saved_work_sessions SET user_id = ?, updated_at_ms = ? WHERE user_id = ?').bind(userId, now, st.guest_user_id).run();
+              const dateUtc = todayUtc();
+              const gUsage = await env.DB.prepare('SELECT * FROM user_daily_usage WHERE user_id = ? AND date_utc = ?').bind(st.guest_user_id, dateUtc).first();
+              if (gUsage) {
+                await env.DB.prepare(
+                  `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
+                   VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+                   ON CONFLICT(user_id, date_utc) DO UPDATE SET
+                     sessions_started = sessions_started + excluded.sessions_started,
+                     total_audio_seconds = total_audio_seconds + excluded.total_audio_seconds,
+                     modular_chunks = modular_chunks + excluded.modular_chunks,
+                     tts_previews = tts_previews + excluded.tts_previews,
+                     updated_at_ms = excluded.updated_at_ms`
+                ).bind(userId, dateUtc, gUsage.sessions_started || 0, gUsage.total_audio_seconds || 0, gUsage.modular_chunks || 0, gUsage.tts_previews || 0, now).run();
+                await env.DB.prepare('DELETE FROM user_daily_usage WHERE user_id = ?').bind(st.guest_user_id).run();
+              }
+              await env.DB.prepare('UPDATE auth_sessions SET revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL').bind(now, st.guest_user_id).run();
+            }
+          }
+          const newRaw = randomBase64Url(32);
+          const newHash = await sha256Hex(newRaw);
+          await env.DB.prepare('INSERT INTO auth_sessions (token_hash, user_id, kind, expires_at_ms, revoked_at_ms, created_at_ms, last_seen_at_ms, ip_hash) VALUES (?, ?, \'google\', ?, NULL, ?, ?, ?)')
+            .bind(newHash, userId, now + 14 * 24 * 3600_000, now, now, ipHash).run();
+          const cookieHdr = serializeSessionCookie(newRaw, { isHttps, crossSite: true, maxAgeSec: 14 * 24 * 3600 });
+          return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}${sanitizeReturnTo(st.return_to)}`, cookieHdr);
+        } catch {
+          return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=verification_failed`);
+        }
+      }
+
       if (request.method === 'GET' && pathname === '/api/bootstrap') {
         const csrfToken = await signCsrfToken(env.CSRF_SIGNING_SECRET || 'fallback-dev-only');
         const ledger = await getLedgerRow(env);
+        const acctQuota = await getAccountQuotaEdge(env, resolvedAuth?.user || null, ipHash);
         return json({
-          version: '2.4.0-cloud',
+          version: '2.5.0-cloud',
           csrfToken,
+          auth: authPayload,
           apiKeyConfigured: Boolean(env.GEMINI_API_KEY),
           model: env.GEMINI_TRANSLATE_MODEL || 'gemini-4-live-translate',
           modularBackendReady: Boolean(env.GEMINI_API_KEY),
@@ -1232,12 +1513,18 @@ export default {
           localTts: { localWorkerAvailable: false, maleOnly: true, voices: STATIC_PREVIEW_MALE_VOICES },
           kbStats: { books: KB_BOOKS.length, scholars: KB_SCHOLARS.length, glossary: KB_GLOSSARY.length, bnEnTerms: KB_TERMINOLOGY_BN_EN.length, totalDocuments: KB_DOCS.length + KB_TERMINOLOGY_BN_EN.length },
           recentSessions: [],
-          quota: formatQuota(ledger, env),
+          quota: { ...formatQuota(ledger, env), account: acctQuota },
           channels: [
             { name: 'Al-Masjid al-Haram', arabicName: 'المسجد الحرام', handle: '@twjehdm', url: 'https://www.youtube.com/@twjehdm', streamsUrl: 'https://www.youtube.com/@twjehdm/streams' },
             { name: 'Al-Masjid an-Nabawi', arabicName: 'المسجد النبوي', handle: '@wmngovksa', url: 'https://www.youtube.com/@wmngovksa', streamsUrl: 'https://www.youtube.com/@wmngovksa/streams' },
           ],
         }, 200, origin, env);
+      }
+
+      if (request.method === 'GET' && pathname === '/api/work-sessions') {
+        if (!resolvedAuth?.user) return json({ sessions: [] }, 200, origin, env);
+        const res = await env.DB.prepare('SELECT * FROM saved_work_sessions WHERE user_id = ? ORDER BY updated_at_ms DESC LIMIT 50').bind(resolvedAuth.user.id).all();
+        return json({ sessions: (res?.results || []).map(formatWorkSession) }, 200, origin, env);
       }
 
       if (request.method === 'GET' && pathname === '/api/demo/catalog') {
@@ -1258,7 +1545,8 @@ export default {
 
       if (request.method === 'GET' && pathname === '/api/quota') {
         const ledger = await getLedgerRow(env);
-        return json({ apiKeyConfigured: Boolean(env.GEMINI_API_KEY), quota: formatQuota(ledger, env) }, 200, origin, env);
+        const aq = await getAccountQuotaEdge(env, resolvedAuth?.user || null, ipHash);
+        return json({ apiKeyConfigured: Boolean(env.GEMINI_API_KEY), quota: { ...formatQuota(ledger, env), account: aq } }, 200, origin, env);
       }
 
       if (request.method === 'GET' && pathname === '/api/diagnostics') {
@@ -1266,12 +1554,118 @@ export default {
         return json({ ok: true, service: 'darsvoice-cloud', apiKeyConfigured: Boolean(env.GEMINI_API_KEY), kbLoaded: true, quota: formatQuota(ledger, env) }, 200, origin, env);
       }
 
-      if (request.method === 'POST') {
+      if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method)) {
         const csrf = request.headers.get('x-darsvoice-csrf') || '';
         const okCsrf = await verifyCsrfToken(csrf, env.CSRF_SIGNING_SECRET || 'fallback-dev-only');
         if (!okCsrf) {
           return json({ error: 'Invalid or expired session token. Reload the page.' }, 403, origin, env);
         }
+      }
+
+      if (request.method === 'POST' && pathname === '/api/auth/guest') {
+        if (resolvedAuth?.user) {
+          const aq = await getAccountQuotaEdge(env, resolvedAuth.user, ipHash);
+          return json({ auth: authPayload, quota: aq }, 200, origin, env);
+        }
+        const rate = await bumpIpRate(env, ipHash, 'guest_provision', Number(env.GUEST_PROVISIONS_PER_HOUR || 15));
+        if (!rate.ok) return json({ code: 'RATE_LIMITED', error: 'Too many guest sessions created this hour.' }, 429, origin, env);
+        const now = Date.now();
+        const userId = `gst_${randomBase64Url(18)}`;
+        const rawTok = randomBase64Url(32);
+        const tokHash = await sha256Hex(rawTok);
+        await env.DB.prepare("INSERT INTO users (id, google_sub, email, email_verified, display_name, avatar_url, role, created_at_ms, updated_at_ms) VALUES (?, NULL, NULL, 0, 'Guest', NULL, 'guest', ?, ?)")
+          .bind(userId, now, now).run();
+        await env.DB.prepare("INSERT INTO auth_sessions (token_hash, user_id, kind, expires_at_ms, revoked_at_ms, created_at_ms, last_seen_at_ms, ip_hash) VALUES (?, ?, 'guest', ?, NULL, ?, ?, ?)")
+          .bind(tokHash, userId, now + 30 * 24 * 3600_000, now, now, ipHash).run();
+        const gUser = { id: userId, role: 'guest', displayName: 'Guest', email: null, avatarUrl: null, createdAtMs: now };
+        const cookieHdr = serializeSessionCookie(rawTok, { isHttps, crossSite: true, maxAgeSec: 30 * 24 * 3600 });
+        const aq = await getAccountQuotaEdge(env, gUser, ipHash);
+        return json({ auth: { authenticated: false, mode: 'guest', googleAuthConfigured, user: gUser }, quota: aq }, 200, origin, env, { 'Set-Cookie': cookieHdr });
+      }
+
+      if (request.method === 'POST' && pathname === '/api/auth/logout') {
+        if (rawSessionToken) {
+          await env.DB.prepare('UPDATE auth_sessions SET revoked_at_ms = ? WHERE token_hash = ? AND revoked_at_ms IS NULL')
+            .bind(Date.now(), await sha256Hex(rawSessionToken)).run();
+        }
+        const clearHdr = serializeSessionCookie('', { isHttps, crossSite: true, clear: true });
+        return json({ ok: true }, 200, origin, env, { 'Set-Cookie': clearHdr });
+      }
+
+      if (request.method === 'DELETE' && pathname === '/api/account') {
+        if (!resolvedAuth?.user || resolvedAuth.user.role !== 'google') return json({ error: 'Google sign-in required.' }, 401, origin, env);
+        const body = await readJson(request);
+        if (body.confirm !== 'DELETE') return json({ error: 'Confirmation required: {"confirm":"DELETE"}.' }, 400, origin, env);
+        const uid = resolvedAuth.user.id;
+        const anonKey = `deleted:${(await sha256Hex(uid)).slice(0, 24)}`;
+        const dateUtc = todayUtc();
+        const now = Date.now();
+        const usage = await env.DB.prepare('SELECT * FROM user_daily_usage WHERE user_id = ? AND date_utc = ?').bind(uid, dateUtc).first();
+        if (usage) {
+          await env.DB.prepare(
+            `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
+             VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+             ON CONFLICT(user_id, date_utc) DO UPDATE SET
+               sessions_started = sessions_started + excluded.sessions_started,
+               total_audio_seconds = total_audio_seconds + excluded.total_audio_seconds,
+               modular_chunks = modular_chunks + excluded.modular_chunks,
+               tts_previews = tts_previews + excluded.tts_previews,
+               updated_at_ms = excluded.updated_at_ms`
+          ).bind(anonKey, dateUtc, usage.sessions_started || 0, usage.total_audio_seconds || 0, usage.modular_chunks || 0, usage.tts_previews || 0, now).run();
+        }
+        await env.DB.prepare('DELETE FROM user_daily_usage WHERE user_id = ?').bind(uid).run();
+        await env.DB.prepare('DELETE FROM quota_idempotency WHERE user_id = ?').bind(uid).run();
+        await env.DB.prepare('DELETE FROM account_links WHERE google_user_id = ?').bind(uid).run();
+        await env.DB.prepare('DELETE FROM saved_work_sessions WHERE user_id = ?').bind(uid).run();
+        await env.DB.prepare('DELETE FROM auth_sessions WHERE user_id = ?').bind(uid).run();
+        await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(uid).run();
+        const clearHdr = serializeSessionCookie('', { isHttps, crossSite: true, clear: true });
+        return json({ ok: true, deleted: true }, 200, origin, env, { 'Set-Cookie': clearHdr });
+      }
+
+      if (request.method === 'POST' && pathname === '/api/work-sessions') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const body = await readJson(request);
+        const check = validateWorkSessionInput(body, { partial: false });
+        if (!check.ok) return json({ error: check.error }, 400, origin, env);
+        const cntRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM saved_work_sessions WHERE user_id = ?').bind(resolvedAuth.user.id).first();
+        if (Number(cntRow?.cnt || 0) >= 50) return json({ code: 'WORK_SESSION_LIMIT', error: 'Maximum 50 saved sessions.' }, 429, origin, env);
+        const id = `ws_${randomBase64Url(12)}`;
+        const now = Date.now();
+        const v = check.value;
+        await env.DB.prepare(
+          'INSERT INTO saved_work_sessions (id, user_id, title, video_id, source_url, source_language, target_language, translation_mode, voice_id, active_book_id, speed, created_at_ms, updated_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        ).bind(id, resolvedAuth.user.id, v.title, v.videoId, v.sourceUrl, v.sourceLanguage, v.targetLanguage, v.translationMode, v.voiceId, v.activeBookId, v.speed, now, now).run();
+        const row = await env.DB.prepare('SELECT * FROM saved_work_sessions WHERE id = ? AND user_id = ?').bind(id, resolvedAuth.user.id).first();
+        return json({ session: formatWorkSession(row) }, 201, origin, env);
+      }
+
+      const wsEdgeMatch = pathname.match(/^\/api\/work-sessions\/([A-Za-z0-9_-]{3,80})$/);
+      if (wsEdgeMatch && request.method === 'PATCH') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const body = await readJson(request);
+        const check = validateWorkSessionInput(body, { partial: true });
+        if (!check.ok) return json({ error: check.error }, 400, origin, env);
+        const ex = await env.DB.prepare('SELECT * FROM saved_work_sessions WHERE id = ? AND user_id = ?').bind(wsEdgeMatch[1], resolvedAuth.user.id).first();
+        if (!ex) return json({ error: 'Work session not found.' }, 404, origin, env);
+        const v = check.value;
+        await env.DB.prepare(
+          'UPDATE saved_work_sessions SET title = ?, video_id = ?, source_url = ?, source_language = ?, target_language = ?, translation_mode = ?, voice_id = ?, active_book_id = ?, speed = ?, updated_at_ms = ? WHERE id = ? AND user_id = ?'
+        ).bind(
+          v.title ?? ex.title, v.videoId !== undefined ? v.videoId : ex.video_id, v.sourceUrl !== undefined ? v.sourceUrl : ex.source_url,
+          v.sourceLanguage ?? ex.source_language, v.targetLanguage ?? ex.target_language, v.translationMode ?? ex.translation_mode,
+          v.voiceId ?? ex.voice_id, v.activeBookId !== undefined ? v.activeBookId : ex.active_book_id, v.speed ?? ex.speed,
+          Date.now(), wsEdgeMatch[1], resolvedAuth.user.id
+        ).run();
+        const upd = await env.DB.prepare('SELECT * FROM saved_work_sessions WHERE id = ? AND user_id = ?').bind(wsEdgeMatch[1], resolvedAuth.user.id).first();
+        return json({ session: formatWorkSession(upd) }, 200, origin, env);
+      }
+
+      if (wsEdgeMatch && request.method === 'DELETE') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const del = await env.DB.prepare('DELETE FROM saved_work_sessions WHERE id = ? AND user_id = ?').bind(wsEdgeMatch[1], resolvedAuth.user.id).run();
+        if (Number(del?.meta?.changes || 0) === 0) return json({ error: 'Work session not found.' }, 404, origin, env);
+        return json({ ok: true, deleted: true }, 200, origin, env);
       }
 
       if (request.method === 'POST' && pathname === '/api/diagnostics/event') {
@@ -1310,8 +1704,6 @@ export default {
         }, 200, origin, env);
       }
 
-      const ip = request.headers.get('CF-Connecting-IP') || 'local';
-      const ipHash = await sha256Hex(`${env.IP_HASH_SALT || 'dv'}:${ip}`);
       const userKey = (request.headers.get('x-user-gemini-key') || '').trim();
       const usingPersonalKey = Boolean(userKey);
       const effectiveKey = (userKey || env.GEMINI_API_KEY || '').trim();
@@ -1339,6 +1731,10 @@ export default {
           const rate = await bumpIpRate(env, ipHash, 'token', Number(env.IP_TOKENS_PER_HOUR || 12));
           if (!rate.ok) {
             return json({ code: 'RATE_LIMITED', error: 'Too many live sessions started this hour from your IP. Please wait and retry.', quota: formatQuota(ledger, env) }, 429, origin, env);
+          }
+          const aqCheck = await consumeQuotaEdge(env, resolvedAuth?.user || null, ipHash, 'session_start', request.headers.get('x-idempotency-key') || '');
+          if (!aqCheck.ok) {
+            return json({ code: aqCheck.code, error: aqCheck.error, quota: { ...formatQuota(ledger, env), account: await getAccountQuotaEdge(env, resolvedAuth?.user || null, ipHash) } }, 429, origin, env);
           }
         }
 
@@ -1407,9 +1803,24 @@ export default {
         const delta = Math.max(0, Math.min(30, Number(body.deltaAudioSeconds) || 0));
         if (delta > 0 && !usingPersonalKey) {
           await env.DB.prepare('UPDATE daily_quota_ledger SET total_audio_seconds = total_audio_seconds + ? WHERE date_utc = ?').bind(delta, todayUtc()).run();
+          const uid = resolvedAuth?.user?.id || `anon:${ipHash.slice(0, 24)}`;
+          const now = Date.now();
+          await env.DB.prepare(
+            `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
+             VALUES (?, ?, 0, ?, 0, 0, 0, ?)
+             ON CONFLICT(user_id, date_utc) DO UPDATE SET total_audio_seconds = total_audio_seconds + excluded.total_audio_seconds, updated_at_ms = excluded.updated_at_ms`
+          ).bind(uid, todayUtc(), delta, now).run().catch(() => {});
+          if (resolvedAuth?.user?.role !== 'google') {
+            await env.DB.prepare(
+              `INSERT INTO ip_daily_usage (ip_hash, date_utc, guest_sessions_started, guest_audio_seconds, guest_modular_chunks, updated_at_ms)
+               VALUES (?, ?, 0, ?, 0, ?)
+               ON CONFLICT(ip_hash, date_utc) DO UPDATE SET guest_audio_seconds = guest_audio_seconds + excluded.guest_audio_seconds, updated_at_ms = excluded.updated_at_ms`
+            ).bind(ipHash, todayUtc(), delta, now).run().catch(() => {});
+          }
         }
         const ledger = await getLedgerRow(env);
-        return json({ ok: true, quota: formatQuota(ledger, env) }, 200, origin, env);
+        const aq = await getAccountQuotaEdge(env, resolvedAuth?.user || null, ipHash);
+        return json({ ok: true, quota: { ...formatQuota(ledger, env), account: aq } }, 200, origin, env);
       }
 
       if (request.method === 'POST' && pathname === '/api/session/rate-limit') {
@@ -1424,8 +1835,13 @@ export default {
       }
 
       if (request.method === 'POST' && pathname === '/api/session/end') {
+        const uid = resolvedAuth?.user?.id || `anon:${ipHash.slice(0, 24)}`;
+        await env.DB.prepare(
+          'UPDATE user_daily_usage SET active_sessions = CASE WHEN active_sessions > 0 THEN active_sessions - 1 ELSE 0 END, updated_at_ms = ? WHERE user_id = ? AND date_utc = ?'
+        ).bind(Date.now(), uid, todayUtc()).run().catch(() => {});
         const ledger = await getLedgerRow(env);
-        return json({ ok: true, quota: formatQuota(ledger, env) }, 200, origin, env);
+        const aq = await getAccountQuotaEdge(env, resolvedAuth?.user || null, ipHash);
+        return json({ ok: true, quota: { ...formatQuota(ledger, env), account: aq } }, 200, origin, env);
       }
 
       if (request.method === 'POST' && pathname === '/api/modular/translate-chunk') {
@@ -1440,6 +1856,8 @@ export default {
         if (!usingPersonalKey) {
           const rate = await bumpIpRate(env, ipHash, 'chunk', Number(env.IP_CHUNKS_PER_HOUR || 120));
           if (!rate.ok) return json({ code: 'RATE_LIMITED', error: 'Hourly modular chunk cap reached for this IP.' }, 429, origin, env);
+          const aqChunk = await consumeQuotaEdge(env, resolvedAuth?.user || null, ipHash, 'chunk', request.headers.get('x-idempotency-key') || '');
+          if (!aqChunk.ok) return json({ code: aqChunk.code, error: aqChunk.error }, 429, origin, env);
         }
         if (!body.pcm16kBase64) return json({ error: 'Missing pcm16kBase64' }, 400, origin, env);
         const rawPcm = b64ToBytes(body.pcm16kBase64);
