@@ -12,7 +12,7 @@
  *   - Stateless HMAC-SHA256 CSRF tokens via Web Crypto API.
  */
 
-import { KB_GLOSSARY, KB_SCHOLARS, KB_BOOKS } from './kb-bundle.mjs';
+import { KB_GLOSSARY, KB_SCHOLARS, KB_BOOKS, KB_TERMINOLOGY_BN_EN } from './kb-bundle.mjs';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com';
 const WS_CONSTRAINED_BASE =
@@ -29,6 +29,13 @@ const DOWNLOAD_ASSETS = Object.freeze({
     contentType: 'application/vnd.android.package-archive',
   }),
 });
+
+const SUPPORTED_SOURCES = [
+  { code: 'ar', label: 'Arabic (Classical Duroos)', nativeLabel: 'العربية' },
+  { code: 'bn', label: 'Bangla (বাংলা)', nativeLabel: 'বাংলা' },
+  { code: 'en', label: 'English', nativeLabel: 'English' },
+  { code: 'auto', label: 'Auto-Detect (AR / BN / EN)', nativeLabel: 'Auto' },
+];
 
 const SUPPORTED_TARGETS = [
   { code: 'en', label: 'English', nativeLabel: 'English' },
@@ -322,9 +329,56 @@ const STATIC_PREVIEW_MALE_VOICES = [
    ========================================================================== */
 const ARABIC_DIACRITICS_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
 const NON_WORD_RE = /[^\u0621-\u064A0-9A-Za-z\s]+/g;
+const NON_MULTI_WORD_RE = /[^\u0621-\u064A\u0980-\u09FF0-9A-Za-z\s]+/g;
 const ARABIC_SCRIPT_RE = /[\u0600-\u06FF]/;
+const BENGALI_SCRIPT_RE = /[\u0980-\u09FF]/;
 const VERSE_NUM_RE = /\b\d{1,3}:\d{1,3}\b/g;
 const FOREIGN_SCRIPT_RE = /[\u0400-\u04FF\u0900-\u0963\u0966-\u097F\u0E00-\u0E7F\u4E00-\u9FFF\u3040-\u30FF]/;
+const TECH_ACRONYM_ALLOW = new Set(['api', 'http', 'https', 'json', 'tts', 'asr', 'khz', 'hz', 'ms', 'mb', 'gb', 'cpu', 'gpu', 'ai', 'websocket', 'pdf', 'wav', 'pcm', 'url', 'seo', 'pwa', 'ui', 'ux', 'en', 'bn', 'ar', 'ah', 'ok']);
+const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+function normalizeMultilingual(text) {
+  if (!text) return '';
+  return normDigits(text)
+    .normalize('NFC')
+    .replace(/[\u200c\u200d]/g, '')
+    .replace(ARABIC_DIACRITICS_RE, '')
+    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/\u0624/g, '\u0648')
+    .replace(/\u0626/g, '\u064A')
+    .replace(NON_MULTI_WORD_RE, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+function normalizeTextForSpeechEdge(text, lang) {
+  let out = String(text || '').normalize('NFC').trim()
+    .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/`([^`]+)`/g, '$1')
+    .replace(/[\u200c\u200d]/g, '').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim();
+  if (lang === 'bn') {
+    const bnNum = (n) => String(n).replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
+    out = out
+      .replace(/\b([0-9০-৯]+(?:\.[0-9০-৯]+)?)\s*kHz\b/gi, (_, n) => `${bnNum(n)} কিলোহার্টজ`)
+      .replace(/\b([0-9০-৯]+(?:\.[0-9০-৯]+)?)\s*ms\b/gi, (_, n) => `${bnNum(n)} মিলিসেকেন্ড`)
+      .replace(/([0-9০-৯]+(?:\.[0-9০-৯]+)?)\s*%/g, (_, n) => `${bnNum(n)} শতাংশ`)
+      .replace(/\bWebSocket\b/gi, 'ওয়েবসকেট')
+      .replace(/\bAPI\b/g, 'এপিআই')
+      .replace(/([\u0980-\u09FF])-([\u0980-\u09FF])/g, '$1 $2');
+  } else {
+    out = out
+      .replace(/\b(\d+(?:\.\d+)?)\s*kHz\b/gi, '$1 kilohertz')
+      .replace(/\b(\d+(?:\.\d+)?)\s*ms\b/gi, '$1 milliseconds')
+      .replace(/\b(\d+(?:\.\d+)?)\s*%/g, '$1 percent')
+      .replace(/\bWebSocket\b/g, 'web socket');
+  }
+  if (out.length <= 900) return out;
+  const slice = out.slice(0, 900);
+  const idx = Math.max(slice.lastIndexOf('।'), slice.lastIndexOf('.'), slice.lastIndexOf('?'), slice.lastIndexOf('!'));
+  return (idx >= 400 ? slice.slice(0, idx + 1) : slice.slice(0, Math.max(1, slice.lastIndexOf(' ')))).trim();
+}
 
 function normalizeArabic(text) {
   if (!text) return '';
@@ -375,6 +429,55 @@ const KB_DOCS = [
   }),
   ...KB_BOOKS.map((b) => ({ kind: 'book', id: b.id, phrases: [normalizeArabic(b.arabic_title)].filter(Boolean), tokens: new Set(tokenizeArabic(b.arabic_title)), entry: b })),
 ];
+
+const MULTI_KB_DOCS = [
+  ...KB_TERMINOLOGY_BN_EN.map((t) => {
+    const phrases = [...new Set([t.en, t.bn, t.ar || '', ...(t.aliases_en || []), ...(t.aliases_bn || [])].map(normalizeMultilingual).filter((p) => p.length >= 2))];
+    const tokens = new Set(phrases.flatMap((p) => p.split(' ')).filter((x) => x.length >= 2));
+    return { kind: 'bn_en', id: t.id, phrases, tokens, entry: t };
+  }),
+  ...KB_GLOSSARY.map((e) => {
+    const phrases = [...new Set([e.arabic, e.transliteration || '', ...(e.alternatives || [])].map(normalizeMultilingual).filter((p) => p.length >= 2))];
+    const tokens = new Set(phrases.flatMap((p) => p.split(' ')).filter((x) => x.length >= 2));
+    return { kind: 'term', id: e.id, phrases, tokens, entry: e };
+  }),
+  ...KB_SCHOLARS.map((s) => {
+    const phrases = [...new Set([...(s.arabic_names || []), s.english || '', s.bengali || ''].map(normalizeMultilingual).filter((p) => p.length >= 2))];
+    const tokens = new Set(phrases.flatMap((p) => p.split(' ')).filter((x) => x.length >= 2));
+    return { kind: 'scholar', id: s.id, phrases, tokens, entry: s };
+  }),
+  ...KB_BOOKS.map((b) => {
+    const phrases = [...new Set([b.arabic_title, b.english_title || '', b.bengali_title || '', b.transliteration || ''].map(normalizeMultilingual).filter((p) => p.length >= 2))];
+    const tokens = new Set(phrases.flatMap((p) => p.split(' ')).filter((x) => x.length >= 2));
+    return { kind: 'book', id: b.id, phrases, tokens, entry: b };
+  }),
+];
+
+function retrieveKbMultilingual(query, srcLang = 'auto', topK = 8, activeBookId = null) {
+  if (srcLang === 'ar') return retrieveKb(query, topK, activeBookId);
+  const normQ = normalizeMultilingual(query);
+  if (!normQ) return [];
+  const padded = ` ${normQ} `;
+  const qToks = new Set(normQ.split(' ').filter((x) => x.length >= 2));
+  const scored = [];
+  for (const d of MULTI_KB_DOCS) {
+    let score = 0;
+    let exact = false;
+    for (const ph of d.phrases) {
+      if (ph.length >= 2 && padded.includes(` ${ph} `)) { score += 11 + Math.min(6, ph.split(' ').length * 1.4); exact = true; break; }
+    }
+    if (!exact) {
+      let overlap = 0;
+      for (const t of qToks) if (d.tokens.has(t)) overlap += 1;
+      if (overlap >= 2) score += overlap * 2.1;
+    }
+    if (activeBookId && d.kind === 'book' && d.id === activeBookId) score = Math.max(score + 20, 200);
+    if (d.kind === 'bn_en' && score > 0) score += 2;
+    if (score >= 2.8) scored.push({ kind: d.kind, id: d.id, score: Number(score.toFixed(2)), entry: d.entry });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, topK);
+}
 
 const KB_IDF = (() => {
   const df = new Map();
@@ -449,10 +552,27 @@ function normDigits(s) {
   return String(s || '').replace(/[٠-٩۰-۹০-৯]/g, (c) => EASTERN_BN_DIGIT_MAP[c] || c);
 }
 
+const ALLOWED_HYPHEN_REDUPS = new Set([
+  'ধীরে', 'মাঝে', 'আস্তে', 'পাশে', 'সাথে', 'কখনো', 'বার', 'এক', 'ছোট', 'বড়', 'ভালো',
+  'নতুন', 'ভিন্ন', 'আলাদা', 'নিজ', 'একটু', 'দিন', 'মাস', 'বছর', 'সকাল', 'রাত',
+  'fifty', 'bye', 'so', 'no', 'blah',
+]);
+const SENTENCE_STOPWORDS = new Set([
+  'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'her', 'was', 'one', 'our', 'out',
+  'has', 'his', 'how', 'its', 'may', 'new', 'now', 'old', 'see', 'two', 'who', 'did', 'get', 'let',
+  'put', 'say', 'she', 'too', 'use', 'that', 'this', 'with', 'from', 'they', 'been', 'have', 'were',
+  'will', 'into', 'than', 'then', 'them', 'what', 'when', 'your', 'also', 'only', 'just', 'about',
+  'এবং', 'কিন্তু', 'তবে', 'হলো', 'হয়', 'করা', 'করে', 'করেছেন', 'একটি', 'এই', 'সেই', 'তার', 'তাঁর',
+  'জন্য', 'থেকে', 'নিয়ে', 'দিয়ে', 'হয়ে', 'বলে',
+]);
+const BN_NOMINAL_SUFFIXES = [
+  'গুলোর', 'সমূহের', 'টির', 'টার', 'গুলো', 'গুলি', 'সমূহ', 'েরা', 'ের', 'এর', 'তে', 'কে', 'টি', 'টা', 'গণ', 'রা', 'র', 'ে', 'ও', 'ই',
+];
+
 function dedupBoundaryOverlap(prevText, currText, minWords = 2, maxWords = 8) {
   const prevRaw = String(prevText || '').trim();
   const currRaw = String(currText || '').trim();
-  if (!prevRaw || !currRaw) return { text: currRaw, overlapWordsRemoved: 0 };
+  if (!prevRaw || !currRaw) return { text: currRaw, overlapWordsRemoved: 0, duplicateSentenceRemoved: false };
   const normTok = (t) => normDigits(t).normalize('NFC').toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
   const pToks = prevRaw.split(/\s+/).map(normTok).filter(Boolean);
   const cOrig = currRaw.split(/\s+/).filter(Boolean);
@@ -464,10 +584,72 @@ function dedupBoundaryOverlap(prevText, currText, minWords = 2, maxWords = 8) {
     }
     if (ok) {
       const rem = cOrig.slice(k).join(' ').replace(/^[,;:—–\-।]+\s*/, '').trim();
-      if (rem.length > 0) return { text: rem, overlapWordsRemoved: k };
+      if (rem.length > 0) return { text: rem, overlapWordsRemoved: k, duplicateSentenceRemoved: false };
     }
   }
-  return { text: currRaw, overlapWordsRemoved: 0 };
+  const currSentences = currRaw.split(/(?<=[.!?।])\s+/).map((s) => s.trim()).filter(Boolean);
+  if (currSentences.length >= 2) {
+    const prevSentences = prevRaw.split(/(?<=[.!?।])\s+/).map((s) => s.trim()).filter(Boolean);
+    const contentWords = (s) => new Set(s.split(/\s+/).map(normTok).filter((w) => w.length >= 3 && !SENTENCE_STOPWORDS.has(w)));
+    const prevWords = contentWords(prevSentences[prevSentences.length - 1] || prevRaw);
+    const firstWords = contentWords(currSentences[0]);
+    if (firstWords.size >= 3 && prevWords.size >= 3) {
+      let shared = 0;
+      for (const w of firstWords) if (prevWords.has(w)) shared += 1;
+      if (shared >= 3 && shared / firstWords.size >= 0.75 && firstWords.size - shared <= 1) {
+        const remaining = currSentences.slice(1).join(' ').trim();
+        if (remaining) return { text: remaining, overlapWordsRemoved: currSentences[0].split(/\s+/).filter(Boolean).length, duplicateSentenceRemoved: true };
+      }
+    }
+  }
+  return { text: currRaw, overlapWordsRemoved: 0, duplicateSentenceRemoved: false };
+}
+
+function matchesTermMorphEdge(candidate, lowOut, targetLanguage) {
+  const cand = String(candidate || '').normalize('NFC').toLowerCase().trim();
+  if (cand.length < 2 || cand.length > 36) return false;
+  const hay = String(lowOut || '').normalize('NFC').toLowerCase();
+  if (!hay) return false;
+  if (targetLanguage === 'bn') {
+    if (hay.includes(cand)) return true;
+    if (cand.length < 3) return false;
+    const stems = cand.endsWith('হ') && cand.length >= 4 ? [cand, cand.slice(0, -1)] : [cand];
+    const tokens = hay.split(/[\s,.;:!?'"()\[\]{}।—–\-/]+/).filter(Boolean);
+    for (const tok of tokens) {
+      for (const st of stems) {
+        if (tok === st) return true;
+        if (tok.startsWith(st) && BN_NOMINAL_SUFFIXES.includes(tok.slice(st.length))) return true;
+      }
+    }
+    return false;
+  }
+  if (cand.length < 3) return hay.includes(cand);
+  return new RegExp(`\\b${cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es|'s|’s)?\\b`, 'i').test(hay);
+}
+
+function shouldRefineEdge(hits, translation, targetLanguage, safety, modelUncertain, forceTwoPass) {
+  if (forceTwoPass || modelUncertain || !String(translation || '').trim()) return true;
+  if (safety.criticalCount > 0 || (safety.warnings && safety.warnings.length > 0)) return true;
+  const lowOut = String(translation || '').normalize('NFC').toLowerCase();
+  for (const h of (hits || []).slice(0, 6)) {
+    const dom = h.entry?.domain || h.kind;
+    const highPrio = h.kind === 'term' || h.kind === 'scholar' || (h.kind === 'bn_en' && (['islamic', 'proper_noun', 'technical'].includes(dom) || Number(h.score || 0) >= 12));
+    if (!highPrio) continue;
+    const rawTarget = targetLanguage === 'bn' ? (h.entry?.bengali || h.entry?.bn || '') : (h.entry?.english || h.entry?.en || '');
+    const aliases = targetLanguage === 'bn' ? (h.entry?.aliases_bn || []) : (h.entry?.aliases_en || h.entry?.alternatives || []);
+    const variants = [];
+    if (rawTarget) {
+      const base = String(rawTarget).split('—')[0].trim();
+      const paren = base.match(/\(([^)]+)\)/);
+      const core = base.split('(')[0].trim();
+      if (core) variants.push(core);
+      if (paren?.[1]) for (const p of paren[1].split(/[,/]/)) if (p.trim()) variants.push(p.trim());
+    }
+    for (const a of aliases) { const c = String(a || '').split('(')[0].split('—')[0].trim(); if (c) variants.push(c); }
+    const uniq = [...new Set(variants.map((v) => v.normalize('NFC').toLowerCase()).filter((v) => v.length >= 2 && v.length <= 36))];
+    if (uniq.length > 0 && !uniq.some((v) => matchesTermMorphEdge(v, lowOut, targetLanguage))) return true;
+  }
+  return false;
 }
 
 function extractNumTokens(s) {
@@ -489,8 +671,9 @@ const NEG_GUARDS = [
   { id: 'neg_la_ilaha', ar: ['لا اله الا الله'], en: ['no god', 'no deity', 'none worthy of worship', 'except allah'], bn: ['কোনো ইলাহ নেই', 'কোনো উপাস্য নেই', 'আল্লাহ ছাড়া'] },
 ];
 
-function evaluateSafety(arabic, translation, lang) {
+function evaluateSafety(arabic, translation, lang, sourceLanguage = 'ar') {
   const normAr = normalizeArabic(arabic);
+  const lowSrc = String(arabic || '').normalize('NFC').toLowerCase();
   const lowOut = String(translation || '').normalize('NFC').toLowerCase();
   const criticalErrors = [];
   const warnings = [];
@@ -500,6 +683,26 @@ function evaluateSafety(arabic, translation, lang) {
   }
   if (FOREIGN_SCRIPT_RE.test(translation)) criticalErrors.push('FOREIGN_SCRIPT_CORRUPTION');
   if (ARABIC_SCRIPT_RE.test(translation)) warnings.push('UNTRANSLATED_ARABIC_SCRIPT_LEAK');
+  if (lang === 'en' && sourceLanguage === 'bn' && BENGALI_SCRIPT_RE.test(translation)) warnings.push('UNTRANSLATED_BENGALI_SCRIPT_LEAK');
+  if (lang === 'bn' && sourceLanguage === 'en') {
+    const latin = (translation.match(/[A-Za-z]{2,}/g) || []).filter((w) => !TECH_ACRONYM_ALLOW.has(w.toLowerCase()));
+    if (latin.length >= 4) warnings.push(`UNTRANSLATED_ENGLISH_PROSE (${latin.slice(0, 4).join(', ')})`);
+  }
+  if (sourceLanguage === 'bn' || sourceLanguage === 'en' || sourceLanguage === 'auto') {
+    const biGuards = [
+      { bn: ['ইবাদত', 'ইবাদাত'], en: ['worship', 'ibadah'], badBn: ['পূজা'], badEn: [] },
+      { bn: ['ওয়াজিব', 'আবশ্যক', 'বাধ্যতামূলক', 'ফরয'], en: ['obligatory', 'obligation', 'wajib', 'duty'], badBn: ['অপরাধ', 'গুনাহ'], badEn: ['crime', 'sin'] },
+      { bn: ['শিরক', 'শির্ক'], en: ['shirk', 'polytheism'], badBn: ['একত্ববাদ'], badEn: ['monotheism'] },
+      { bn: ['সনদ', 'ইসনাদ'], en: ['chain of narration', 'isnad'], badBn: ['ইস্তেমাল', 'ব্যবহার'], badEn: ['usage'] },
+    ];
+    for (const bg of biGuards) {
+      const srcHits = sourceLanguage === 'bn' ? bg.bn : sourceLanguage === 'en' ? bg.en : [...bg.bn, ...bg.en];
+      if (!srcHits.some((v) => lowSrc.includes(v.normalize('NFC').toLowerCase()))) continue;
+      for (const bad of (lang === 'bn' ? bg.badBn : bg.badEn)) {
+        if (lowOut.includes(bad.normalize('NFC').toLowerCase())) criticalErrors.push(`CRITICAL_REVERSAL (${bad})`);
+      }
+    }
+  }
   const srcRefs = new Set(arabic.match(VERSE_NUM_RE) || []);
   for (const r of new Set(translation.match(VERSE_NUM_RE) || [])) {
     if (!srcRefs.has(r)) criticalErrors.push(`UNSPOKEN_CITATION_INSERTED (${r})`);
@@ -544,6 +747,24 @@ function evaluateSafety(arabic, translation, lang) {
       protectedHits.push({ id: t.id, status: 'OK' });
     }
   }
+  // Repetition / stutter check (3x whitespace tokens + unwanted hyphenated doubles)
+  const rToks = lowOut.split(/\s+/).filter(Boolean);
+  for (let i = 0; i < rToks.length - 2; i += 1) {
+    if (rToks[i].length >= 3 && rToks[i] === rToks[i + 1] && rToks[i] === rToks[i + 2]) {
+      warnings.push(`REPETITION_STUTTER (${rToks[i]})`);
+      break;
+    }
+  }
+  const hyphenDupRe = /(?:^|[^\p{L}\p{M}])([\p{L}\p{M}]{3,})\s*[-–—]\s*\1(?=$|[^\p{L}\p{M}])/gu;
+  let hdMatch;
+  while ((hdMatch = hyphenDupRe.exec(lowOut)) !== null) {
+    const word = hdMatch[1];
+    if (!ALLOWED_HYPHEN_REDUPS.has(word)) {
+      warnings.push(`REPETITION_STUTTER (${word}-${word})`);
+      break;
+    }
+  }
+
   for (const ng of NEG_GUARDS) {
     if (!ng.ar.some((v) => normAr.includes(normalizeArabic(v)))) continue;
     if (!(lang === 'bn' ? ng.bn : ng.en).some((x) => lowOut.includes(x.normalize('NFC').toLowerCase()))) {
@@ -697,7 +918,13 @@ function formatQuota(row, env) {
   };
 }
 
-function buildInstruction(targetLang, sourceBook) {
+function buildInstruction(targetLang, sourceBook, sourceLanguage = 'ar') {
+  if (sourceLanguage === 'bn' && targetLang === 'en') {
+    return 'Translate this live Bangla (Bangladeshi Bengali) speech faithfully into clear, natural, native-sounding English. Preserve code-switched English technical terms (API latency, caching, WebSocket), proper nouns (Dhaka, scholars, books), numbers, dates, percentages, and Islamic terminology (Allah, Tawheed, Shirk, Sunnah, Aqidah, Wajib) accurately without commentary. If silent or unclear, remain silent.';
+  }
+  if (sourceLanguage === 'en' && targetLang === 'bn') {
+    return 'Translate this live English speech faithfully into clear, natural Bangladeshi Bengali (বাংলা, SOV word order). Keep technical acronyms intelligible (API, WebSocket, kHz), preserve numbers, dates, percentages, and proper nouns, and use accurate Islamic terminology (আল্লাহ, তাওহীদ, শিরক, সুন্নাহ, আকীদা, সনদ, ওয়াজিব, ইবাদত). Never use "পূজা" for worship or "অপরাধ" for obligation. If silent or unclear, remain silent.';
+  }
   const base =
     targetLang === 'bn'
       ? 'এই সরাসরি ক্লাসিক্যাল আরবি ইসলামি দারস (বক্তব্য) স্পষ্ট, মার্জিত ও প্রমিত বাংলাদেশি বাংলায় (স্বাভাবিক SOV বাক্যগঠনে) বিশ্বস্তভাবে অনুবাদ করুন। শুধুমাত্র একজন তাৎক্ষণিক দোভাষীর মতো আলেমের কথা অনুবাদ করুন; নিজের কোনো ব্যাখ্যা বা মন্তব্য যোগ করবেন না। ইসলামি পরিভাষা ধারাবাহিকভাবে ব্যবহার করুন: আল্লাহ, তাওহীদ, শিরক, সুন্নাহ, বিদআত, আকীদা, ফিকহ, হাদীস, সহীহ, হাসান, যঈফ, তাকওয়া, ঈমান, ইহসান, সালাফ এবং তাফসীর; ইবাদতের অর্থে "পূজা" বা ওয়াজিবের অর্থে "অপরাধ" কখনো বলবেন না। বক্তা না বললে সূরা-আয়াত নম্বর বা হাদীসের মান বানিয়ে বলবেন না। সকল সংখ্যা, তারিখ ও অধ্যায় নম্বর এবং কথ্য সংযোগশব্দ (يعني, طيب, هذي, وش, نشوف) স্বাভাবিকভাবে রক্ষা করুন। বক্তা থামলে বা অস্পষ্ট হলে নীরব থাকুন।'
@@ -751,37 +978,107 @@ function rmsInt16Bytes(bytes) {
   return Math.sqrt(sq / n);
 }
 
-async function callGeminiFlashJson(apiKey, model, parts, systemInstruction) {
-  let res;
-  let data = null;
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    res = await fetch(`${GEMINI_API_BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        systemInstruction: systemInstruction ? { parts: [{ text: systemInstruction }] } : undefined,
-        generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
-      }),
-    });
-    data = await res.json().catch(() => null);
-    if (res.status !== 503 || attempt === 2) break;
-    await new Promise((r) => setTimeout(r, 1500));
+function extractBalancedObjEdge(raw) {
+  const start = raw.indexOf('{');
+  if (start < 0) return null;
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return raw.slice(start, i + 1);
+    }
   }
-  if (!res.ok) {
-    const err = new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
-    err.statusCode = res.status;
-    err.code = res.status === 429 ? 'RESOURCE_EXHAUSTED' : 'GEMINI_ERROR';
-    throw err;
+  return null;
+}
+
+function parseGeminiJsonEdge(raw, expectedSchema = 'asr_mt') {
+  const cleaned = String(raw || '').trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
+  if (!cleaned) { const e = new Error('Gemini Flash returned an empty response.'); e.code = 'EMPTY_MODEL_RESPONSE'; throw e; }
+  let obj = null;
+  try { obj = JSON.parse(cleaned); } catch {
+    const bal = extractBalancedObjEdge(cleaned);
+    if (bal) { try { obj = JSON.parse(bal); } catch { obj = null; } }
   }
-  const raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-  const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
-  try {
-    return JSON.parse(cleaned);
-  } catch {
-    const m = cleaned.match(/"translation"\s*:\s*"((?:\\.|[^"\\])*)"/);
-    if (m) return { translation: JSON.parse(`"${m[1]}"`), uncertain: false };
-    throw new Error('Could not parse structured JSON from Gemini Flash response.');
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    const tm = cleaned.match(/"translation"\s*:\s*"((?:\\.|[^"\\])*)"/);
+    const sm = cleaned.match(/"(?:source_transcript|arabic_transcript)"\s*:\s*"((?:\\.|[^"\\])*)"/);
+    let tr = '', src = '';
+    if (tm) { try { tr = JSON.parse(`"${tm[1]}"`); } catch {} }
+    if (sm) { try { src = JSON.parse(`"${sm[1]}"`); } catch {} }
+    if (tr.trim() || src.trim()) {
+      obj = { is_speech: true, source_transcript: src, arabic_transcript: src, translation: tr, uncertain: true, uncertain_spans: [] };
+    } else {
+      const e = new Error('Could not parse structured JSON from Gemini Flash response.');
+      e.code = 'MALFORMED_JSON';
+      throw e;
+    }
+  }
+  if (expectedSchema === 'mt') {
+    const tr = typeof obj.translation === 'string' ? obj.translation.trim() : '';
+    if (!tr) { const e = new Error('Gemini Flash MT JSON missing translation.'); e.code = 'MALFORMED_JSON'; throw e; }
+    return { translation: tr, uncertain: Boolean(obj.uncertain) };
+  }
+  const src = typeof obj.source_transcript === 'string' ? obj.source_transcript : (typeof obj.arabic_transcript === 'string' ? obj.arabic_transcript : '');
+  return {
+    is_speech: typeof obj.is_speech === 'boolean' ? obj.is_speech : Boolean(src.trim()),
+    detected_language: typeof obj.detected_language === 'string' ? obj.detected_language : '',
+    source_transcript: src,
+    arabic_transcript: src,
+    translation: typeof obj.translation === 'string' ? obj.translation : '',
+    uncertain: Boolean(obj.uncertain),
+    uncertain_spans: Array.isArray(obj.uncertain_spans) ? obj.uncertain_spans.filter((x) => typeof x === 'string') : [],
+  };
+}
+
+async function callGeminiFlashJson(apiKey, model, parts, systemInstruction, expectedSchema = 'asr_mt') {
+  let jsonRetries = 0;
+  while (true) {
+    const activeParts = jsonRetries === 0 ? parts : [...parts, { text: 'Return ONE valid minified JSON object only with properly escaped quotes and no markdown.' }];
+    let res;
+    let data = null;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      res = await fetch(`${GEMINI_API_BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: activeParts }],
+          systemInstruction: systemInstruction ? { parts: [{ text: systemInstruction }] } : undefined,
+          generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+        }),
+      });
+      data = await res.json().catch(() => null);
+      if (res.ok || (res.status !== 503 && res.status !== 429) || attempt === 3) break;
+      const ra = Number.parseFloat(res.headers.get('retry-after') || '');
+      const waitMs = Number.isFinite(ra) && ra > 0 ? Math.min(5000, Math.round(ra * 1000)) : 1400 * attempt;
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+    if (!res.ok) {
+      const err = new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
+      err.statusCode = res.status;
+      err.code = res.status === 429 ? 'RESOURCE_EXHAUSTED' : res.status === 503 ? 'UPSTREAM_503' : 'GEMINI_ERROR';
+      throw err;
+    }
+    const raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+    try {
+      return parseGeminiJsonEdge(raw, expectedSchema);
+    } catch (pe) {
+      if ((pe.code === 'MALFORMED_JSON' || pe.code === 'EMPTY_MODEL_RESPONSE') && jsonRetries < 1) {
+        jsonRetries += 1;
+        continue;
+      }
+      pe.code = 'MALFORMED_JSON_EXHAUSTED';
+      pe.statusCode = 502;
+      throw pe;
+    }
   }
 }
 
@@ -922,17 +1219,18 @@ export default {
         const csrfToken = await signCsrfToken(env.CSRF_SIGNING_SECRET || 'fallback-dev-only');
         const ledger = await getLedgerRow(env);
         return json({
-          version: '2.3.0-cloud',
+          version: '2.4.0-cloud',
           csrfToken,
           apiKeyConfigured: Boolean(env.GEMINI_API_KEY),
           model: env.GEMINI_TRANSLATE_MODEL || 'gemini-4-live-translate',
           modularBackendReady: Boolean(env.GEMINI_API_KEY),
           maleOnly: true,
+          sources: SUPPORTED_SOURCES,
           targets: SUPPORTED_TARGETS,
           voices: SUPPORTED_LIVE_VOICES,
           cloudStudioVoices: CLOUD_STUDIO_VOICES,
           localTts: { localWorkerAvailable: false, maleOnly: true, voices: STATIC_PREVIEW_MALE_VOICES },
-          kbStats: { books: KB_BOOKS.length, scholars: KB_SCHOLARS.length, glossary: KB_GLOSSARY.length, totalDocuments: KB_DOCS.length },
+          kbStats: { books: KB_BOOKS.length, scholars: KB_SCHOLARS.length, glossary: KB_GLOSSARY.length, bnEnTerms: KB_TERMINOLOGY_BN_EN.length, totalDocuments: KB_DOCS.length + KB_TERMINOLOGY_BN_EN.length },
           recentSessions: [],
           quota: formatQuota(ledger, env),
           channels: [
@@ -987,19 +1285,20 @@ export default {
 
       if (request.method === 'POST' && pathname === '/api/kb/inspect') {
         const body = await readJson(request);
-        const arabic = String(body.arabic || '').slice(0, 2000);
+        const sourceText = String(body.sourceText || body.arabic || '').slice(0, 2000);
+        const sourceLanguage = ['ar', 'bn', 'en', 'auto'].includes(body.sourceLanguage) ? body.sourceLanguage : 'ar';
         const translation = String(body.translation || '').slice(0, 3000);
         const lang = body.targetLanguage === 'bn' ? 'bn' : 'en';
         const lectureTitle = String(body.lectureTitle || '').slice(0, 300);
         const activeBookId = body.activeBookId ? String(body.activeBookId) : null;
         const srcBook = activeBookId
           ? { identified: Boolean(KB_BOOKS.find((b) => b.id === activeBookId)), book: KB_BOOKS.find((b) => b.id === activeBookId) || null }
-          : identifySourceBook(`${lectureTitle} ${arabic}`);
-        const refs = retrieveKb(arabic, 8, srcBook.book?.id || null).map((h) => ({
+          : identifySourceBook(`${lectureTitle} ${sourceText}`);
+        const refs = retrieveKbMultilingual(sourceText, sourceLanguage, 8, srcBook.book?.id || null).map((h) => ({
           kind: h.kind, id: h.id, score: h.score,
-          arabic: h.entry.arabic || h.entry.arabic_title || h.entry.arabic_names?.[0] || '',
-          english: h.entry.english || h.entry.english_title || '',
-          bengali: h.entry.bengali || h.entry.bengali_title || '',
+          arabic: h.entry.arabic || h.entry.ar || h.entry.arabic_title || h.entry.arabic_names?.[0] || '',
+          english: h.entry.english || h.entry.en || h.entry.english_title || '',
+          bengali: h.entry.bengali || h.entry.bn || h.entry.bengali_title || '',
           source: h.entry.source_reference || h.entry.verified_editions?.[0] || h.entry.known_for || '',
         }));
         return json({
@@ -1007,7 +1306,7 @@ export default {
             ? { identified: true, id: srcBook.book.id, domain: srcBook.book.domain, arabicTitle: srcBook.book.arabic_title, englishTitle: srcBook.book.english_title, bengaliTitle: srcBook.book.bengali_title, author: srcBook.book.author_arabic }
             : { identified: false, book: null },
           references: refs,
-          safety: evaluateSafety(arabic, translation, lang),
+          safety: evaluateSafety(sourceText, translation, lang, sourceLanguage),
         }, 200, origin, env);
       }
 
@@ -1019,6 +1318,7 @@ export default {
 
       if (request.method === 'POST' && pathname === '/api/session/token') {
         const body = await readJson(request);
+        const srcLang = ['ar', 'bn', 'en', 'auto'].includes(body.sourceLanguage) ? body.sourceLanguage : 'ar';
         const lang = body.targetLanguage === 'bn' ? 'bn' : 'en';
         const voiceId = String(body.voiceId || 'auto').trim();
         if (!SUPPORTED_LIVE_VOICES.some((v) => v.id === voiceId)) {
@@ -1068,7 +1368,7 @@ export default {
             newSessionExpireTime,
             bidiGenerateContentSetup: {
               model: `models/${model}`,
-              systemInstruction: { parts: [{ text: buildInstruction(lang, srcBook.book) }] },
+              systemInstruction: { parts: [{ text: buildInstruction(lang, srcBook.book, srcLang) }] },
               inputAudioTranscription: {},
               outputAudioTranscription: {},
               generationConfig,
@@ -1131,6 +1431,7 @@ export default {
       if (request.method === 'POST' && pathname === '/api/modular/translate-chunk') {
         const body = await readJson(request, MAX_MODULAR_BODY);
         const t0 = performance.now();
+        const srcLang = ['ar', 'bn', 'en', 'auto'].includes(body.sourceLanguage) ? body.sourceLanguage : 'ar';
         const lang = body.targetLanguage === 'bn' ? 'bn' : 'en';
         const voiceSpec = CLOUD_STUDIO_VOICES.find((v) => v.id === body.voiceId) || CLOUD_STUDIO_VOICES[0];
         if (!effectiveKey) {
@@ -1147,57 +1448,69 @@ export default {
         const rms = Number(rmsInt16Bytes(aligned).toFixed(4));
         const inputDurationSec = Number((aligned.byteLength / 32000).toFixed(2));
         if (rms < SILENCE_RMS_THRESHOLD) {
-          return json({ ok: true, skippedSilent: true, reason: `Silent chunk (RMS ${rms.toFixed(4)}).`, inputDurationSec, inputRms: rms, audioBytes: 0, audioBase64: '', timings: { asrMs: 0, kbMs: 0, mtMs: 0, ttsMs: 0, totalMs: Math.round(performance.now() - t0) } }, 200, origin, env);
+          return json({ ok: true, skippedSilent: true, sourceLanguage: srcLang, detectedLanguage: 'none', reason: `Silent chunk (RMS ${rms.toFixed(4)}).`, inputDurationSec, inputRms: rms, audioBytes: 0, audioBase64: '', timings: { asrMs: 0, kbMs: 0, mtMs: 0, ttsMs: 0, totalMs: Math.round(performance.now() - t0) } }, 200, origin, env);
         }
 
         const modModel = env.GEMINI_MODULAR_MODEL || 'gemini-3.5-flash-lite';
         const ttsModel = env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts';
         const wavIn = buildWavFromPcm16k(aligned);
+        const prevSrcArr = (Array.isArray(body.rollingSourceContext) && body.rollingSourceContext.length ? body.rollingSourceContext : (Array.isArray(body.rollingArabicContext) ? body.rollingArabicContext : [])).slice(-4).map((s) => String(s || '').trim()).filter(Boolean);
+        const prevSrc = prevSrcArr.join(' | ');
+        const lastSrc = prevSrcArr.length ? prevSrcArr[prevSrcArr.length - 1] : '';
+        const prevTargetList = Array.isArray(body.rollingTargetContext) ? body.rollingTargetContext.slice(-3).map((s) => String(s || '').trim()).filter(Boolean) : [];
+        const prevTarget = prevTargetList.join(' | ');
+        const lastTarget = prevTargetList.length ? prevTargetList[prevTargetList.length - 1] : '';
 
         const tAsr = performance.now();
         const asr = await callGeminiFlashJson(
           effectiveKey, modModel,
-          [{ inlineData: { mimeType: 'audio/wav', data: bytesToB64(wavIn) } }, { text: 'Return strict JSON: {"is_speech": boolean, "arabic_transcript": string, "uncertain_spans": string[]}' }],
-          'You are a classical Arabic ASR transcriber for Islamic lectures. Transcribe ONLY what is clearly spoken. If silent/noise, set is_speech=false.'
+          [
+            { inlineData: { mimeType: 'audio/wav', data: bytesToB64(wavIn) } },
+            { text: `Source hint: ${srcLang} | Target: ${lang}.${prevSrc ? ` Previous source context (do not repeat or hallucinate): ${prevSrc}` : ''}${prevTarget ? ` Previous target context: ${prevTarget}` : ''} Return strict JSON: {"is_speech": boolean, "detected_language": "ar"|"bn"|"en"|"mixed", "source_transcript": string, "translation": string, "uncertain_spans": string[], "uncertain": boolean}` },
+          ],
+          `High-accuracy speech recognizer and faithful simultaneous translator (${srcLang} -> ${lang}). Preserve code-switched technical terms, proper nouns, numbers, dates, and Islamic terminology with zero commentary or fabricated citations. If silent/noise, set is_speech=false.`
         );
         const asrMs = Math.round(performance.now() - tAsr);
-        const arabic = String(asr.arabic_transcript || '').trim();
-        if (!asr.is_speech || !arabic) {
-          return json({ ok: true, skippedSilent: true, reason: 'No intelligible Arabic speech detected.', inputDurationSec, inputRms: rms, audioBytes: 0, audioBase64: '', timings: { asrMs, kbMs: 0, mtMs: 0, ttsMs: 0, totalMs: Math.round(performance.now() - t0) } }, 200, origin, env);
+        let sourceTranscript = String(asr.source_transcript || asr.arabic_transcript || '').trim();
+        const detectedLanguage = String(asr.detected_language || srcLang);
+        if (!asr.is_speech || !sourceTranscript) {
+          return json({ ok: true, skippedSilent: true, sourceLanguage: srcLang, detectedLanguage: 'none', reason: 'No intelligible speech detected.', inputDurationSec, inputRms: rms, audioBytes: 0, audioBase64: '', timings: { asrMs, kbMs: 0, mtMs: 0, ttsMs: 0, totalMs: Math.round(performance.now() - t0) } }, 200, origin, env);
         }
+        const sDedup = dedupBoundaryOverlap(lastSrc, sourceTranscript);
+        if (sDedup.text) sourceTranscript = sDedup.text;
 
         const tKb = performance.now();
         const srcBook = body.activeBookId
           ? { identified: Boolean(KB_BOOKS.find((b) => b.id === body.activeBookId)), book: KB_BOOKS.find((b) => b.id === body.activeBookId) || null }
-          : identifySourceBook(`${body.lectureTitle || ''} ${arabic}`);
-        const hits = retrieveKb(arabic, 8, srcBook.book?.id || null);
-        const kbHints = hits.map((h) => `${h.entry.arabic || h.entry.arabic_title || ''} => ${lang === 'bn' ? (h.entry.bengali || h.entry.bengali_title || '') : (h.entry.english || h.entry.english_title || '')}`).join('; ');
+          : identifySourceBook(`${body.lectureTitle || ''} ${sourceTranscript}`);
+        const hits = retrieveKbMultilingual(sourceTranscript, srcLang === 'auto' ? detectedLanguage : srcLang, 8, srcBook.book?.id || null);
+        const kbHints = hits.map((h) => `${h.entry.arabic || h.entry.bn || h.entry.en || h.entry.arabic_title || ''} => ${lang === 'bn' ? (h.entry.bengali || h.entry.bn || h.entry.bengali_title || '') : (h.entry.english || h.entry.en || h.entry.english_title || '')}`).join('; ');
         const kbMs = Math.round(performance.now() - tKb);
 
+        let rawTranslation = String(asr.translation || '').trim();
+        let safety = evaluateSafety(sourceTranscript, dedupBoundaryOverlap(lastTarget, rawTranslation).text, lang, srcLang === 'auto' ? detectedLanguage : srcLang);
         const tMt = performance.now();
-        const prevAr = Array.isArray(body.rollingArabicContext) ? body.rollingArabicContext.slice(-4).map((s) => String(s || '').trim()).filter(Boolean).join(' | ') : '';
-        const prevTargetList = Array.isArray(body.rollingTargetContext) ? body.rollingTargetContext.slice(-3).map((s) => String(s || '').trim()).filter(Boolean) : [];
-        const prevTarget = prevTargetList.join(' | ');
-        const lastTarget = prevTargetList.length ? prevTargetList[prevTargetList.length - 1] : '';
-        const mtRules = lang === 'bn'
-          ? 'প্রাকৃতিক ও মর্যাদাপূর্ণ বাংলাদেশি বাংলা বাক্যগঠনে (SOV) অনুবাদ করুন। শুধুমাত্র যা বলা হয়েছে তাই অনুবাদ করুন। কথ্য খালিজি সংযোগশব্দ (يعني, طيب, هذي, وش, نشوف) স্বাভাবিকভাবে মসৃণ করুন। বক্তা না বললে আয়াত নম্বর বা হাদীসের মান (সহীহ/হাসান/যঈফ) যুক্ত করবেন না। সকল সংখ্যা, তারিখ ও অধ্যায় নম্বর হুবহু রাখুন। না-বোধক বাক্য এবং পরিভাষা (الوجوب=ওয়াজিব, إسناده=সনদ, العبادة=ইবাদত, التكييف=তাকয়ীফ) রক্ষা করুন।'
-          : 'Restructure classical Arabic VSO/nominal chains into clear, dignified formal English suitable for speech. Translate ONLY what is spoken. Smooth Gulf fillers (يعني, طيب, هذي, وش, نشوف) naturally. Never fabricate verse numbers or Hadith grades (sahih/authentic/hasan/weak) unless spoken. Preserve all spoken numbers, dates, chapter numbers, negations, scholar names, and verified terms (الوجوب=obligation/wajib, إسناده=chain, العبادة=worship, التكييف=specifying how).';
-        const mt = await callGeminiFlashJson(
-          effectiveKey, modModel,
-          [{ text: `Translate this classical Arabic Islamic lecture excerpt into ${lang === 'bn' ? 'natural, dignified Bangladeshi Bengali (বাংলা)' : 'clear, dignified formal English'}.\n${mtRules}\n${prevAr ? `Previous Arabic context (do not re-translate): ${prevAr}\n` : ''}${prevTarget ? `Previous ${lang.toUpperCase()} context (for terminology & pronoun consistency only — do not repeat): ${prevTarget}\n` : ''}${srcBook.identified ? `Source Book: ${srcBook.book.english_title}\n` : ''}${kbHints ? `KB Glossary: ${kbHints}\n` : ''}Arabic:\n${arabic}\nReturn strict JSON: {"translation": string, "uncertain": boolean}` }],
-          'Exact classical Arabic Islamic lecture translator. Zero commentary, invented Hadith grades, or fabricated citations.'
-        );
-        const dedup = dedupBoundaryOverlap(lastTarget, String(mt.translation || '').trim());
+        let refinementTriggered = shouldRefineEdge(hits, rawTranslation, lang, safety, Boolean(asr.uncertain), Boolean(body.forceTwoPass));
+        if (refinementTriggered) {
+          const mt = await callGeminiFlashJson(
+            effectiveKey, modModel,
+            [{ text: `Refine this ${srcLang} -> ${lang} translation naturally and faithfully.\n${prevSrc ? `Previous source context: ${prevSrc}\n` : ''}${prevTarget ? `Previous ${lang.toUpperCase()} context: ${prevTarget}\n` : ''}${srcBook.identified ? `Source Book: ${srcBook.book.english_title}\n` : ''}${kbHints ? `KB Glossary: ${kbHints}\n` : ''}${safety.flags?.length ? `Fix issues: ${safety.flags.map((f) => f.detail).join('; ')}\n` : ''}Source:\n${sourceTranscript}\nDraft:\n${rawTranslation}\nReturn strict JSON: {"translation": string, "uncertain": boolean}` }],
+            'Exact multilingual translator for Bangla, English, and classical Arabic Islamic lectures. Zero commentary or fabricated citations.',
+            'mt'
+          );
+          rawTranslation = String(mt.translation || rawTranslation).trim();
+        }
+        const dedup = dedupBoundaryOverlap(lastTarget, rawTranslation);
         const translation = dedup.text;
         const mtMs = Math.round(performance.now() - tMt);
 
-        const safety = evaluateSafety(arabic, translation, lang);
+        safety = evaluateSafety(sourceTranscript, translation, lang, srcLang === 'auto' ? detectedLanguage : srcLang);
         const blocked = safety.status === 'BLOCK_CRITICAL_ERROR' || !translation;
         const tTts = performance.now();
         let audioBase64 = '';
         let audioBytes = 0;
         if (!blocked) {
-          const tts = await callGeminiTts(effectiveKey, ttsModel, translation, voiceSpec.voiceName);
+          const tts = await callGeminiTts(effectiveKey, ttsModel, normalizeTextForSpeechEdge(translation, lang), voiceSpec.voiceName);
           audioBase64 = tts.wavBase64;
           audioBytes = Math.floor((audioBase64.length * 3) / 4);
         }
@@ -1210,15 +1523,19 @@ export default {
           skippedSilent: false,
           blocked,
           spokenAudioBlocked: blocked,
+          sourceLanguage: srcLang,
+          detectedLanguage,
+          refinementTriggered,
           contentCategory: safety.contentCategory,
           engine: { asrMtBackend: `cloudflare/${modModel}`, ttsEngine: `${ttsModel} (${voiceSpec.voiceName})`, voiceId: voiceSpec.id, voiceLabel: voiceSpec.label, voiceGender: 'male', license: voiceSpec.license },
           inputDurationSec,
           inputRms: rms,
-          arabic,
+          arabic: sourceTranscript,
+          sourceTranscript,
           translation,
-          deduplicated: { overlapWordsRemoved: dedup.overlapWordsRemoved },
+          deduplicated: { sourceOverlapRemoved: sDedup.overlapWordsRemoved, overlapWordsRemoved: dedup.overlapWordsRemoved },
           sourceBook: srcBook.identified ? { identified: true, id: srcBook.book.id, domain: srcBook.book.domain, arabicTitle: srcBook.book.arabic_title, englishTitle: srcBook.book.english_title, bengaliTitle: srcBook.book.bengali_title, author: srcBook.book.author_arabic } : { identified: false, book: null },
-          kbHits: hits.map((h) => ({ kind: h.kind, id: h.id, score: h.score, arabic: h.entry.arabic || h.entry.arabic_title || '', english: h.entry.english || h.entry.english_title || '', bengali: h.entry.bengali || h.entry.bengali_title || '', source: h.entry.source_reference || '' })),
+          kbHits: hits.map((h) => ({ kind: h.kind, id: h.id, score: h.score, arabic: h.entry.arabic || h.entry.ar || h.entry.arabic_title || '', english: h.entry.english || h.entry.en || h.entry.english_title || '', bengali: h.entry.bengali || h.entry.bn || h.entry.bengali_title || '', source: h.entry.source_reference || '' })),
           safety,
           audioBase64,
           audioMimeType: 'audio/wav',

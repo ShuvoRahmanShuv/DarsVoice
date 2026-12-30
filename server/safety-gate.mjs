@@ -9,9 +9,19 @@ import { normalizeArabic } from './kb-retriever.mjs';
 import { extractSpokenNumbers, extractNumberValueSet } from './text-continuity.mjs';
 
 const ARABIC_SCRIPT_RE = /[\u0600-\u06FF]/;
+const BENGALI_SCRIPT_RE = /[\u0980-\u09FF]/;
 const VERSE_NUM_RE = /\b\d{1,3}:\d{1,3}\b/g;
 // Excludes shared Indic danda U+0964 (।) and U+0965 (॥)
 const FOREIGN_SCRIPT_RE = /[\u0400-\u04FF\u0900-\u0963\u0966-\u097F\u0E00-\u0E7F\u4E00-\u9FFF\u3040-\u30FF]/;
+const TECH_ACRONYM_ALLOW = new Set(['api', 'http', 'https', 'json', 'tts', 'asr', 'khz', 'hz', 'ms', 'mb', 'gb', 'cpu', 'gpu', 'ai', 'websocket', 'pdf', 'wav', 'pcm', 'url', 'seo', 'pwa', 'ui', 'ux', 'en', 'bn', 'ar', 'ah', 'ok']);
+
+const BIDIRECTIONAL_BN_EN_GUARDS = [
+  { id: 'bi_worship', bn: ['ইবাদত', 'ইবাদাত'], en: ['worship', 'ibadah', 'devotion'], badBn: ['পূজা'], badEn: [] },
+  { id: 'bi_wajib', bn: ['ওয়াজিব', 'আবশ্যক', 'বাধ্যতামূলক', 'ফরয', 'ফরজ'], en: ['obligatory', 'obligation', 'wajib', 'mandatory', 'duty', 'fard'], badBn: ['অপরাধ', 'গুনাহ'], badEn: ['crime', 'sin'] },
+  { id: 'bi_shirk', bn: ['শিরক', 'শির্ক'], en: ['shirk', 'polytheism', 'associating partners'], badBn: ['একত্ববাদ'], badEn: ['monotheism'] },
+  { id: 'bi_tawheed', bn: ['তাওহীদ', 'তওহীদ', 'তওহিদ'], en: ['tawheed', 'tawhid', 'monotheism'], badBn: ['বহুঈশ্বরবাদ'], badEn: ['polytheism'] },
+  { id: 'bi_isnad', bn: ['সনদ', 'ইসনাদ', 'বর্ণনাশৃঙ্খলা'], en: ['chain of narration', 'chain', 'isnad', 'sanad'], badBn: ['ইস্তেমাল', 'ব্যবহার'], badEn: ['usage'] },
+];
 
 export const PROTECTED_ISLAMIC_TERMS = Object.freeze([
   {
@@ -132,8 +142,11 @@ function nfcLower(s) {
   return String(s || '').normalize('NFC').toLowerCase();
 }
 
-export function evaluateSegmentSafety({ arabic = '', translation = '', targetLanguage = 'en' }) {
-  const normAr = normalizeArabic(arabic);
+export function evaluateSegmentSafety({ arabic = '', sourceText = '', sourceLanguage = 'ar', translation = '', targetLanguage = 'en' }) {
+  const srcText = String(sourceText || arabic || '');
+  const srcLang = sourceLanguage || 'ar';
+  const normAr = normalizeArabic(srcText);
+  const lowSrc = nfcLower(srcText);
   const lowOut = nfcLower(translation);
   const criticalErrors = [];
   const warnings = [];
@@ -159,13 +172,22 @@ export function evaluateSegmentSafety({ arabic = '', translation = '', targetLan
     criticalErrors.push('FOREIGN_SCRIPT_CORRUPTION');
   }
 
-  // 2. Untranslated Arabic script leak in EN/BN
+  // 2. Untranslated source-script leak checks
   if ((targetLanguage === 'en' || targetLanguage === 'bn') && ARABIC_SCRIPT_RE.test(translation)) {
     warnings.push('UNTRANSLATED_ARABIC_SCRIPT_LEAK');
   }
+  if (targetLanguage === 'en' && srcLang === 'bn' && BENGALI_SCRIPT_RE.test(translation)) {
+    warnings.push('UNTRANSLATED_BENGALI_SCRIPT_LEAK');
+  }
+  if (targetLanguage === 'bn' && srcLang === 'en') {
+    const latinWords = (translation.match(/[A-Za-z]{2,}/g) || []).filter((w) => !TECH_ACRONYM_ALLOW.has(w.toLowerCase()));
+    if (latinWords.length >= 4) {
+      warnings.push(`UNTRANSLATED_ENGLISH_PROSE (${latinWords.slice(0, 4).join(', ')})`);
+    }
+  }
 
-  // 3. Unspoken numeric verse citation check (e.g. fabricated 51:56 not spoken in Arabic)
-  const srcRefs = new Set((arabic.match(VERSE_NUM_RE) || []));
+  // 3. Unspoken numeric verse citation check (e.g. fabricated 51:56 not spoken in source)
+  const srcRefs = new Set((srcText.match(VERSE_NUM_RE) || []));
   const outRefs = new Set((translation.match(VERSE_NUM_RE) || []));
   for (const ref of outRefs) {
     if (!srcRefs.has(ref)) {
@@ -220,13 +242,27 @@ export function evaluateSegmentSafety({ arabic = '', translation = '', targetLan
     }
   }
 
-  // 3c. Spoken numeral / Hijri date / chapter drift check
-  const srcDigits = extractSpokenNumbers(arabic).filter((n) => !n.includes(':'));
+  // 3c. Spoken numeral / Hijri date / chapter / percentage drift check
+  const srcDigits = extractSpokenNumbers(srcText).filter((n) => !n.includes(':'));
   if (srcDigits.length > 0) {
     const outValues = extractNumberValueSet(translation);
     const missing = srcDigits.filter((d) => !outValues.has(d));
     if (missing.length > 0) {
       warnings.push(`NUMERAL_DRIFT_RISK (missing: ${missing.join(', ')})`);
+    }
+  }
+
+  // 3d. Bidirectional BN <-> EN critical Islamic term guards
+  if (srcLang === 'bn' || srcLang === 'en' || srcLang === 'auto') {
+    for (const bg of BIDIRECTIONAL_BN_EN_GUARDS) {
+      const srcHits = srcLang === 'bn' ? bg.bn : srcLang === 'en' ? bg.en : [...bg.bn, ...bg.en];
+      if (!srcHits.some((v) => lowSrc.includes(nfcLower(v)))) continue;
+      const badList = targetLanguage === 'bn' ? bg.badBn : bg.badEn;
+      const badFound = badList.filter((b) => lowOut.includes(nfcLower(b)));
+      if (badFound.length > 0) {
+        criticalErrors.push(`CRITICAL_REVERSAL (${bg.id}: found ${badFound.join(', ')})`);
+        protectedHits.push({ id: bg.id, status: 'CRITICAL_REVERSAL' });
+      }
     }
   }
 
@@ -259,11 +295,25 @@ export function evaluateSegmentSafety({ arabic = '', translation = '', targetLan
     }
   }
 
-  // 5. Repetition / stutter detector
+  // 5. Repetition / stutter detector (3x whitespace tokens + unwanted hyphenated word doubles)
   const toks = lowOut.split(/\s+/).filter(Boolean);
   for (let i = 0; i < toks.length - 2; i++) {
     if (toks[i].length >= 3 && toks[i] === toks[i + 1] && toks[i] === toks[i + 2]) {
       warnings.push(`REPETITION_STUTTER (${toks[i]})`);
+      break;
+    }
+  }
+  const ALLOWED_HYPHEN_REDUPS = new Set([
+    'ধীরে', 'মাঝে', 'আস্তে', 'পাশে', 'সাথে', 'কখনো', 'বার', 'এক', 'ছোট', 'বড়', 'ভালো',
+    'নতুন', 'ভিন্ন', 'আলাদা', 'নিজ', 'একটু', 'দিন', 'মাস', 'বছর', 'সকাল', 'রাত',
+    'fifty', 'bye', 'so', 'no', 'blah',
+  ]);
+  const hyphenDupRe = /(?:^|[^\p{L}\p{M}])([\p{L}\p{M}]{3,})\s*[-–—]\s*\1(?=$|[^\p{L}\p{M}])/gu;
+  let hdMatch;
+  while ((hdMatch = hyphenDupRe.exec(lowOut)) !== null) {
+    const word = hdMatch[1];
+    if (!ALLOWED_HYPHEN_REDUPS.has(word)) {
+      warnings.push(`REPETITION_STUTTER (${word}-${word})`);
       break;
     }
   }

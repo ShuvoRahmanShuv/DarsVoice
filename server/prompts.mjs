@@ -13,6 +13,13 @@
  * (gender === 'male'). Female voices are permanently excluded.
  */
 
+export const SUPPORTED_SOURCES = Object.freeze({
+  ar: { code: 'ar', label: 'Arabic (Classical Duroos)', nativeLabel: 'العربية' },
+  bn: { code: 'bn', label: 'Bangla (বাংলা)', nativeLabel: 'বাংলা' },
+  en: { code: 'en', label: 'English', nativeLabel: 'English' },
+  auto: { code: 'auto', label: 'Auto-Detect (AR / BN / EN)', nativeLabel: 'Auto' },
+});
+
 export const SUPPORTED_TARGETS = Object.freeze({
   en: {
     code: 'en',
@@ -57,8 +64,32 @@ const BASE_GLOSSARY_BN = [
   'বক্তা থামলে বা শব্দ অস্পষ্ট হলে মনগড়া কিছু না বলে নীরব থাকুন।',
 ].join(' ');
 
-export function buildTranslationInstruction(targetLanguageCode, { sourceBook = null } = {}) {
-  const base = targetLanguageCode === 'bn' ? BASE_GLOSSARY_BN : BASE_GLOSSARY_EN;
+export function buildTranslationInstruction(targetLanguageCode, { sourceLanguage = 'ar', sourceBook = null } = {}) {
+  const src = isValidSourceLanguage(sourceLanguage) ? sourceLanguage : 'ar';
+  let base;
+  if (src === 'bn' && targetLanguageCode === 'en') {
+    base = [
+      'Translate this live Bangla (Bangladeshi Bengali) speech faithfully into clear, natural, native-sounding English.',
+      'Handle Bangla-English code-switching naturally while preserving English technical terms (e.g., API latency, caching, WebSocket), proper nouns (Dhaka, scholars, books), numbers, dates, and percentages accurately.',
+      'Smooth spoken fillers (মানে, আসলে, দেখুন) naturally without dropping core meaning or adding personal commentary.',
+      'Use standard Islamic terminology accurately when religious topics occur: Allah, Tawheed, Shirk, Sunnah, Aqidah, Fiqh, Hadith, Sahih, Da\'if, Wajib, Ibn Taymiyyah, Kitab al-Tawheed.',
+      'If the speaker pauses or audio is unclear, remain silent rather than inventing phrases.',
+    ].join(' ');
+  } else if (src === 'en' && targetLanguageCode === 'bn') {
+    base = [
+      'Translate this live English speech faithfully into clear, natural, dignified Bangladeshi Bengali (বাংলা, natural SOV word order).',
+      'Keep standard technical acronyms intelligible (API, WebSocket, JSON, kHz) and preserve all spoken numbers, dates, percentages, and proper nouns accurately.',
+      'Smooth spoken conversational fillers naturally without adding commentary or dropping meaning.',
+      'Use accurate Islamic terminology when religious topics occur: আল্লাহ, তাওহীদ, শিরক, সুন্নাহ, আকীদা, ফিকহ, হাদীস, সনদ, ওয়াজিব, ইবাদত (never use "পূজা" for worship or "অপরাধ" for obligation).',
+      'If the speaker pauses or audio is unclear, remain silent rather than inventing phrases.',
+    ].join(' ');
+  } else if (src === 'auto') {
+    base = targetLanguageCode === 'bn'
+      ? `Detect whether the speaker uses Arabic, English, or mixed speech and translate faithfully into natural, dignified Bangladeshi Bengali (বাংলা). ${BASE_GLOSSARY_BN}`
+      : `Detect whether the speaker uses Arabic, Bangla, or mixed speech and translate faithfully into clear, natural, dignified English. ${BASE_GLOSSARY_EN}`;
+  } else {
+    base = targetLanguageCode === 'bn' ? BASE_GLOSSARY_BN : BASE_GLOSSARY_EN;
+  }
   if (!sourceBook) return base;
   const bookTitle =
     targetLanguageCode === 'bn'
@@ -72,8 +103,29 @@ export function buildTranslationInstruction(targetLanguageCode, { sourceBook = n
   return `${base}${suffix}`;
 }
 
-export function buildModularTranslationRules(targetLanguageCode) {
+export function buildModularTranslationRules(targetLanguageCode, { sourceLanguage = 'ar' } = {}) {
   const isBn = targetLanguageCode === 'bn';
+  const src = isValidSourceLanguage(sourceLanguage) ? sourceLanguage : 'ar';
+  if (src === 'bn' && !isBn) {
+    return [
+      '- Translate ONLY what the speaker actually said in Bangla (or mixed Bangla-English). Do not add commentary or invented facts.',
+      '- Convert natural Bangla SOV phrasing into fluent, natural, native-sounding spoken English with proper punctuation.',
+      '- Preserve Bangla-English code-switched technical terms (e.g., API latency, caching, WebSocket), proper nouns (e.g., Dhaka, Ibn Taymiyyah, Kitab al-Tawheed), dates, numbers, and percentages exactly.',
+      '- Smooth conversational fillers (মানে, আসলে, দেখুন) naturally without losing nuance or emphasis.',
+      '- Maintain consistent Islamic terms: Allah, Tawheed, Shirk, Sunnah, Aqidah, worship (Ibadah), obligatory (Wajib), chain of narration (isnad).',
+      '- Never fabricate verse citations or Hadith grades unless explicitly spoken.',
+    ];
+  }
+  if (src === 'en' && isBn) {
+    return [
+      '- শুধুমাত্র বক্তা ইংরেজিতে যা বলেছেন তাই অনুবাদ করুন। কোনো ব্যক্তিগত ব্যাখ্যা বা বানানো তথ্য যোগ করবেন না।',
+      '- ইংরেজি বাক্যগঠন আক্ষরিক নকল না করে স্বাভাবিক, প্রাঞ্জল ও মর্যাদাপূর্ণ বাংলাদেশি বাংলা বাক্যগঠনে (SOV) রূপান্তর করুন।',
+      '- সকল সংখ্যা, তারিখ, শতকরা হার (%), একক (যেমন 16 kHz = ১৬ কিলোহার্টজ) এবং স্থান/ব্যক্তি/গ্রন্থের নাম (যেমন ঢাকা, শাইখ আব্দুর রাজ্জাক আল-বদর, ইবনু তাইমিয়্যাহ) নির্ভুলভাবে রক্ষা করুন।',
+      '- প্রয়োজনীয় প্রযুক্তিগত শব্দ (যেমন WebSocket, API) স্পষ্টভাবে রাখুন বা স্বাভাবিক বাংলায় লিখুন।',
+      '- ইসলামি পরিভাষা ধারাবাহিকভাবে রক্ষা করুন: তাওহীদ, শিরক, আকীদা, সুন্নাহ, ইবাদত (কখনো "পূজা" নয়), ওয়াজিব/আবশ্যক (কখনো "অপরাধ" নয়), সনদ (কখনো "ইস্তেমাল" নয়)।',
+      '- বক্তা না বললে আয়াত নম্বর বা হাদীসের মান (সহীহ/হাসান/যঈফ) যুক্ত করবেন না।',
+    ];
+  }
   return isBn
     ? [
         '- শুধুমাত্র বক্তা যা বলেছেন তাই অনুবাদ করুন। কোনো ব্যক্তিগত ব্যাখ্যা, মন্তব্য বা উদ্ভাবিত সূত্র যোগ করবেন না।',
@@ -93,6 +145,10 @@ export function buildModularTranslationRules(targetLanguageCode) {
         '- Preserve negation structures faithfully (e.g., لا شريك له = no partner, من غير تحريف ولا تعطيل = without distortion or negation, وما خلقت إلا = I did not create except).',
         '- Respect verified Islamic terminology consistently (e.g., الوجوب = obligation/wajib, إسناده = its chain of narration, العبادة = worship, التكييف = specifying how).',
       ];
+}
+
+export function isValidSourceLanguage(code) {
+  return Object.prototype.hasOwnProperty.call(SUPPORTED_SOURCES, code);
 }
 
 export function isValidTargetLanguage(code) {

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { loadConfig } from './config.mjs';
 import { FreeTierQuotaGuard } from './quota.mjs';
 import { mintEphemeralTranslateToken } from './token-service.mjs';
-import { SUPPORTED_TARGETS, SUPPORTED_VOICES, isValidTargetLanguage, isValidVoiceId } from './prompts.mjs';
+import { SUPPORTED_SOURCES, SUPPORTED_TARGETS, SUPPORTED_VOICES, isValidSourceLanguage, isValidTargetLanguage, isValidVoiceId } from './prompts.mjs';
 import { IslamicKBRetriever } from './kb-retriever.mjs';
 import { evaluateSegmentSafety } from './safety-gate.mjs';
 import { LocalTtsService } from './local-tts-service.mjs';
@@ -354,12 +354,13 @@ export function createDarsVoiceServer({
 
         if (req.method === 'GET' && pathname === '/api/bootstrap') {
           sendJson(res, 200, {
-            version: '2.3.0',
+            version: '2.4.0',
             csrfToken,
             apiKeyConfigured: Boolean(config.geminiApiKey),
             model: config.translateModel,
             modularBackendReady: Boolean(config.geminiApiKey) && ttsService.isLocalWorkerAvailable(),
             maleOnly: true,
+            sources: Object.values(SUPPORTED_SOURCES),
             targets: Object.values(SUPPORTED_TARGETS),
             voices: SUPPORTED_VOICES,
             cloudStudioVoices: GEMINI_STUDIO_MALE_VOICES,
@@ -492,6 +493,7 @@ export function createDarsVoiceServer({
         if (req.method === 'POST' && pathname === '/api/modular/translate-chunk') {
           const body = await readJsonBody(req, MODULAR_AUDIO_MAX_BODY_BYTES);
           const targetLanguage = body.targetLanguage === 'bn' ? 'bn' : 'en';
+          const sourceLanguage = isValidSourceLanguage(body.sourceLanguage) ? body.sourceLanguage : 'ar';
           const quotaCheck = quotaGuard.checkCanStartSession();
           // Allow chunk calls during an active session; only block on upstream cooldown or daily caps
           if (!quotaCheck.allowed && quotaCheck.code !== 'MAX_CONCURRENT_SESSIONS') {
@@ -503,11 +505,12 @@ export function createDarsVoiceServer({
             return;
           }
 
-          diagnostics.record('modular_chunk_received', `Target=${targetLanguage}, voice=${body.voiceId || 'default'}`);
+          diagnostics.record('modular_chunk_received', `Source=${sourceLanguage} -> Target=${targetLanguage}, voice=${body.voiceId || 'default'}`);
           try {
             const userKey = String(req.headers['x-user-gemini-key'] || '').trim();
-          const result = await modularTranslateImpl({
+            const result = await modularTranslateImpl({
               pcm16kBase64: body.pcm16kBase64,
+              sourceLanguage,
               targetLanguage,
               voiceId: body.voiceId,
               speed: body.speed,
@@ -515,7 +518,10 @@ export function createDarsVoiceServer({
               activeBookId: body.activeBookId || null,
               lectureTitle: body.lectureTitle || '',
               rollingArabicContext: body.rollingArabicContext || [],
+              rollingSourceContext: body.rollingSourceContext || [],
               rollingTargetContext: body.rollingTargetContext || [],
+              sessionGlossary: body.sessionGlossary || [],
+              forceTwoPass: Boolean(body.forceTwoPass),
               userGeminiApiKey: userKey,
               config,
               kbRetriever,
@@ -550,7 +556,8 @@ export function createDarsVoiceServer({
 
         if (req.method === 'POST' && pathname === '/api/kb/inspect') {
           const body = await readJsonBody(req);
-          const arabic = String(body.arabic || '').slice(0, 2000);
+          const sourceText = String(body.sourceText || body.arabic || '').slice(0, 2000);
+          const sourceLanguage = isValidSourceLanguage(body.sourceLanguage) ? body.sourceLanguage : 'ar';
           const translation = String(body.translation || '').slice(0, 3000);
           const targetLanguage = body.targetLanguage === 'bn' ? 'bn' : 'en';
           const lectureTitle = String(body.lectureTitle || '').slice(0, 300);
@@ -562,23 +569,26 @@ export function createDarsVoiceServer({
               const found = kbRetriever.books.find((b) => b.id === activeBookId);
               if (found) sourceBookInfo = { identified: true, book: found };
             } else {
-              sourceBookInfo = kbRetriever.identifySourceBook(`${lectureTitle} ${arabic}`);
+              sourceBookInfo = kbRetriever.identifySourceBook(`${lectureTitle} ${sourceText}`);
             }
           }
 
-          const hits = kbRetriever
-            ? kbRetriever.retrieve(arabic, 8, { activeBookId: sourceBookInfo.book?.id || null }).map((h) => ({
-                kind: h.kind,
-                id: h.id,
-                score: h.score,
-                arabic: h.entry.arabic || h.entry.arabic_title || h.entry.arabic_names?.[0] || '',
-                english: h.entry.english || h.entry.english_title || '',
-                bengali: h.entry.bengali || h.entry.bengali_title || '',
-                source: h.entry.source_reference || h.entry.verified_editions?.[0] || h.entry.known_for || '',
-              }))
+          const rawHits = kbRetriever
+            ? (sourceLanguage !== 'ar' && typeof kbRetriever.retrieveMultilingual === 'function'
+                ? kbRetriever.retrieveMultilingual(sourceText, { sourceLanguage, targetLanguage, topK: 8, activeBookId: sourceBookInfo.book?.id || null })
+                : kbRetriever.retrieve(sourceText, 8, { activeBookId: sourceBookInfo.book?.id || null }))
             : [];
+          const hits = rawHits.map((h) => ({
+            kind: h.kind,
+            id: h.id,
+            score: h.score,
+            arabic: h.entry.arabic || h.entry.ar || h.entry.arabic_title || h.entry.arabic_names?.[0] || '',
+            english: h.entry.english || h.entry.en || h.entry.english_title || '',
+            bengali: h.entry.bengali || h.entry.bn || h.entry.bengali_title || '',
+            source: h.entry.source_reference || h.entry.verified_editions?.[0] || h.entry.known_for || '',
+          }));
 
-          const safety = evaluateSegmentSafety({ arabic, translation, targetLanguage });
+          const safety = evaluateSegmentSafety({ arabic: sourceText, sourceText, sourceLanguage, translation, targetLanguage });
           sendJson(res, 200, {
             sourceBook: sourceBookInfo.identified
               ? {
@@ -685,6 +695,7 @@ export function createDarsVoiceServer({
 
         if (req.method === 'POST' && pathname === '/api/session/token') {
           const body = await readJsonBody(req);
+          const sourceLanguage = isValidSourceLanguage(body.sourceLanguage) ? body.sourceLanguage : 'ar';
           const targetLanguage = String(body.targetLanguage || 'en').trim();
           const voiceId = String(body.voiceId || 'auto').trim();
           const lectureContext = String(body.lectureTitle || '').trim();
@@ -738,6 +749,7 @@ export function createDarsVoiceServer({
             const minted = await mintTokenImpl({
               apiKey: effectiveKey,
               model: config.translateModel,
+              sourceLanguage,
               targetLanguage,
               voiceId,
               ttlMinutes: config.ephemeralTokenTtlMinutes,
@@ -827,6 +839,10 @@ export function createDarsVoiceServer({
     if (addr && typeof addr === 'object') {
       boundPort = addr.port;
     }
+  });
+
+  server.on('close', () => {
+    ttsService?.close?.().catch?.(() => {});
   });
 
   return { server, quotaGuard, config, csrfToken, diagnostics };

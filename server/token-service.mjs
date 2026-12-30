@@ -1,4 +1,4 @@
-import { buildTranslationInstruction, isValidTargetLanguage, isValidVoiceId } from './prompts.mjs';
+import { buildTranslationInstruction, isValidSourceLanguage, isValidTargetLanguage, isValidVoiceId } from './prompts.mjs';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com';
 const WS_CONSTRAINED_BASE =
@@ -10,6 +10,7 @@ const WS_CONSTRAINED_BASE =
  */
 export function buildEphemeralTokenPayload({
   model,
+  sourceLanguage = 'ar',
   targetLanguage,
   voiceId = 'auto',
   echoTargetLanguage = false,
@@ -17,6 +18,9 @@ export function buildEphemeralTokenPayload({
   sourceBook = null,
   nowMs = Date.now(),
 }) {
+  if (!isValidSourceLanguage(sourceLanguage)) {
+    throw new Error(`Unsupported source language: ${sourceLanguage}`);
+  }
   if (!isValidTargetLanguage(targetLanguage)) {
     throw new Error(`Unsupported target language: ${targetLanguage}`);
   }
@@ -49,7 +53,7 @@ export function buildEphemeralTokenPayload({
     };
   }
 
-  const instructionText = buildTranslationInstruction(targetLanguage, { sourceBook });
+  const instructionText = buildTranslationInstruction(targetLanguage, { sourceLanguage, sourceBook });
 
   return {
     uses: 1,
@@ -74,6 +78,7 @@ export function buildEphemeralTokenPayload({
 export async function mintEphemeralTranslateToken({
   apiKey,
   model,
+  sourceLanguage = 'ar',
   targetLanguage,
   voiceId = 'auto',
   ttlMinutes = 30,
@@ -91,6 +96,7 @@ export async function mintEphemeralTranslateToken({
 
   const payload = buildEphemeralTokenPayload({
     model,
+    sourceLanguage,
     targetLanguage,
     voiceId,
     ttlMinutes,

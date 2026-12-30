@@ -56,6 +56,7 @@ export class GeminiLiveTranslateClient {
 
     this.ws = null;
     this.sessionId = null;
+    this.sourceLanguage = 'ar';
     this.targetLanguage = 'en';
     this.voiceId = 'auto';
     this.model = 'models/gemini-4-live-translate';
@@ -87,10 +88,11 @@ export class GeminiLiveTranslateClient {
     this.watchdogTriggered = false;
   }
 
-  async start({ targetLanguage, voiceId = 'auto', lectureTitle = '', activeBookId = null }) {
+  async start({ sourceLanguage = 'ar', targetLanguage, voiceId = 'auto', lectureTitle = '', activeBookId = null }) {
     this._clearTimers();
     await this._closeActiveSocket({ sendStreamEnd: false, releaseServerSession: true });
 
+    this.sourceLanguage = ['ar', 'bn', 'en', 'auto'].includes(sourceLanguage) ? sourceLanguage : 'ar';
     this.targetLanguage = targetLanguage;
     this.voiceId = voiceId;
     this.lectureTitle = lectureTitle || '';
@@ -205,6 +207,7 @@ export class GeminiLiveTranslateClient {
     let minted;
     try {
       minted = await this.requestToken({
+        sourceLanguage: this.sourceLanguage,
         targetLanguage: this.targetLanguage,
         voiceId: this.voiceId,
         lectureTitle: this.lectureTitle,

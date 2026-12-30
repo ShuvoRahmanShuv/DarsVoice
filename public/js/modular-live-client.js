@@ -1,10 +1,11 @@
 import { bytesToBase64, base64ToBytes } from './pcm-utils.js';
 
-const MIN_SPEECH_BUFFER_SEC = 5.0;
-const MAX_SPEECH_BUFFER_SEC = 9.0;
-const PAUSE_FLUSH_FRAMES = 6; // 600 ms pause triggers chunk flush (~<=13 RPM safe under 15 RPM Free Tier)
+const MIN_SPEECH_BUFFER_SEC = 3.6;
+const MAX_SPEECH_BUFFER_SEC = 8.0;
+const PAUSE_FLUSH_FRAMES = 5; // 500 ms pause triggers chunk flush
+const FORCED_CUT_OVERLAP_FRAMES = 5; // 500 ms lookback tail kept ONLY on forced max-length cuts
 const SPEECH_RMS_THRESHOLD = 0.008;
-const INITIAL_LEAD_SEC = 0.06;
+const INITIAL_LEAD_SEC = 0.05;
 
 /**
  * Mode B — Real Modular Studio Translation Client.
@@ -40,6 +41,7 @@ export class ModularStudioTranslateClient {
     this.onMeter = onMeter || (() => {});
 
     this.state = 'idle'; // idle | live | paused | error
+    this.sourceLanguage = 'ar';
     this.targetLanguage = 'en';
     this.voiceId = 'gemini_charon';
     this.speed = 1.0;
@@ -52,7 +54,9 @@ export class ModularStudioTranslateClient {
     this.speechFramesInBuf = 0;
     this.quietStreak = 0;
     this.rollingArabicContext = [];
+    this.rollingSourceContext = [];
     this.rollingTargetContext = [];
+    this.sessionGlossary = [];
 
     this.queue = [];
     this.inFlight = false;
@@ -166,21 +170,24 @@ export class ModularStudioTranslateClient {
     return true;
   }
 
-  async start({ targetLanguage, voiceId, style = 'calm', speed = 1.0, lectureTitle = '', activeBookId = null }) {
+  async start({ sourceLanguage = 'ar', targetLanguage, voiceId, style = 'calm', speed = 1.0, lectureTitle = '', activeBookId = null }) {
     this.generation += 1;
     this._resetBuffers();
     this.flushPlayback();
     await this.ensureAudioContext();
 
+    this.sourceLanguage = ['ar', 'bn', 'en', 'auto'].includes(sourceLanguage) ? sourceLanguage : 'ar';
     this.targetLanguage = targetLanguage === 'bn' ? 'bn' : 'en';
-    this.voiceId = voiceId || (this.targetLanguage === 'bn' ? 'gemini_charon' : 'gemini_charon');
+    this.voiceId = voiceId || 'gemini_charon';
     this.style = style || 'calm';
     this.speed = Math.max(0.75, Math.min(1.35, Number(speed) || 1.0));
     this.playbackRate = this.speed;
     this.lectureTitle = lectureTitle || '';
     this.activeBookId = activeBookId || null;
     this.rollingArabicContext = [];
+    this.rollingSourceContext = [];
     this.rollingTargetContext = [];
+    this.sessionGlossary = [];
     this.firstSpeechSentAtMs = null;
     this.firstAudioLatencyMs = null;
     this.totalOutputBytes = 0;
@@ -192,9 +199,9 @@ export class ModularStudioTranslateClient {
 
     this.onStatusChange({
       state: 'waiting',
-      detail: `Mode B ready (${this.targetLanguage.toUpperCase()} · ${this.voiceId}) — waiting for Arabic speech...`,
+      detail: `Mode B ready (${this.sourceLanguage.toUpperCase()} -> ${this.targetLanguage.toUpperCase()} · ${this.voiceId}) — waiting for speech...`,
     });
-    this.onDiagnostic('api_accepted', `Modular Studio ready: target=${this.targetLanguage}, male voice=${this.voiceId}`);
+    this.onDiagnostic('api_accepted', `Modular Studio ready: ${this.sourceLanguage}->${this.targetLanguage}, male voice=${this.voiceId}`);
   }
 
   async stop(reason = 'Stopped') {
@@ -260,7 +267,7 @@ export class ModularStudioTranslateClient {
     const maxReady = this.bufferedSec >= MAX_SPEECH_BUFFER_SEC && this.speechFramesInBuf >= 5;
 
     if (pauseReady || maxReady) {
-      this._enqueueBufferedChunk();
+      this._enqueueBufferedChunk({ keepTailOverlap: !pauseReady && maxReady });
     } else if (this.bufferedSec >= MAX_SPEECH_BUFFER_SEC && this.speechFramesInBuf < 5) {
       this.pcmFrames = [];
       this.bufferedSec = 0;
@@ -284,7 +291,7 @@ export class ModularStudioTranslateClient {
     this.inFlight = false;
   }
 
-  _enqueueBufferedChunk() {
+  _enqueueBufferedChunk({ keepTailOverlap = false } = {}) {
     const totalBytes = this.pcmFrames.reduce((acc, f) => acc + f.byteLength, 0);
     const merged = new Uint8Array(totalBytes);
     let off = 0;
@@ -292,9 +299,16 @@ export class ModularStudioTranslateClient {
       merged.set(f, off);
       off += f.byteLength;
     }
-    this.pcmFrames = [];
-    this.bufferedSec = 0;
-    this.speechFramesInBuf = 0;
+    if (keepTailOverlap && this.pcmFrames.length > FORCED_CUT_OVERLAP_FRAMES) {
+      const tail = this.pcmFrames.slice(-FORCED_CUT_OVERLAP_FRAMES);
+      this.pcmFrames = tail;
+      this.bufferedSec = tail.reduce((acc, f) => acc + f.byteLength / (16000 * 2), 0);
+      this.speechFramesInBuf = Math.min(2, tail.length);
+    } else {
+      this.pcmFrames = [];
+      this.bufferedSec = 0;
+      this.speechFramesInBuf = 0;
+    }
     this.quietStreak = 0;
 
     if (this.queue.length >= 2) this.queue.shift();
@@ -320,6 +334,7 @@ export class ModularStudioTranslateClient {
     try {
       const res = await this.translateChunk({
         pcm16kBase64: bytesToBase64(pcmBytes),
+        sourceLanguage: this.sourceLanguage,
         targetLanguage: this.targetLanguage,
         voiceId: this.voiceId,
         speed: this.speed,
@@ -327,23 +342,31 @@ export class ModularStudioTranslateClient {
         activeBookId: this.activeBookId,
         lectureTitle: this.lectureTitle,
         rollingArabicContext: this.rollingArabicContext.slice(-4),
+        rollingSourceContext: this.rollingSourceContext.slice(-4),
         rollingTargetContext: this.rollingTargetContext.slice(-3),
+        sessionGlossary: this.sessionGlossary.slice(-16),
       });
 
       if (myGen !== this.generation || this.state !== 'live') return;
 
       if (res.skippedSilent) {
-        this.onStatusChange({ state: 'waiting', detail: res.reason || 'Waiting for Arabic speech...' });
+        this.onStatusChange({ state: 'waiting', detail: res.reason || 'Waiting for speech...' });
         return;
       }
 
-      if (res.arabic) {
-        this.rollingArabicContext.push(res.arabic);
+      const srcTxt = res.sourceTranscript || res.arabic || '';
+      if (srcTxt) {
+        this.rollingArabicContext.push(srcTxt);
+        this.rollingSourceContext.push(srcTxt);
         if (this.rollingArabicContext.length > 8) this.rollingArabicContext.shift();
+        if (this.rollingSourceContext.length > 8) this.rollingSourceContext.shift();
       }
       if (res.translation && !res.blocked) {
         this.rollingTargetContext.push(res.translation);
         if (this.rollingTargetContext.length > 6) this.rollingTargetContext.shift();
+      }
+      if (Array.isArray(res.sessionGlossary)) {
+        this.sessionGlossary = res.sessionGlossary.slice(-16);
       }
 
       this.onResult(res);
@@ -420,15 +443,36 @@ export class ModularStudioTranslateClient {
     const audioBuffer = await this.ctx.decodeAudioData(arrayBuf);
     if (myGen !== this.generation) return null;
 
+    // Trim excessive leading/trailing dead silence & apply 10 ms cosine edge fades for smooth chunk transitions
+    const rawCh = audioBuffer.getChannelData(0);
+    const sr = audioBuffer.sampleRate;
+    const silThresh = 0.0025;
+    let trimStart = 0;
+    let trimEnd = rawCh.length - 1;
+    while (trimStart < trimEnd && Math.abs(rawCh[trimStart]) < silThresh) trimStart += 1;
+    while (trimEnd > trimStart && Math.abs(rawCh[trimEnd]) < silThresh) trimEnd -= 1;
+    const padSamples = Math.round(sr * 0.025);
+    trimStart = Math.max(0, trimStart - padSamples);
+    trimEnd = Math.min(rawCh.length - 1, trimEnd + padSamples);
+    const trimmedLen = Math.max(1, trimEnd - trimStart + 1);
+    const playBuffer = this.ctx.createBuffer(1, trimmedLen, sr);
+    const ch = playBuffer.getChannelData(0);
+    ch.set(rawCh.subarray(trimStart, trimEnd + 1));
+    const fadeN = Math.min(Math.round(sr * 0.01), Math.floor(trimmedLen / 4));
+    for (let i = 0; i < fadeN; i += 1) {
+      const w = 0.5 * (1 - Math.cos((Math.PI * i) / Math.max(1, fadeN)));
+      ch[i] *= w;
+      ch[trimmedLen - 1 - i] *= w;
+    }
+
     const now = this.ctx.currentTime;
     const startAt = this.nextStartTime > now + 0.02 ? this.nextStartTime : now + INITIAL_LEAD_SEC;
     const src = this.ctx.createBufferSource();
-    src.buffer = audioBuffer;
+    src.buffer = playBuffer;
     src.playbackRate.value = this.playbackRate;
     src.connect(this.gainNode);
     this.activeSources.add(src);
 
-    const ch = audioBuffer.getChannelData(0);
     let sq = 0;
     const stride = Math.max(1, Math.floor(ch.length / 4000));
     let cnt = 0;
@@ -438,15 +482,15 @@ export class ModularStudioTranslateClient {
     }
     const rms = cnt ? Math.sqrt(sq / cnt) : 0;
 
-    this.totalDecodedSamples += audioBuffer.length;
-    const effectiveDur = audioBuffer.duration / this.playbackRate;
+    this.totalDecodedSamples += playBuffer.length;
+    const effectiveDur = playBuffer.duration / this.playbackRate;
     this.totalOutputSeconds += effectiveDur;
 
     if (!this.isPlaying) {
       this.isPlaying = true;
       this.onSpeakingChange(true);
       this.onPlaybackStarted(
-        `Modular male voice playing (${this.voiceId}, ${effectiveDur.toFixed(1)}s, ${audioBuffer.length.toLocaleString()} samples)`
+        `Modular male voice playing (${this.voiceId}, ${effectiveDur.toFixed(1)}s, ${playBuffer.length.toLocaleString()} samples)`
       );
     }
     this.onMeter(rms);
@@ -465,7 +509,7 @@ export class ModularStudioTranslateClient {
 
     src.start(startAt);
     this.nextStartTime = startAt + effectiveDur;
-    return { samples: audioBuffer.length, durationSec: effectiveDur, rms };
+    return { samples: playBuffer.length, durationSec: effectiveDur, rms };
   }
 
   flushPlayback() {

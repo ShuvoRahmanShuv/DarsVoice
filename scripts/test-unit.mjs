@@ -16,8 +16,11 @@ import { buildEphemeralTokenPayload } from '../server/token-service.mjs';
 import { FreeTierQuotaGuard } from '../server/quota.mjs';
 import { createDarsVoiceServer } from '../server/index.mjs';
 import { GeminiLiveTranslateClient } from '../public/js/gemini-live-client.js';
-import { deduplicateBoundaryOverlap, extractSpokenNumbers } from '../server/text-continuity.mjs';
+import { deduplicateBoundaryOverlap, extractSessionTermLocks, extractSpokenNumbers } from '../server/text-continuity.mjs';
 import { evaluateSegmentSafety } from '../server/safety-gate.mjs';
+import { IslamicKBRetriever, normalizeMultilingual } from '../server/kb-retriever.mjs';
+import { normalizeTextForSpeech, truncateAtSentenceBoundary } from '../server/tts-text-normalizer.mjs';
+import { runModularChunkTranslation, callGeminiFlashJson, shouldTriggerRefinement, matchesTargetTermMorphologically } from '../server/modular-service.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -566,6 +569,242 @@ await test('text-continuity + safety-gate v2.2: strips overlap, checks numerals,
     targetLanguage: 'en',
   });
   assert.equal(realSunnahMiss.warnings.some((w) => w.includes('term_sunnah')), true);
+});
+
+// 10. v2.4 Multilingual KB, TTS Normalizer, Bidirectional Safety Gate & Session Term Locks
+await test('v2.4-multilingual-kb-tts-safety: BN/EN/mixed KB retrieval, TTS normalization, bidirectional guards', () => {
+  const normBn = normalizeMultilingual('কিতাবুত তাওহীদ — ২০২৬ API latency!');
+  assert.ok(normBn.includes('তাওহীদ'), `Bengali chars stripped: ${normBn}`);
+  assert.ok(normBn.includes('2026'), `Bengali digits not normalized: ${normBn}`);
+  assert.ok(normBn.includes('api latency'));
+
+  const kb = new IslamicKBRetriever(path.join(process.cwd(), 'knowledge-base'));
+  assert.ok(kb.bnEnTerms.length >= 55, `Expected >=55 BN<->EN terms, got ${kb.bnEnTerms.length}`);
+
+  const bnHits = kb.retrieveMultilingual('ঢাকা থেকে WebSocket caching এবং তাওহীদ বিষয়ক আলোচনা', { sourceLanguage: 'bn', targetLanguage: 'en', topK: 8 });
+  const ids = bnHits.map((h) => h.id);
+  assert.ok(ids.includes('bn_en_tawheed'), `Missing tawheed in BN hits: ${ids.join(', ')}`);
+  assert.ok(ids.includes('bn_en_dhaka'), `Missing dhaka in BN hits: ${ids.join(', ')}`);
+  assert.ok(ids.includes('bn_en_websocket'), `Missing websocket in BN hits: ${ids.join(', ')}`);
+
+  const locks = extractSessionTermLocks([], [{ id: 'bn_en_tawheed', source: 'তাওহীদ', english: 'Tawheed', bengali: 'তাওহীদ' }], 'This discusses Tawheed clearly.', 'en');
+  assert.equal(locks.length, 1);
+  assert.equal(locks[0].target, 'Tawheed');
+
+  // TTS normalizer: expands units/%, applies Bangla phonetic fixes, truncates cleanly on sentence boundary
+  const enNorm = normalizeTextForSpeech('Streamed 16 kHz audio over WebSocket with 95% reliability.', 'en', { engine: 'gemini' });
+  assert.ok(enNorm.includes('16 kilohertz') && enNorm.includes('95 percent') && enNorm.includes('web socket'), enNorm);
+  const bnNorm = normalizeTextForSpeech('আব্দুর রাজ্জাক আল-বদর শিরক ও সুন্নাহ সম্পর্কে 16 kHz অডিওতে 95% স্পষ্ট।', 'bn', { engine: 'piper' });
+  assert.ok(bnNorm.includes('আল বদর') && bnNorm.includes('শির্ক') && bnNorm.includes('সুন্না') && bnNorm.includes('১৬ কিলোহার্টজ') && bnNorm.includes('৯৫ শতাংশ'), bnNorm);
+  const trunc = truncateAtSentenceBoundary('First complete sentence. Second sentence is much longer than the cap.', 35);
+  assert.equal(trunc, 'First complete sentence.');
+
+  // Bidirectional safety gate: technical acronyms allowed in EN->BN, doctrinal reversals blocked
+  const techOk = evaluateSegmentSafety({
+    sourceText: 'In 2026 our API used WebSocket at 16 kHz.',
+    sourceLanguage: 'en',
+    translation: '২০২৬ সালে আমাদের API ১৬ কিলোহার্টজে WebSocket ব্যবহার করেছে।',
+    targetLanguage: 'bn',
+  });
+  assert.equal(techOk.status, 'PASS');
+  assert.equal(techOk.warnings.some((w) => w.startsWith('UNTRANSLATED_ENGLISH_PROSE')), false);
+
+  const badWorship = evaluateSegmentSafety({
+    sourceText: 'True worship is for Allah alone.',
+    sourceLanguage: 'en',
+    translation: 'সত্যিকারের পূজা একমাত্র আল্লাহর জন্য।',
+    targetLanguage: 'bn',
+  });
+  assert.equal(badWorship.status, 'BLOCK_CRITICAL_ERROR');
+
+  const leakBn = evaluateSegmentSafety({
+    sourceText: 'তাওহীদ মূল ভিত্তি',
+    sourceLanguage: 'bn',
+    translation: 'Tawheed is the মূল foundation.',
+    targetLanguage: 'en',
+  });
+  assert.ok(leakBn.warnings.includes('UNTRANSLATED_BENGALI_SCRIPT_LEAK'));
+
+  // Source-aware token payload
+  const bnToken = buildEphemeralTokenPayload({ model: 'gemini-4-live-translate', sourceLanguage: 'bn', targetLanguage: 'en', voiceId: 'Charon' });
+  assert.ok(bnToken.bidiGenerateContentSetup.systemInstruction.parts[0].text.includes('Bangla'));
+});
+
+// 11. v2.4 Adaptive single-pass vs targeted Pass-2 refinement (mocked fetchImpl)
+await test('v2.4-adaptive-pipeline: skips Pass 2 when clean and triggers Pass 2 on missed KB term or safety issue', async () => {
+  const kb = new IslamicKBRetriever(path.join(process.cwd(), 'knowledge-base'));
+  const fakePcm = Buffer.alloc(16000 * 2); // 1s non-silent sine
+  for (let i = 0; i < 16000; i += 1) fakePcm.writeInt16LE(Math.round(Math.sin(i * 0.1) * 12000), i * 2);
+  const dummyWav = Buffer.alloc(44 + 100);
+  const fakeTts = {
+    isLocalWorkerAvailable: () => false,
+    synthesizePreview: async () => ({ wavBuffer: dummyWav, engine: 'mock' }),
+  };
+
+  // Case A: Clean Pass 1 with all KB terms -> 1 Flash call + 1 TTS call (Pass 2 skipped!)
+  let callsA = 0;
+  const fetchClean = async (url) => {
+    callsA += 1;
+    if (String(url).includes('flash-lite-tts')) {
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: dummyWav.toString('base64') } }] } }] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      candidates: [{
+        content: {
+          parts: [{
+            text: JSON.stringify({
+              is_speech: true,
+              detected_language: 'bn',
+              source_transcript: 'তাওহীদ হলো মূল ভিত্তি।',
+              translation: 'Tawheed is the foundation.',
+              uncertain_spans: [],
+              uncertain: false,
+            }),
+          }],
+        },
+      }],
+    }), { status: 200 });
+  };
+  const resA = await runModularChunkTranslation({
+    pcm16kBase64: fakePcm.toString('base64'),
+    sourceLanguage: 'bn',
+    targetLanguage: 'en',
+    voiceId: 'gemini_charon',
+    config: { geminiApiKey: 'TEST_KEY' },
+    kbRetriever: kb,
+    ttsService: fakeTts,
+    fetchImpl: fetchClean,
+  });
+  assert.equal(resA.refinementTriggered, false, 'Clean Pass 1 should skip Pass 2');
+  assert.equal(callsA, 2, `Expected 1 ASR+MT + 1 TTS = 2 calls, got ${callsA}`);
+  assert.equal(resA.detectedLanguage, 'bn');
+  assert.equal(resA.sourceTranscript, 'তাওহীদ হলো মূল ভিত্তি।');
+
+  // Case B: Pass 1 reverses "worship" -> "পূজা" -> Pass 2 MUST trigger and recover!
+  let llmCallsB = 0;
+  const fetchDirty = async (url) => {
+    if (String(url).includes('flash-lite-tts')) {
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: dummyWav.toString('base64') } }] } }] }), { status: 200 });
+    }
+    llmCallsB += 1;
+    const payload = llmCallsB === 1
+      ? { is_speech: true, detected_language: 'en', source_transcript: 'True worship is for Allah alone.', translation: 'সত্যিকারের পূজা একমাত্র আল্লাহর জন্য।', uncertain_spans: [], uncertain: false }
+      : { translation: 'সত্যিকারের ইবাদত একমাত্র আল্লাহর জন্য।', uncertain: false };
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }] }), { status: 200 });
+  };
+  const resB = await runModularChunkTranslation({
+    pcm16kBase64: fakePcm.toString('base64'),
+    sourceLanguage: 'en',
+    targetLanguage: 'bn',
+    voiceId: 'gemini_charon',
+    config: { geminiApiKey: 'TEST_KEY' },
+    kbRetriever: kb,
+    ttsService: fakeTts,
+    fetchImpl: fetchDirty,
+  });
+  assert.equal(resB.refinementTriggered, true, 'Doctrinal reversal MUST trigger Pass 2 refinement');
+  assert.equal(llmCallsB, 2, 'Expected Pass 1 + Pass 2 LLM calls');
+  assert.equal(resB.blocked, false, 'Corrected Pass 2 should pass safety gate');
+  assert.ok(resB.translation.includes('ইবাদত'));
+});
+
+// 12. v2.4 Carry-Forward Hardening Regression Tests (Fixes 3.1 – 3.5)
+await test('v2.4-hardening: malformed JSON recovery, Pass 2 morphology, Bangla TTS inflections, hyphen stutter & sentence dedup', async () => {
+  // 3.1 Bounded JSON retry: recovers on 2nd attempt, exhausts strictly at 2 calls on persistent bad JSON
+  let jCalls1 = 0;
+  const recovered = await callGeminiFlashJson({
+    apiKey: 'TEST_KEY',
+    expectedSchema: 'asr_mt',
+    parts: [{ text: 'hello' }],
+    fetchImpl: async () => {
+      jCalls1 += 1;
+      const body = jCalls1 === 1
+        ? { candidates: [{ content: { parts: [{ text: 'NOT_VALID_JSON_BROKEN' }] } }] }
+        : { candidates: [{ content: { parts: [{ text: '{"is_speech":true,"detected_language":"bn","source_transcript":"তাওহীদ","translation":"Tawheed.","uncertain":false,"uncertain_spans":[]}' }] } }] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    },
+  });
+  assert.equal(jCalls1, 2, 'Should retry malformed JSON exactly once and succeed');
+  assert.equal(recovered.translation, 'Tawheed.');
+
+  let jCalls2 = 0;
+  await assert.rejects(
+    () => callGeminiFlashJson({
+      apiKey: 'TEST_KEY',
+      expectedSchema: 'asr_mt',
+      parts: [{ text: 'hello' }],
+      fetchImpl: async () => {
+        jCalls2 += 1;
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{bad' }] } }] }), { status: 200 });
+      },
+    }),
+    (err) => err.code === 'MALFORMED_JSON_EXHAUSTED'
+  );
+  assert.equal(jCalls2, 2, 'Persistent malformed JSON MUST stop after 1 retry (2 total calls)');
+
+  // 3.2 Direction-aware Pass 2 morphology & aliases (avoids over-execution without false matches)
+  assert.equal(matchesTargetTermMorphologically('হাদীস', 'তিনি হাদীসের সনদ ব্যাখ্যা করেছেন।', 'bn'), true);
+  assert.equal(matchesTargetTermMorphologically('আকীদাহ', 'আকীদার মূলনীতি স্পষ্ট।', 'bn'), true);
+  assert.equal(matchesTargetTermMorphologically('হাদীস', 'তিনি ইতিহাস বর্ণনা করেছেন।', 'bn'), false);
+  const skipRef = shouldTriggerRefinement({
+    kbHits: [
+      { kind: 'bn_en', domain: 'islamic', score: 13, bengali: 'হাদীস', aliasesBn: ['হাদিস'] },
+      { kind: 'bn_en', domain: 'technical', score: 12, bengali: 'বিলম্ব (ল্যাটেন্সি)', aliasesBn: ['ল্যাটেন্সি'] },
+      { kind: 'bn_en', domain: 'educational', score: 5, bengali: 'বাক্য', aliasesBn: [] },
+    ],
+    translation: 'এই হাদীসের সনদ এবং ল্যাটেন্সি ভালোভাবে ব্যাখ্যা করা হয়েছে।',
+    targetLanguage: 'bn',
+    safety: { status: 'PASS', warnings: [] },
+    modelUncertain: false,
+    forceTwoPass: false,
+  });
+  assert.equal(skipRef, false, 'Inflected Bangla terms and parenthetical synonyms should skip Pass 2');
+  const needRef = shouldTriggerRefinement({
+    kbHits: [{ kind: 'bn_en', domain: 'islamic', score: 13, bengali: 'তাওহীদ', aliasesBn: ['তওহীদ'] }],
+    translation: 'এটি একটি সাধারণ আলোচনা।',
+    targetLanguage: 'bn',
+    safety: { status: 'PASS', warnings: [] },
+    modelUncertain: false,
+    forceTwoPass: false,
+  });
+  assert.equal(needRef, true, 'Missing high-priority Islamic term MUST trigger Pass 2');
+
+  // 3.3 Bangla TTS inflected & uninflected forms (fix accidental typo guard included)
+  const infBn = normalizeTextForSpeech('ইবনু তাইমিয়্যাহর উদ্ধৃতি, আকীদাহর ও সুন্নাহর ব্যাখ্যা, ইবনু তাইমিয়্যাহ এবং আকীদাহ।', 'bn', { engine: 'piper' });
+  assert.ok(infBn.includes('ইবনে তাইমিআর'), `Missing ইবনে তাইমিআর in: ${infBn}`);
+  assert.ok(infBn.includes('আকীদার') && infBn.includes('সুন্নার'), `Missing inflected fixes in: ${infBn}`);
+  assert.ok(infBn.includes('ইবনে তাইমিআ') && infBn.includes('আকীদা।'), `Missing uninflected fixes in: ${infBn}`);
+
+  // 3.4 Repetition safety: catch unwanted hyphenated doubles while allowing natural reduplications
+  const badDup = evaluateSegmentSafety({
+    sourceText: 'وعلى آله',
+    sourceLanguage: 'ar',
+    translation: 'এবং তাঁর পরিবার-পরিবার ও সকল সাহাবীর ওপর।',
+    targetLanguage: 'bn',
+  });
+  assert.ok(badDup.warnings.some((w) => w.includes('REPETITION_STUTTER (পরিবার-পরিবার)')), `Expected stutter flag, got ${JSON.stringify(badDup.warnings)}`);
+  const okRedup = evaluateSegmentSafety({
+    sourceText: 'Speak calmly with Shaykh al-Badr.',
+    sourceLanguage: 'en',
+    translation: 'শাইখ আল-বদর ধীরে-ধীরে এবং মাঝে-মাঝে ছোট-বড় উদাহরণ দিয়ে বোঝান।',
+    targetLanguage: 'bn',
+  });
+  assert.equal(okRedup.warnings.some((w) => w.startsWith('REPETITION_STUTTER')), false, `Natural reduplications must pass: ${JSON.stringify(okRedup.warnings)}`);
+
+  // 3.5 Cross-chunk duplicate sentence dedup (bn_06a -> bn_06b) while preserving distinct sentences
+  const dedupEcho = deduplicateBoundaryOverlap(
+    'Regarding Kitab al-Tawheed, Shaykh al-Islam Ibn Taymiyyah explained that Aqidah and Tawheed are the foundational basis of the religion.',
+    'Tawheed is the foundational basis of the religion. Therefore, it is obligatory for every student to protect it daily and stay away from Shirk.'
+  );
+  assert.equal(dedupEcho.duplicateSentenceRemoved, true);
+  assert.equal(dedupEcho.text, 'Therefore, it is obligatory for every student to protect it daily and stay away from Shirk.');
+
+  const keepDistinct = deduplicateBoundaryOverlap(
+    'Tawheed is the foundational basis of the religion.',
+    'Shirk destroys the foundational basis of the religion. Protect your belief every day.'
+  );
+  assert.equal(keepDistinct.duplicateSentenceRemoved, false);
+  assert.ok(keepDistinct.text.startsWith('Shirk destroys'), 'Distinct opposite sentence must be preserved');
 });
 
 if (!process.exitCode) {

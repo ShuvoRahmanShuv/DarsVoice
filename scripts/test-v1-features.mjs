@@ -152,7 +152,7 @@ await test('http-v1: serves V1 UI, KB inspect, TTS voices, recent sessions, and 
     assert.equal(bootRes.status, 200);
     assert.equal(bootRes.headers.get('access-control-allow-origin'), 'chrome-extension://abcdefghijklmnop');
     const boot = await bootRes.json();
-    assert.equal(boot.version, '2.3.0');
+    assert.equal(boot.version, '2.4.0');
     assert.equal(boot.maleOnly, true);
     assert.ok(boot.kbStats.totalDocuments >= 200);
 
@@ -210,7 +210,22 @@ await test('http-v1: serves V1 UI, KB inspect, TTS voices, recent sessions, and 
       assert.ok(voicesData.voices.length >= 8, `Expected >=8 available voices locally, got ${voicesData.voices.length}`);
     }
 
-    // Check /api/kb/inspect
+    // Check /api/kb/inspect backward-compatible Arabic + new v2.4 BN->EN and EN->BN retrieval
+    const inspectBnRes = await fetch(`${baseUrl}/api/kb/inspect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-darsvoice-csrf': boot.csrfToken },
+      body: JSON.stringify({
+        sourceText: 'তাওহীদ ও শিরক সম্পর্কে শাইখ ইবনু তাইমিয়্যাহ এবং WebSocket caching নিয়ে আলোচনা',
+        sourceLanguage: 'bn',
+        translation: 'Tawheed and Shirk discussed by Ibn Taymiyyah with WebSocket caching',
+        targetLanguage: 'en',
+      }),
+    });
+    assert.equal(inspectBnRes.status, 200);
+    const inspectBnData = await inspectBnRes.json();
+    assert.ok(inspectBnData.references.length >= 3, `Expected >=3 BN->EN KB hits, got ${inspectBnData.references.length}`);
+    assert.equal(inspectBnData.safety.passed, true);
+
     const inspectRes = await fetch(`${baseUrl}/api/kb/inspect`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-darsvoice-csrf': boot.csrfToken },
@@ -373,6 +388,9 @@ await test('v2.3-brand-og-download: exact OG image 1200x630, valid icons, static
   const worker = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.mjs'), 'utf8');
   assert.ok(worker.includes("'/download/android'"), 'worker missing /download/android allowlist');
   assert.equal(/download[\s\S]{0,1200}\.arrayBuffer\(\)/.test(worker), false, 'worker download handler must stream, never arrayBuffer()');
+  assert.ok(worker.includes('KB_TERMINOLOGY_BN_EN'), 'worker must consume KB_TERMINOLOGY_BN_EN');
+  const bundle = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'kb-bundle.mjs'), 'utf8');
+  assert.ok(bundle.includes('export const KB_TERMINOLOGY_BN_EN'), 'kb-bundle.mjs missing KB_TERMINOLOGY_BN_EN');
 });
 
 if (!process.exitCode) {

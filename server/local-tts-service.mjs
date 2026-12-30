@@ -16,8 +16,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+import readline from 'node:readline';
 
 const execFileAsync = promisify(execFile);
 
@@ -185,6 +186,123 @@ export class LocalTtsService {
     fs.mkdirSync(this.previewCacheDir, { recursive: true });
     this.workerScript = path.join(rootDir, 'server', 'tts-worker.py');
     this.pythonExe = this._resolvePython();
+    this._daemon = null;
+    this._daemonReady = null;
+    this._daemonRl = null;
+    this._daemonReqId = 0;
+    this._daemonPending = new Map();
+    this._daemonQueue = Promise.resolve();
+    this._memCache = new Map();
+    this._memCacheMax = 48;
+  }
+
+  _rememberWav(cacheKey, buf) {
+    if (this._memCache.has(cacheKey)) this._memCache.delete(cacheKey);
+    this._memCache.set(cacheKey, buf);
+    while (this._memCache.size > this._memCacheMax) {
+      const oldest = this._memCache.keys().next().value;
+      this._memCache.delete(oldest);
+    }
+  }
+
+  async _ensureDaemon() {
+    if (this._daemon && !this._daemon.killed && this._daemon.exitCode === null && this._daemonReady) {
+      await this._daemonReady;
+      return this._daemon;
+    }
+    this._killDaemonSync();
+    const proc = spawn(this.pythonExe, [this.workerScript, '--daemon'], {
+      cwd: this.rootDir,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    this._daemon = proc;
+    const rl = readline.createInterface({ input: proc.stdout });
+    this._daemonRl = rl;
+    let resolveReady;
+    let rejectReady;
+    this._daemonReady = new Promise((res, rej) => {
+      resolveReady = res;
+      rejectReady = rej;
+    });
+    const readyTimer = setTimeout(() => {
+      rejectReady(new Error('TTS daemon startup timed out'));
+      this._killDaemonSync();
+    }, 30_000);
+
+    rl.on('line', (line) => {
+      let msg = null;
+      try { msg = JSON.parse(line); } catch { return; }
+      if (msg.ready) {
+        clearTimeout(readyTimer);
+        resolveReady(true);
+        return;
+      }
+      if (msg.id !== undefined && this._daemonPending.has(msg.id)) {
+        const entry = this._daemonPending.get(msg.id);
+        this._daemonPending.delete(msg.id);
+        clearTimeout(entry.timer);
+        if (msg.ok) entry.resolve(msg.result);
+        else entry.reject(new Error(msg.error || 'TTS daemon synthesis failed'));
+      }
+    });
+
+    const onClose = () => {
+      clearTimeout(readyTimer);
+      rejectReady?.(new Error('TTS daemon exited before ready'));
+      for (const [, entry] of this._daemonPending.entries()) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error('TTS daemon exited unexpectedly'));
+      }
+      this._daemonPending.clear();
+      if (this._daemon === proc) {
+        this._daemon = null;
+        this._daemonReady = null;
+        this._daemonRl = null;
+      }
+    };
+    proc.on('exit', onClose);
+    proc.on('error', onClose);
+    proc.stderr?.on('data', () => {}); // Prevent stderr pipe deadlock on Windows
+
+    await this._daemonReady;
+    return proc;
+  }
+
+  _runDaemonSynth({ voiceId, text, speed, style, outWav }) {
+    const task = this._daemonQueue.then(async () => {
+      const proc = await this._ensureDaemon();
+      const id = ++this._daemonReqId;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          this._daemonPending.delete(id);
+          reject(new Error('TTS daemon request timed out'));
+          this._killDaemonSync();
+        }, 120_000);
+        this._daemonPending.set(id, { resolve, reject, timer });
+        const payload = JSON.stringify({ id, voice: voiceId, text, speed, style: style || '', out: outWav }) + '\n';
+        proc.stdin.write(payload, 'utf8');
+      });
+    });
+    this._daemonQueue = task.catch(() => {});
+    return task;
+  }
+
+  _killDaemonSync() {
+    try { this._daemonRl?.close?.(); } catch {}
+    try { this._daemon?.kill?.(); } catch {}
+    this._daemon = null;
+    this._daemonReady = null;
+    this._daemonRl = null;
+  }
+
+  async close() {
+    if (this._daemon && !this._daemon.killed && this._daemon.exitCode === null) {
+      try {
+        this._daemon.stdin.write(JSON.stringify({ id: ++this._daemonReqId, cmd: 'quit' }) + '\n');
+      } catch {}
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    this._killDaemonSync();
   }
 
   _resolvePython() {
@@ -285,28 +403,46 @@ export class LocalTtsService {
       throw err;
     }
 
-    const finalText = String(text || spec.previewText).trim().slice(0, 600);
+    const finalText = String(text || spec.previewText).trim().slice(0, 900);
     const cacheKey = crypto
       .createHash('sha256')
       .update(`${voiceId}|${cleanSpeed.toFixed(2)}|${cleanStyle}|${finalText}`)
       .digest('hex')
       .slice(0, 20);
+    const memHit = this._memCache.get(cacheKey);
+    if (memHit) {
+      this._rememberWav(cacheKey, memHit);
+      return { wavBuffer: memHit, contentType: 'audio/wav', cached: true, engine: `${spec.engine}-memcache`, license: spec.license, voiceLabel: spec.label };
+    }
     const outWav = path.join(this.previewCacheDir, `${voiceId}_${cacheKey}.wav`);
 
     if (fs.existsSync(outWav) && fs.statSync(outWav).size > 44) {
-      return { wavBuffer: fs.readFileSync(outWav), contentType: 'audio/wav', cached: true, engine: spec.engine, license: spec.license, voiceLabel: spec.label };
+      const diskBuf = fs.readFileSync(outWav);
+      this._rememberWav(cacheKey, diskBuf);
+      return { wavBuffer: diskBuf, contentType: 'audio/wav', cached: true, engine: spec.engine, license: spec.license, voiceLabel: spec.label };
     }
 
-    const cliArgs = [this.workerScript, '--voice', voiceId, '--text', finalText, '--speed', String(cleanSpeed), '--out', outWav];
-    if (cleanStyle && spec.supportedStyles.includes(cleanStyle)) {
-      cliArgs.push('--style', cleanStyle);
+    let usedDaemon = false;
+    try {
+      await this._runDaemonSynth({
+        voiceId,
+        text: finalText,
+        speed: cleanSpeed,
+        style: cleanStyle && spec.supportedStyles.includes(cleanStyle) ? cleanStyle : '',
+        outWav,
+      });
+      usedDaemon = true;
+    } catch {
+      const cliArgs = [this.workerScript, '--voice', voiceId, '--text', finalText, '--speed', String(cleanSpeed), '--out', outWav];
+      if (cleanStyle && spec.supportedStyles.includes(cleanStyle)) {
+        cliArgs.push('--style', cleanStyle);
+      }
+      await execFileAsync(this.pythonExe, cliArgs, {
+        cwd: this.rootDir,
+        timeout: 240_000,
+        maxBuffer: 4 * 1024 * 1024,
+      });
     }
-
-    await execFileAsync(this.pythonExe, cliArgs, {
-      cwd: this.rootDir,
-      timeout: 240_000,
-      maxBuffer: 4 * 1024 * 1024,
-    });
 
     if (!fs.existsSync(outWav)) {
       const err = new Error('Local TTS worker completed without producing a WAV file.');
@@ -314,6 +450,8 @@ export class LocalTtsService {
       throw err;
     }
 
-    return { wavBuffer: fs.readFileSync(outWav), contentType: 'audio/wav', cached: false, engine: spec.engine, license: spec.license, voiceLabel: spec.label };
+    const buf = fs.readFileSync(outWav);
+    this._rememberWav(cacheKey, buf);
+    return { wavBuffer: buf, contentType: 'audio/wav', cached: false, engine: usedDaemon ? `${spec.engine}-daemon` : spec.engine, license: spec.license, voiceLabel: spec.label };
   }
 }

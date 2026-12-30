@@ -8,6 +8,30 @@ import path from 'node:path';
 
 const ARABIC_DIACRITICS_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
 const NON_WORD_RE = /[^\u0621-\u064A0-9A-Za-z\s]+/g;
+const NON_MULTI_WORD_RE = /[^\u0621-\u064A\u0980-\u09FF0-9A-Za-z\s]+/g;
+const MULTI_DIGIT_MAP = {
+  '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+  '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+  '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+};
+
+export function normalizeMultilingual(text) {
+  if (!text) return '';
+  return String(text)
+    .normalize('NFC')
+    .replace(/[\u200c\u200d]/g, '')
+    .replace(/[٠-٩۰-۹০-৯]/g, (c) => MULTI_DIGIT_MAP[c] || c)
+    .replace(ARABIC_DIACRITICS_RE, '')
+    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/\u0624/g, '\u0648')
+    .replace(/\u0626/g, '\u064A')
+    .replace(NON_MULTI_WORD_RE, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
 
 export function normalizeArabic(text) {
   if (!text) return '';
@@ -55,9 +79,13 @@ export class IslamicKBRetriever {
     this.scholars = JSON.parse(fs.readFileSync(path.join(kbDir, 'scholars.json'), 'utf8')).scholars;
     this.books = JSON.parse(fs.readFileSync(path.join(kbDir, 'books.json'), 'utf8')).books;
     this.rules = JSON.parse(fs.readFileSync(path.join(kbDir, 'quran-hadith-rules.json'), 'utf8')).rules;
+    const bnEnPath = path.join(kbDir, 'terminology-bn-en.json');
+    this.bnEnTerms = fs.existsSync(bnEnPath) ? JSON.parse(fs.readFileSync(bnEnPath, 'utf8')).entries : [];
 
     this.documents = [];
+    this.multiDocs = [];
     this.idf = new Map();
+    this.multiIdf = new Map();
     this._buildIndex();
   }
 
@@ -100,6 +128,47 @@ export class IslamicKBRetriever {
     const n = Math.max(1, this.documents.length);
     for (const [tok, freq] of df.entries()) {
       this.idf.set(tok, Math.log((n + 1) / (freq + 1)) + 1.0);
+    }
+
+    // Build multilingual index preserving Arabic, Bengali (\u0980-\u09FF), and English phrases
+    const addMulti = (kind, id, rawPhrases, payload) => {
+      const phrases = [...new Set(rawPhrases.map((p) => normalizeMultilingual(p)).filter((p) => p.length >= 2))];
+      const tokens = new Set();
+      for (const ph of phrases) {
+        for (const tok of ph.split(' ')) {
+          if (tok.length >= 2) {
+            tokens.add(tok);
+            const st = stripArabicPrefix(tok);
+            if (st !== tok) tokens.add(st);
+          }
+        }
+      }
+      if (phrases.length) this.multiDocs.push({ kind, id, phrases, tokens, payload });
+    };
+
+    for (const t of this.bnEnTerms) {
+      addMulti('bn_en', t.id, [
+        t.en, t.bn, t.ar || '',
+        ...(t.aliases_en || []),
+        ...(t.aliases_bn || []),
+      ], t);
+    }
+    for (const entry of this.glossary) {
+      addMulti('term', entry.id, [entry.arabic, entry.transliteration || '', ...(entry.alternatives || [])], entry);
+    }
+    for (const scholar of this.scholars) {
+      addMulti('scholar', scholar.id, [...(scholar.arabic_names || []), scholar.english || '', scholar.bengali || ''], scholar);
+    }
+    for (const book of this.books) {
+      addMulti('book', book.id, [book.arabic_title, book.english_title || '', book.bengali_title || '', book.transliteration || ''], book);
+    }
+    const mdf = new Map();
+    for (const doc of this.multiDocs) {
+      for (const tok of doc.tokens) mdf.set(tok, (mdf.get(tok) || 0) + 1);
+    }
+    const mn = Math.max(1, this.multiDocs.length);
+    for (const [tok, freq] of mdf.entries()) {
+      this.multiIdf.set(tok, Math.log((mn + 1) / (freq + 1)) + 1.0);
     }
   }
 
@@ -220,5 +289,90 @@ export class IslamicKBRetriever {
       }
     }
     return lines.join('\n');
+  }
+
+  /**
+   * Multilingual retrieval (AR, BN, EN, and mixed BN-EN code-switching) for v2.4.
+   * Preserves existing retrieve() intact for Arabic-only callers and unit tests.
+   */
+  retrieveMultilingual(text, { sourceLanguage = 'auto', targetLanguage = 'en', topK = 8, activeBookId = null } = {}) {
+    if (sourceLanguage === 'ar') {
+      return this.retrieve(text, topK, { activeBookId });
+    }
+    const normQuery = normalizeMultilingual(text);
+    if (!normQuery) return [];
+    const padded = ` ${normQuery} `;
+    const qTokens = new Set();
+    for (const tok of normQuery.split(' ')) {
+      if (tok.length >= 2) {
+        qTokens.add(tok);
+        const st = stripArabicPrefix(tok);
+        if (st !== tok) qTokens.add(st);
+      }
+    }
+    const scored = [];
+    for (const doc of this.multiDocs) {
+      let score = 0;
+      let exact = false;
+      for (const ph of doc.phrases) {
+        if (ph.length >= 2 && padded.includes(` ${ph} `)) {
+          score += 11.0 + Math.min(6, ph.split(' ').length * 1.4);
+          exact = true;
+          break;
+        }
+      }
+      if (!exact) {
+        let overlap = 0;
+        let idfSum = 0;
+        for (const tok of doc.tokens) {
+          if (qTokens.has(tok)) {
+            overlap += 1;
+            idfSum += this.multiIdf.get(tok) || 1.0;
+          }
+        }
+        if (overlap >= 2 || (doc.tokens.size === 1 && overlap === 1 && idfSum >= 2.8)) {
+          score += idfSum * (0.55 + overlap / Math.max(1, doc.tokens.size));
+        }
+      }
+      if (activeBookId && doc.kind === 'book' && doc.id === activeBookId) {
+        score = Math.max(score + 20, 200);
+      } else if (doc.kind === 'bn_en' && score > 0) {
+        score += 2.0; // Slight boost for concise directional pairs
+      }
+      if (score >= 2.8) {
+        scored.push({ score: Number(score.toFixed(3)), kind: doc.kind, id: doc.id, entry: doc.payload });
+      }
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, topK);
+  }
+
+  formatDirectionalContext(text, { sourceLanguage = 'auto', targetLanguage = 'en', topK = 8, activeBookId = null, sessionGlossary = [] } = {}) {
+    const hits = this.retrieveMultilingual(text, { sourceLanguage, targetLanguage, topK, activeBookId });
+    const lines = [];
+    if (Array.isArray(sessionGlossary) && sessionGlossary.length > 0) {
+      lines.push('Locked session terminology (reuse consistently across chunks):');
+      for (const pair of sessionGlossary.slice(-10)) {
+        if (pair?.source && pair?.target) lines.push(`- ${pair.source} => ${pair.target}`);
+      }
+    }
+    if (hits.length > 0) {
+      lines.push('Verified terminology hints for this segment:');
+      for (const h of hits) {
+        const e = h.entry;
+        if (h.kind === 'bn_en') {
+          const src = sourceLanguage === 'bn' ? e.bn : sourceLanguage === 'en' ? e.en : `${e.bn} / ${e.en}`;
+          const tgt = targetLanguage === 'bn' ? e.bn : e.en;
+          lines.push(`- ${src} => ${tgt}`);
+        } else if (h.kind === 'term') {
+          lines.push(`- ${e.arabic} => ${targetLanguage === 'bn' ? e.bengali : e.english}`);
+        } else if (h.kind === 'scholar') {
+          lines.push(`- ${e.arabic_names[0]} / ${e.english} => ${targetLanguage === 'bn' ? e.bengali : e.english}`);
+        } else if (h.kind === 'book') {
+          lines.push(`- ${e.arabic_title} / ${e.english_title} => ${targetLanguage === 'bn' ? e.bengali_title : e.english_title}`);
+        }
+      }
+    }
+    return { hits, text: lines.join('\n') };
   }
 }

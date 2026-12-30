@@ -133,8 +133,47 @@ _KOKORO_INSTANCE = None
 _PIPER_CACHE: dict[str, Any] = {}
 
 
+def trim_dead_silence(samples: Any, sr: int, threshold: float = 0.0025, pad_ms: float = 30.0) -> Any:
+    """Trims unnatural leading/trailing silence while retaining a gentle pad so breaths stay intact."""
+    import numpy as np
+
+    arr = np.asarray(samples, dtype=np.float32).squeeze()
+    if arr.size == 0:
+        return arr
+    active = np.where(np.abs(arr) >= threshold)[0]
+    if active.size == 0:
+        return arr
+    pad = int(sr * (pad_ms / 1000.0))
+    start = max(0, int(active[0]) - pad)
+    end = min(arr.size, int(active[-1]) + pad + 1)
+    return arr[start:end]
+
+
+def split_prosody_clauses(text: str, max_len: int = 240) -> list[str]:
+    """Splits multi-sentence passages on natural boundaries so TTS inserts calm pauses."""
+    import re
+
+    clean = (text or "").strip()
+    if len(clean) <= max_len:
+        return [clean] if clean else []
+    parts = [p.strip() for p in re.split(r"(?<=[।.!?])\s+", clean) if p.strip()]
+    out: list[str] = []
+    cur = ""
+    for p in parts:
+        if not cur:
+            cur = p
+        elif len(cur) + 1 + len(p) <= max_len:
+            cur = f"{cur} {p}"
+        else:
+            out.append(cur)
+            cur = p
+    if cur:
+        out.append(cur)
+    return out
+
+
 def polish_waveform(samples: Any, sr: int, target_peak_db: float = -1.5, fade_ms: float = 12.0) -> Any:
-    """Applies soft anti-clipping peak normalization and smooth edge fades for fatigue-free long lectures."""
+    """Applies DC removal, dead-silence trim, soft peak normalization, and smooth cosine edge fades."""
     import numpy as np
 
     arr = np.asarray(samples, dtype=np.float32).squeeze()
@@ -142,6 +181,7 @@ def polish_waveform(samples: Any, sr: int, target_peak_db: float = -1.5, fade_ms
         return arr
     # Remove DC offset
     arr = arr - float(np.mean(arr))
+    arr = trim_dead_silence(arr, sr)
     peak = float(np.max(np.abs(arr)))
     target_amp = 10.0 ** (target_peak_db / 20.0)
     if peak > 1e-5:
@@ -150,7 +190,7 @@ def polish_waveform(samples: Any, sr: int, target_peak_db: float = -1.5, fade_ms
     arr = np.clip(arr, -0.98, 0.98)
     fade_n = min(int(sr * (fade_ms / 1000.0)), arr.size // 4)
     if fade_n > 1:
-        ramp = np.linspace(0.0, 1.0, fade_n, dtype=np.float32)
+        ramp = 0.5 * (1.0 - np.cos(np.linspace(0.0, math.pi, fade_n, dtype=np.float32)))
         arr[:fade_n] *= ramp
         arr[-fade_n:] *= ramp[::-1]
     return arr
@@ -294,26 +334,36 @@ def synthesize_to_wav(
             _PIPER_CACHE[rel] = PiperVoice.load(onnx_p, config_path=cfg_p, use_cuda=False)
             t_load = time.perf_counter() - tl0
         voice = _PIPER_CACHE[rel]
-        tmp_wav = out_wav.with_suffix(".raw.wav")
+        clauses = split_prosody_clauses(tts_text, max_len=240)
+        sr = int(getattr(voice.config, "sample_rate", spec["sample_rate"]))
+        segments: list[Any] = []
         t0 = time.perf_counter()
-        with wave.open(str(tmp_wav), "wb") as wf:
-            try:
-                from piper.config import SynthesisConfig
+        from piper.config import SynthesisConfig
 
-                syn_cfg = SynthesisConfig(
-                    speaker_id=spec.get("speaker_id"),
-                    length_scale=round(1.0 / speed, 3),
-                )
-                voice.synthesize_wav(tts_text, wf, syn_config=syn_cfg)
+        syn_cfg = SynthesisConfig(
+            speaker_id=spec.get("speaker_id"),
+            length_scale=round(1.0 / speed, 3),
+        )
+        for ci, clause in enumerate(clauses):
+            tmp_wav = out_wav.with_suffix(f".c{ci}.raw.wav")
+            with wave.open(str(tmp_wav), "wb") as wf:
+                try:
+                    voice.synthesize_wav(clause, wf, syn_config=syn_cfg)
+                except Exception:
+                    voice.synthesize_wav(clause, wf)
+            raw_seg, sr = sf.read(str(tmp_wav), dtype="float32")
+            try:
+                tmp_wav.unlink()
             except Exception:
-                voice.synthesize_wav(tts_text, wf)
+                pass
+            seg_arr = trim_dead_silence(np.asarray(raw_seg, dtype=np.float32).squeeze(), sr, pad_ms=25.0)
+            if seg_arr.size > 0:
+                segments.append(seg_arr)
+                if ci < len(clauses) - 1:
+                    segments.append(np.zeros(int(sr * 0.16), dtype=np.float32))
         synth_sec = time.perf_counter() - t0
-        raw_samples, sr = sf.read(str(tmp_wav), dtype="float32")
-        try:
-            tmp_wav.unlink()
-        except Exception:
-            pass
-        arr = polish_waveform(raw_samples, sr)
+        merged = np.concatenate(segments) if segments else np.zeros(0, dtype=np.float32)
+        arr = polish_waveform(merged, sr)
         sf.write(str(out_wav), arr, sr, subtype="PCM_16")
 
     else:
@@ -378,8 +428,43 @@ def run_v1_voice_benchmark() -> None:
     print("Saved V1 local TTS benchmark:", summary_path)
 
 
+def run_daemon_loop() -> None:
+    """Persistent stdio JSONL loop keeping ONNX models warm in RAM across chunks."""
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.write(json.dumps({"ready": True}) + "\n")
+    sys.stdout.flush()
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        req_id = None
+        try:
+            req = json.loads(line)
+            req_id = req.get("id")
+            if req.get("cmd") == "quit":
+                sys.stdout.write(json.dumps({"id": req_id, "ok": True, "bye": True}) + "\n")
+                sys.stdout.flush()
+                return
+            rec = synthesize_to_wav(
+                req["voice"],
+                req["text"],
+                Path(req["out"]),
+                speed=float(req.get("speed", 1.0)),
+                style=req.get("style") or None,
+            )
+            sys.stdout.write(json.dumps({"id": req_id, "ok": True, "result": rec}, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+        except Exception as exc:
+            sys.stdout.write(json.dumps({"id": req_id, "ok": False, "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="DarsVoice V1 Local CPU TTS Worker")
+    parser = argparse.ArgumentParser(description="DarsVoice V1/V2.4 Local CPU TTS Worker")
+    parser.add_argument("--daemon", action="store_true")
     parser.add_argument("--list-voices", action="store_true")
     parser.add_argument("--benchmark", action="store_true")
     parser.add_argument("--voice", default="kokoro_en_george")
@@ -389,6 +474,9 @@ def main() -> None:
     parser.add_argument("--style", default="")
     args = parser.parse_args()
 
+    if args.daemon:
+        run_daemon_loop()
+        return
     if args.list_voices:
         print(json.dumps(VOICE_CATALOG, indent=2, ensure_ascii=False))
         return

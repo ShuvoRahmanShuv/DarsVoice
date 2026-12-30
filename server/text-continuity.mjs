@@ -59,16 +59,37 @@ function normalizeToken(tok) {
     .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 }
 
+const SENTENCE_STOPWORDS = new Set([
+  'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'her', 'was', 'one', 'our', 'out',
+  'has', 'his', 'how', 'its', 'may', 'new', 'now', 'old', 'see', 'two', 'who', 'did', 'get', 'let',
+  'put', 'say', 'she', 'too', 'use', 'that', 'this', 'with', 'from', 'they', 'been', 'have', 'were',
+  'will', 'into', 'than', 'then', 'them', 'what', 'when', 'your', 'also', 'only', 'just', 'about',
+  'এবং', 'কিন্তু', 'তবে', 'হলো', 'হয়', 'করা', 'করে', 'করেছেন', 'একটি', 'এই', 'সেই', 'তার', 'তাঁর',
+  'জন্য', 'থেকে', 'নিয়ে', 'দিয়ে', 'হয়ে', 'বলে',
+]);
+
+function contentWordSet(sentence) {
+  const words = new Set();
+  for (const raw of String(sentence || '').split(/\s+/)) {
+    const tok = normalizeToken(raw);
+    if (tok.length >= 3 && !SENTENCE_STOPWORDS.has(tok)) {
+      words.add(tok);
+    }
+  }
+  return words;
+}
+
 /**
  * Strips repeated leading words in `currentText` that exactly duplicate the tail of `previousText`
- * (caused by overlapping audio chunks or lecturer phrase restarts across chunk boundaries).
+ * (caused by overlapping audio chunks or lecturer phrase restarts across chunk boundaries),
+ * and drops a near-verbatim leading echoed sentence ONLY when at least one following sentence remains.
  * Preserves legitimate repetitions that occur entirely within `currentText`.
  */
 export function deduplicateBoundaryOverlap(previousText, currentText, { minWords = 2, maxWords = 8 } = {}) {
   const prevRaw = String(previousText || '').trim();
   const currRaw = String(currentText || '').trim();
   if (!prevRaw || !currRaw) {
-    return { text: currRaw, overlapWordsRemoved: 0, matchedPhrase: '' };
+    return { text: currRaw, overlapWordsRemoved: 0, matchedPhrase: '', duplicateSentenceRemoved: false };
   }
 
   const prevTokens = prevRaw.split(/\s+/).map(normalizeToken).filter(Boolean);
@@ -94,11 +115,39 @@ export function deduplicateBoundaryOverlap(previousText, currentText, { minWords
         text: remaining,
         overlapWordsRemoved: k,
         matchedPhrase: currOriginal.slice(0, k).join(' '),
+        duplicateSentenceRemoved: false,
       };
     }
   }
 
-  return { text: currRaw, overlapWordsRemoved: 0, matchedPhrase: '' };
+  // Overlap-aware leading-sentence deduplication (handles paraphrased chunk-boundary echoes like bn_06b).
+  const currSentences = currRaw.split(/(?<=[.!?।])\s+/).map((s) => s.trim()).filter(Boolean);
+  if (currSentences.length >= 2) {
+    const prevSentences = prevRaw.split(/(?<=[.!?।])\s+/).map((s) => s.trim()).filter(Boolean);
+    const prevLast = prevSentences[prevSentences.length - 1] || prevRaw;
+    const prevWords = contentWordSet(prevLast);
+    const firstCurrWords = contentWordSet(currSentences[0]);
+    if (firstCurrWords.size >= 3 && prevWords.size >= 3) {
+      let shared = 0;
+      for (const w of firstCurrWords) {
+        if (prevWords.has(w)) shared += 1;
+      }
+      const novel = firstCurrWords.size - shared;
+      if (shared >= 3 && shared / firstCurrWords.size >= 0.75 && novel <= 1) {
+        const remaining = currSentences.slice(1).join(' ').trim();
+        if (remaining) {
+          return {
+            text: remaining,
+            overlapWordsRemoved: currSentences[0].split(/\s+/).filter(Boolean).length,
+            matchedPhrase: currSentences[0],
+            duplicateSentenceRemoved: true,
+          };
+        }
+      }
+    }
+  }
+
+  return { text: currRaw, overlapWordsRemoved: 0, matchedPhrase: '', duplicateSentenceRemoved: false };
 }
 
 /**
@@ -130,4 +179,28 @@ export function extractNumberValueSet(text) {
     }
   }
   return values;
+}
+
+/**
+ * Extracts stable source->target terminology locks from matched KB entries
+ * so subsequent chunks keep identical renderings for key terms and proper nouns.
+ */
+export function extractSessionTermLocks(existingLocks = [], kbHits = [], translationText = '', targetLanguage = 'en', maxLocks = 16) {
+  const low = String(translationText || '').normalize('NFC').toLowerCase();
+  const out = Array.isArray(existingLocks) ? existingLocks.filter((x) => x?.source && x?.target).slice(-maxLocks) : [];
+  const seen = new Set(out.map((x) => `${x.id || x.source}`.toLowerCase()));
+
+  for (const h of kbHits || []) {
+    const key = String(h.id || h.arabic || '').toLowerCase();
+    if (!key || seen.has(key)) continue;
+    const targetRaw = targetLanguage === 'bn' ? (h.bengali || '') : (h.english || '');
+    const targetShort = String(targetRaw).split('(')[0].split('—')[0].trim();
+    const sourceShort = String(h.source || h.arabic || h.english || '').split('(')[0].trim();
+    if (!sourceShort || !targetShort || targetShort.length > 48) continue;
+    if (low.includes(targetShort.normalize('NFC').toLowerCase())) {
+      out.push({ id: h.id || key, source: sourceShort, target: targetShort });
+      seen.add(key);
+    }
+  }
+  return out.slice(-maxLocks);
 }
