@@ -20,6 +20,7 @@ import { LocalAccountStore } from '../server/account-store.mjs';
 import { FreeTierQuotaGuard } from '../server/quota.mjs';
 import worker from '../worker/src/index.mjs';
 import { clearJwksCacheForTests, verifyGoogleIdToken } from '../worker/src/auth-crypto.mjs';
+import { onRequest as pagesApiProxy } from '../functions/api/[[path]].js';
 
 const ROOT = process.cwd();
 const MIGRATIONS_DIR = path.join(ROOT, 'worker', 'migrations');
@@ -570,15 +571,16 @@ await test('worker-d1-v25: credentialed CORS, CSRF, guest mode, work sessions CR
   const boot = await bootRes.json();
   assert.equal(boot.auth.googleAuthConfigured, false);
 
-  // Guest provisioning -> Secure; SameSite=None; HttpOnly cookie on HTTPS cross-origin
+  // Guest provisioning via same-origin Pages Service Binding -> Secure; SameSite=Lax; HttpOnly (host-only, no Domain=)
   const g1 = await worker.fetch(
-    new Request('https://darsvoice-api.bayan-studio.workers.dev/api/auth/guest', {
+    new Request('https://darsvoice.pages.dev/api/auth/guest', {
       method: 'POST',
       headers: {
         Origin: 'https://darsvoice.pages.dev',
         'Content-Type': 'application/json',
         'x-darsvoice-csrf': boot.csrfToken,
         'CF-Connecting-IP': '203.0.113.10',
+        'x-darsvoice-proxy': 'pages-service-binding',
       },
       body: '{}',
     }),
@@ -586,8 +588,19 @@ await test('worker-d1-v25: credentialed CORS, CSRF, guest mode, work sessions CR
   );
   assert.equal(g1.status, 200);
   const g1SetCookie = g1.headers.get('set-cookie') || '';
-  assert.ok(/HttpOnly/i.test(g1SetCookie) && /Secure/i.test(g1SetCookie) && /SameSite=None/i.test(g1SetCookie), `Bad edge cookie: ${g1SetCookie}`);
+  assert.ok(/HttpOnly/i.test(g1SetCookie) && /Secure/i.test(g1SetCookie) && /SameSite=Lax/i.test(g1SetCookie), `Expected SameSite=Lax edge cookie: ${g1SetCookie}`);
+  assert.equal(/SameSite=None/i.test(g1SetCookie), false, 'Same-origin Pages proxy must NOT emit SameSite=None');
+  assert.equal(/Domain=/i.test(g1SetCookie), false, 'Session cookie must be host-only (no Domain=)');
   const g1Cookie = `dv_session=${extractCookieValue(g1SetCookie)}`;
+
+  // Disallowed cross-origin request rejected 403
+  const badCors = await worker.fetch(
+    new Request('https://darsvoice.pages.dev/api/auth/me', {
+      headers: { Origin: 'https://evil.example', 'CF-Connecting-IP': '203.0.113.10' },
+    }),
+    env
+  );
+  assert.equal(badCors.status, 403);
 
   // Work session CRUD + IDOR between two guests on Worker D1
   const created = await (await worker.fetch(
@@ -601,9 +614,9 @@ await test('worker-d1-v25: credentialed CORS, CSRF, guest mode, work sessions CR
   assert.equal(created.session.title, 'Worker D1 Session');
 
   const g2 = await worker.fetch(
-    new Request('https://darsvoice-api.bayan-studio.workers.dev/api/auth/guest', {
+    new Request('https://darsvoice.pages.dev/api/auth/guest', {
       method: 'POST',
-      headers: { Origin: 'https://darsvoice.pages.dev', 'Content-Type': 'application/json', 'x-darsvoice-csrf': boot.csrfToken, 'CF-Connecting-IP': '203.0.113.11' },
+      headers: { Origin: 'https://darsvoice.pages.dev', 'Content-Type': 'application/json', 'x-darsvoice-csrf': boot.csrfToken, 'CF-Connecting-IP': '203.0.113.11', 'x-darsvoice-proxy': 'pages-service-binding' },
       body: '{}',
     }),
     env
@@ -727,6 +740,64 @@ await test('account-store-quotas: enforces session expiration, UTC midnight rese
   } finally {
     store.close();
   }
+});
+
+// =========================================================================
+// 5. Same-Origin Pages Function Proxy (Service Binding + Multi Set-Cookie + 302)
+// =========================================================================
+await test('pages-proxy: forwards method/query/body/cookie, preserves 302 & multiple Set-Cookie headers', async () => {
+  let captured = null;
+  const mockEnv = {
+    API_WORKER: {
+      async fetch(req) {
+        captured = {
+          url: req.url,
+          method: req.method,
+          cookie: req.headers.get('cookie'),
+          csrf: req.headers.get('x-darsvoice-csrf'),
+          proxy: req.headers.get('x-darsvoice-proxy'),
+          body: await req.text(),
+        };
+        const h = new Headers({
+          Location: '/dars-room',
+          'Access-Control-Allow-Origin': 'https://evil-leak.workers.dev',
+          'Cache-Control': 'no-store',
+        });
+        h.append('Set-Cookie', 'dv_session=opaque123; Path=/; HttpOnly; Secure; SameSite=Lax');
+        h.append('Set-Cookie', 'dv_aux=val456; Path=/; HttpOnly; Secure; SameSite=Lax');
+        return new Response(null, { status: 302, headers: h });
+      },
+    },
+  };
+
+  const incoming = new Request('https://darsvoice-staging.pages.dev/api/auth/google/callback?code=abc&state=xyz', {
+    method: 'POST',
+    headers: {
+      Cookie: 'dv_session=prev',
+      'x-darsvoice-csrf': 'csrf-123',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ test: true }),
+  });
+
+  const out = await pagesApiProxy({ request: incoming, env: mockEnv });
+  assert.equal(out.status, 302);
+  assert.equal(out.headers.get('location'), '/dars-room');
+  assert.equal(out.headers.get('access-control-allow-origin'), null, 'Must strip leaked *.workers.dev CORS header');
+  assert.equal(captured.url, 'https://darsvoice-staging.pages.dev/api/auth/google/callback?code=abc&state=xyz');
+  assert.equal(captured.method, 'POST');
+  assert.equal(captured.cookie, 'dv_session=prev');
+  assert.equal(captured.csrf, 'csrf-123');
+  assert.equal(captured.proxy, 'pages-service-binding');
+  assert.equal(captured.body, '{"test":true}');
+  const cookies = out.headers.getSetCookie();
+  assert.equal(cookies.length, 2, `Expected 2 preserved Set-Cookie headers, got ${cookies.length}`);
+  assert.ok(cookies.some((c) => c.startsWith('dv_session=opaque123')));
+  assert.ok(cookies.some((c) => c.startsWith('dv_aux=val456')));
+
+  // Missing service binding fails cleanly with 503
+  const missingRes = await pagesApiProxy({ request: new Request('https://darsvoice-staging.pages.dev/api/health'), env: {} });
+  assert.equal(missingRes.status, 503);
 });
 
 if (!process.exitCode) {

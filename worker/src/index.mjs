@@ -845,6 +845,28 @@ function json(data, status, origin, env, extraHeaders = {}) {
   });
 }
 
+function isAllowedPagesHost(urlObj, env) {
+  return isAllowedOrigin(urlObj.origin, env) && urlObj.hostname.endsWith('.pages.dev');
+}
+
+function resolveCookieMode(urlObj, origin, env) {
+  const isHttps = urlObj.protocol === 'https:';
+  const sameOriginOrPages = isAllowedPagesHost(urlObj, env) || !origin || origin === urlObj.origin;
+  if (sameOriginOrPages) {
+    // First-party host-only cookies (no Domain=, HttpOnly, Secure on HTTPS, SameSite=Lax).
+    return { isHttps, crossSite: false };
+  }
+  const explicitCrossSite = String(env.COOKIE_SAMESITE || '').trim().toLowerCase() === 'none';
+  return { isHttps, crossSite: isHttps && explicitCrossSite };
+}
+
+function resolveAppOrigin(urlObj, env) {
+  if (isAllowedPagesHost(urlObj, env)) {
+    return urlObj.origin;
+  }
+  return env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev';
+}
+
 function redirectEdge(location, setCookieHeader = null) {
   const h = { Location: location, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
   if (setCookieHeader) h['Set-Cookie'] = setCookieHeader;
@@ -954,46 +976,102 @@ async function consumeQuotaEdge(env, user, ipHash, kind, idemKey) {
         }
       }
     }
-    const q = await getAccountQuotaEdge(env, user, ipHash);
     if (kind === 'session_start') {
-      if (q.sessionsStartedToday >= limits.dailySessionLimit) {
-        return { ok: false, code: role === 'guest' ? 'GUEST_DAILY_SESSION_LIMIT' : 'ACCOUNT_DAILY_SESSION_LIMIT', error: `Daily session limit (${limits.dailySessionLimit}) reached.` };
-      }
+      const q = await getAccountQuotaEdge(env, user, ipHash);
       if (q.dailyMinutesUsed >= limits.dailyMinutesLimit) {
         return { ok: false, code: role === 'guest' ? 'GUEST_DAILY_MINUTES_LIMIT' : 'ACCOUNT_DAILY_MINUTES_LIMIT', error: `Daily listening limit (${limits.dailyMinutesLimit} min) reached.` };
       }
-      await env.DB.prepare(
-        `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
-         VALUES (?, ?, 1, 0, 0, 0, 1, ?)
-         ON CONFLICT(user_id, date_utc) DO UPDATE SET sessions_started = sessions_started + 1, active_sessions = active_sessions + 1, updated_at_ms = excluded.updated_at_ms`
-      ).bind(userId, dateUtc, now).run();
-      if (role !== 'google') {
-        await env.DB.prepare(
+      if (role !== 'google' && ipHash) {
+        // Atomic single-statement conditional gate on D1 primary prevents concurrent TOCTOU over-admission.
+        const gate = await env.DB.prepare(
           `INSERT INTO ip_daily_usage (ip_hash, date_utc, guest_sessions_started, guest_audio_seconds, guest_modular_chunks, updated_at_ms)
-           VALUES (?, ?, 1, 0, 0, ?)
-           ON CONFLICT(ip_hash, date_utc) DO UPDATE SET guest_sessions_started = guest_sessions_started + 1, updated_at_ms = excluded.updated_at_ms`
-        ).bind(ipHash, dateUtc, now).run();
+           SELECT ?, ?, 1, 0, 0, ?
+            WHERE COALESCE((SELECT guest_sessions_started FROM ip_daily_usage WHERE ip_hash = ? AND date_utc = ?), 0) < ?
+              AND COALESCE((SELECT sessions_started FROM user_daily_usage WHERE user_id = ? AND date_utc = ?), 0) < ?
+           ON CONFLICT(ip_hash, date_utc) DO UPDATE SET
+             guest_sessions_started = ip_daily_usage.guest_sessions_started + 1,
+             updated_at_ms = excluded.updated_at_ms
+           WHERE ip_daily_usage.guest_sessions_started < ?
+             AND COALESCE((SELECT sessions_started FROM user_daily_usage WHERE user_id = ? AND date_utc = ?), 0) < ?`
+        ).bind(
+          ipHash, dateUtc, now,
+          ipHash, dateUtc, limits.dailySessionLimit,
+          userId, dateUtc, limits.dailySessionLimit,
+          limits.dailySessionLimit,
+          userId, dateUtc, limits.dailySessionLimit
+        ).run();
+        if (Number(gate?.meta?.changes || 0) !== 1) {
+          return { ok: false, code: 'GUEST_DAILY_SESSION_LIMIT', error: `Daily session limit (${limits.dailySessionLimit}) reached.` };
+        }
+        await env.DB.prepare(
+          `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
+           VALUES (?, ?, 1, 0, 0, 0, 1, ?)
+           ON CONFLICT(user_id, date_utc) DO UPDATE SET sessions_started = sessions_started + 1, active_sessions = active_sessions + 1, updated_at_ms = excluded.updated_at_ms`
+        ).bind(userId, dateUtc, now).run();
+      } else {
+        const gate = await env.DB.prepare(
+          `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
+           SELECT ?, ?, 1, 0, 0, 0, 1, ?
+            WHERE COALESCE((SELECT sessions_started FROM user_daily_usage WHERE user_id = ? AND date_utc = ?), 0) < ?
+           ON CONFLICT(user_id, date_utc) DO UPDATE SET
+             sessions_started = user_daily_usage.sessions_started + 1,
+             active_sessions = user_daily_usage.active_sessions + 1,
+             updated_at_ms = excluded.updated_at_ms
+           WHERE user_daily_usage.sessions_started < ?`
+        ).bind(userId, dateUtc, now, userId, dateUtc, limits.dailySessionLimit, limits.dailySessionLimit).run();
+        if (Number(gate?.meta?.changes || 0) !== 1) {
+          return { ok: false, code: 'ACCOUNT_DAILY_SESSION_LIMIT', error: `Daily session limit (${limits.dailySessionLimit}) reached.` };
+        }
       }
     } else if (kind === 'chunk') {
-      if (q.modularChunksToday >= limits.dailyChunksLimit) {
-        return { ok: false, code: role === 'guest' ? 'GUEST_DAILY_CHUNKS_LIMIT' : 'ACCOUNT_DAILY_CHUNKS_LIMIT', error: `Daily modular chunk limit (${limits.dailyChunksLimit}) reached.` };
-      }
-      await env.DB.prepare(
-        `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
-         VALUES (?, ?, 0, 0, 1, 0, 0, ?)
-         ON CONFLICT(user_id, date_utc) DO UPDATE SET modular_chunks = modular_chunks + 1, updated_at_ms = excluded.updated_at_ms`
-      ).bind(userId, dateUtc, now).run();
-      if (role !== 'google') {
-        await env.DB.prepare(
+      if (role !== 'google' && ipHash) {
+        // Atomic single-statement conditional gate on D1 primary prevents concurrent TOCTOU over-admission.
+        const gate = await env.DB.prepare(
           `INSERT INTO ip_daily_usage (ip_hash, date_utc, guest_sessions_started, guest_audio_seconds, guest_modular_chunks, updated_at_ms)
-           VALUES (?, ?, 0, 0, 1, ?)
-           ON CONFLICT(ip_hash, date_utc) DO UPDATE SET guest_modular_chunks = guest_modular_chunks + 1, updated_at_ms = excluded.updated_at_ms`
-        ).bind(ipHash, dateUtc, now).run();
+           SELECT ?, ?, 0, 0, 1, ?
+            WHERE COALESCE((SELECT guest_modular_chunks FROM ip_daily_usage WHERE ip_hash = ? AND date_utc = ?), 0) < ?
+              AND COALESCE((SELECT modular_chunks FROM user_daily_usage WHERE user_id = ? AND date_utc = ?), 0) < ?
+           ON CONFLICT(ip_hash, date_utc) DO UPDATE SET
+             guest_modular_chunks = ip_daily_usage.guest_modular_chunks + 1,
+             updated_at_ms = excluded.updated_at_ms
+           WHERE ip_daily_usage.guest_modular_chunks < ?
+             AND COALESCE((SELECT modular_chunks FROM user_daily_usage WHERE user_id = ? AND date_utc = ?), 0) < ?`
+        ).bind(
+          ipHash, dateUtc, now,
+          ipHash, dateUtc, limits.dailyChunksLimit,
+          userId, dateUtc, limits.dailyChunksLimit,
+          limits.dailyChunksLimit,
+          userId, dateUtc, limits.dailyChunksLimit
+        ).run();
+        if (Number(gate?.meta?.changes || 0) !== 1) {
+          return { ok: false, code: 'GUEST_DAILY_CHUNKS_LIMIT', error: `Daily modular chunk limit (${limits.dailyChunksLimit}) reached.` };
+        }
+        await env.DB.prepare(
+          `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
+           VALUES (?, ?, 0, 0, 1, 0, 0, ?)
+           ON CONFLICT(user_id, date_utc) DO UPDATE SET modular_chunks = modular_chunks + 1, updated_at_ms = excluded.updated_at_ms`
+        ).bind(userId, dateUtc, now).run();
+      } else {
+        const gate = await env.DB.prepare(
+          `INSERT INTO user_daily_usage (user_id, date_utc, sessions_started, total_audio_seconds, modular_chunks, tts_previews, active_sessions, updated_at_ms)
+           SELECT ?, ?, 0, 0, 1, 0, 0, ?
+            WHERE COALESCE((SELECT modular_chunks FROM user_daily_usage WHERE user_id = ? AND date_utc = ?), 0) < ?
+           ON CONFLICT(user_id, date_utc) DO UPDATE SET
+             modular_chunks = user_daily_usage.modular_chunks + 1,
+             updated_at_ms = excluded.updated_at_ms
+           WHERE user_daily_usage.modular_chunks < ?`
+        ).bind(userId, dateUtc, now, userId, dateUtc, limits.dailyChunksLimit, limits.dailyChunksLimit).run();
+        if (Number(gate?.meta?.changes || 0) !== 1) {
+          return { ok: false, code: 'ACCOUNT_DAILY_CHUNKS_LIMIT', error: `Daily modular chunk limit (${limits.dailyChunksLimit}) reached.` };
+        }
       }
     }
     return { ok: true, idempotentReplay: false };
-  } catch {
-    return { ok: true, idempotentReplay: false };
+  } catch (err) {
+    if (/no such table/i.test(String(err?.message || ''))) {
+      return { ok: true, idempotentReplay: false };
+    }
+    throw err;
   }
 }
 
@@ -1391,7 +1469,9 @@ export default {
         googleAuthConfigured,
         user: resolvedAuth?.user || null,
       };
-      const isHttps = url.protocol === 'https:';
+      const cookieMode = resolveCookieMode(url, origin, env);
+      const appOrigin = resolveAppOrigin(url, env);
+      const isHttps = cookieMode.isHttps;
 
       if (request.method === 'GET' && pathname === '/api/auth/me') {
         const acctQuota = await getAccountQuotaEdge(env, resolvedAuth?.user || null, ipHash);
@@ -1421,21 +1501,21 @@ export default {
 
       if (request.method === 'GET' && pathname === '/api/auth/google/callback') {
         const rate = await bumpIpRate(env, ipHash, 'auth_callback', 30);
-        if (!rate.ok) return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=rate_limited`);
+        if (!rate.ok) return redirectEdge(`${appOrigin}/dars-room?auth_error=rate_limited`);
         if (!googleAuthConfigured || url.searchParams.get('error')) {
-          return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=oauth_denied`);
+          return redirectEdge(`${appOrigin}/dars-room?auth_error=oauth_denied`);
         }
         const code = url.searchParams.get('code') || '';
         const stateParam = url.searchParams.get('state') || '';
-        if (!code || stateParam.length < 16) return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=invalid_state`);
+        if (!code || stateParam.length < 16) return redirectEdge(`${appOrigin}/dars-room?auth_error=invalid_state`);
         const stateHash = await sha256Hex(stateParam);
         const now = Date.now();
         const st = await env.DB.prepare('SELECT * FROM oauth_states WHERE state_hash = ?').bind(stateHash).first();
         if (!st || st.used_at_ms !== null || Number(st.expires_at_ms) <= now) {
-          return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=invalid_state`);
+          return redirectEdge(`${appOrigin}/dars-room?auth_error=invalid_state`);
         }
         const mark = await env.DB.prepare('UPDATE oauth_states SET used_at_ms = ? WHERE state_hash = ? AND used_at_ms IS NULL').bind(now, stateHash).run();
-        if (Number(mark?.meta?.changes || 0) !== 1) return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=invalid_state`);
+        if (Number(mark?.meta?.changes || 0) !== 1) return redirectEdge(`${appOrigin}/dars-room?auth_error=invalid_state`);
         try {
           const tokRes = await fetch(GOOGLE_TOKEN_ENDPOINT, {
             method: 'POST',
@@ -1487,10 +1567,10 @@ export default {
           const newHash = await sha256Hex(newRaw);
           await env.DB.prepare('INSERT INTO auth_sessions (token_hash, user_id, kind, expires_at_ms, revoked_at_ms, created_at_ms, last_seen_at_ms, ip_hash) VALUES (?, ?, \'google\', ?, NULL, ?, ?, ?)')
             .bind(newHash, userId, now + 14 * 24 * 3600_000, now, now, ipHash).run();
-          const cookieHdr = serializeSessionCookie(newRaw, { isHttps, crossSite: true, maxAgeSec: 14 * 24 * 3600 });
-          return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}${sanitizeReturnTo(st.return_to)}`, cookieHdr);
+          const cookieHdr = serializeSessionCookie(newRaw, { isHttps, crossSite: cookieMode.crossSite, maxAgeSec: 14 * 24 * 3600 });
+          return redirectEdge(`${appOrigin}${sanitizeReturnTo(st.return_to)}`, cookieHdr);
         } catch {
-          return redirectEdge(`${env.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev'}/dars-room?auth_error=verification_failed`);
+          return redirectEdge(`${appOrigin}/dars-room?auth_error=verification_failed`);
         }
       }
 
@@ -1578,7 +1658,7 @@ export default {
         await env.DB.prepare("INSERT INTO auth_sessions (token_hash, user_id, kind, expires_at_ms, revoked_at_ms, created_at_ms, last_seen_at_ms, ip_hash) VALUES (?, ?, 'guest', ?, NULL, ?, ?, ?)")
           .bind(tokHash, userId, now + 30 * 24 * 3600_000, now, now, ipHash).run();
         const gUser = { id: userId, role: 'guest', displayName: 'Guest', email: null, avatarUrl: null, createdAtMs: now };
-        const cookieHdr = serializeSessionCookie(rawTok, { isHttps, crossSite: true, maxAgeSec: 30 * 24 * 3600 });
+        const cookieHdr = serializeSessionCookie(rawTok, { isHttps, crossSite: cookieMode.crossSite, maxAgeSec: 30 * 24 * 3600 });
         const aq = await getAccountQuotaEdge(env, gUser, ipHash);
         return json({ auth: { authenticated: false, mode: 'guest', googleAuthConfigured, user: gUser }, quota: aq }, 200, origin, env, { 'Set-Cookie': cookieHdr });
       }
@@ -1588,7 +1668,7 @@ export default {
           await env.DB.prepare('UPDATE auth_sessions SET revoked_at_ms = ? WHERE token_hash = ? AND revoked_at_ms IS NULL')
             .bind(Date.now(), await sha256Hex(rawSessionToken)).run();
         }
-        const clearHdr = serializeSessionCookie('', { isHttps, crossSite: true, clear: true });
+        const clearHdr = serializeSessionCookie('', { isHttps, crossSite: cookieMode.crossSite, clear: true });
         return json({ ok: true }, 200, origin, env, { 'Set-Cookie': clearHdr });
       }
 
@@ -1619,7 +1699,7 @@ export default {
         await env.DB.prepare('DELETE FROM saved_work_sessions WHERE user_id = ?').bind(uid).run();
         await env.DB.prepare('DELETE FROM auth_sessions WHERE user_id = ?').bind(uid).run();
         await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(uid).run();
-        const clearHdr = serializeSessionCookie('', { isHttps, crossSite: true, clear: true });
+        const clearHdr = serializeSessionCookie('', { isHttps, crossSite: cookieMode.crossSite, clear: true });
         return json({ ok: true, deleted: true }, 200, origin, env, { 'Set-Cookie': clearHdr });
       }
 

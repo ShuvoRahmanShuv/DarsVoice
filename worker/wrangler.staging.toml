@@ -1,0 +1,37 @@
+name = "darsvoice-api-staging"
+main = "src/index.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+PRODUCTION_ORIGIN = "https://darsvoice-staging.pages.dev"
+PAGES_PROJECT_SLUG = "darsvoice-staging"
+COOKIE_SAMESITE = "Lax"
+GOOGLE_REDIRECT_URI = "https://darsvoice-staging.pages.dev/api/auth/google/callback"
+ALLOWED_REDIRECT_URIS = "https://darsvoice-staging.pages.dev/api/auth/google/callback"
+GEMINI_TRANSLATE_MODEL = "gemini-4-live-translate"
+GEMINI_MODULAR_MODEL = "gemini-3.5-flash-lite"
+GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts"
+DAILY_SESSION_LIMIT = "40"
+DAILY_MINUTES_LIMIT = "180"
+FREE_TIER_TPM_LIMIT = "20000"
+EPHEMERAL_TOKEN_TTL_MINUTES = "30"
+IP_TOKENS_PER_HOUR = "12"
+IP_CHUNKS_PER_HOUR = "120"
+GUEST_DAILY_SESSION_LIMIT = "8"
+GUEST_DAILY_MINUTES_LIMIT = "30"
+GUEST_DAILY_CHUNKS_LIMIT = "80"
+GUEST_MAX_CONCURRENT_SESSIONS = "1"
+AUTH_DAILY_SESSION_LIMIT = "25"
+AUTH_DAILY_MINUTES_LIMIT = "120"
+AUTH_DAILY_CHUNKS_LIMIT = "240"
+AUTH_MAX_CONCURRENT_SESSIONS = "2"
+AUTH_STARTS_PER_HOUR = "20"
+GUEST_PROVISIONS_PER_HOUR = "15"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "darsvoice-staging-db"
+database_id = "e7a47eb6-5c45-400f-b5dd-2c93e932c2e3"
+migrations_dir = "migrations"

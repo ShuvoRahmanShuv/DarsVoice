@@ -11,7 +11,14 @@
   const host = window.location.hostname;
   const isTauri = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
   const isLocal = !isTauri && (host === '127.0.0.1' || host === 'localhost');
-  window.DARSVOICE_API_BASE = isLocal
+  const isPagesHost =
+    !isTauri &&
+    (host === 'darsvoice.pages.dev' ||
+      host.endsWith('.darsvoice.pages.dev') ||
+      host === 'darsvoice-staging.pages.dev' ||
+      host.endsWith('.darsvoice-staging.pages.dev'));
+  // Same-origin /api/* via Pages Function -> Worker Service Binding keeps cookies first-party SameSite=Lax.
+  window.DARSVOICE_API_BASE = (isLocal || isPagesHost)
     ? ''
     : 'https://darsvoice-api.bayan-studio.workers.dev';
   window.DARSVOICE_IS_CLOUD = !isLocal;
