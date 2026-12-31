@@ -7,6 +7,9 @@ preview_urls = false
 [vars]
 PRODUCTION_ORIGIN = "https://darsvoice.pages.dev"
 PAGES_PROJECT_SLUG = "darsvoice"
+COOKIE_SAMESITE = "Lax"
+GOOGLE_REDIRECT_URI = "https://darsvoice.pages.dev/api/auth/google/callback"
+ALLOWED_REDIRECT_URIS = "https://darsvoice.pages.dev/api/auth/google/callback"
 GEMINI_TRANSLATE_MODEL = "gemini-4-live-translate"
 GEMINI_MODULAR_MODEL = "gemini-3.5-flash-lite"
 GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts"

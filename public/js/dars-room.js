@@ -618,7 +618,7 @@ function renderAccountUi(authInfo, quota) {
     }
   }
   if (ui.accountGoogleSigninBtn) {
-    ui.accountGoogleSigninBtn.hidden = isGoogle;
+    ui.accountGoogleSigninBtn.hidden = isGoogle || !state.auth.googleAuthConfigured;
     const base = apiUrl('/api/auth/google/start');
     ui.accountGoogleSigninBtn.href = `${base}?returnTo=${encodeURIComponent('/dars-room')}`;
     ui.accountGoogleSigninBtn.setAttribute('aria-disabled', state.auth.googleAuthConfigured ? 'false' : 'true');
@@ -626,7 +626,7 @@ function renderAccountUi(authInfo, quota) {
   if (ui.accountLogoutBtn) ui.accountLogoutBtn.hidden = !isGoogle;
   if (ui.accountDeleteBtn) ui.accountDeleteBtn.hidden = !isGoogle;
   if (ui.accountStatusMsg && !isGoogle && !state.auth.googleAuthConfigured) {
-    ui.accountStatusMsg.textContent = 'Google Sign-In is not configured on this server yet. Guest mode and saved sessions work normally.';
+    ui.accountStatusMsg.textContent = 'Google Sign-In is temporarily unavailable. Full Guest Mode (saved work sessions, transcript history, bookmarks, and SRT export) is active.';
   } else if (ui.accountStatusMsg && isGoogle) {
     ui.accountStatusMsg.textContent = '';
   }

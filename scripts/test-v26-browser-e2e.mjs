@@ -271,6 +271,14 @@ async function run() {
       document.getElementById('theme-toggle-btn').click();
       document.getElementById('theme-toggle-btn').click();
 
+      // Guest-only account dialog check (hides broken Google Sign-In button when unconfigured)
+      document.getElementById('account-trigger').click();
+      await new Promise((r) => setTimeout(r, 350));
+      const googleBtn = document.getElementById('account-google-signin-btn');
+      const googleNotice = document.getElementById('account-status-msg')?.textContent || '';
+      const guestOnlyUiOk = googleBtn?.hidden === true && /temporarily unavailable/i.test(googleNotice);
+      document.getElementById('account-dlg-close-btn')?.click();
+
       // Cleanup synthetic test records via API (cascade wipes bookmarks too)
       const delAll = await fetch('/api/transcripts', {
         method: 'DELETE',
@@ -281,7 +289,7 @@ async function run() {
       const delBody = await delAll.json();
       const overflow = document.documentElement.scrollWidth > window.innerWidth + 2;
 
-      return { timedSrtEnabled, untimedSrtDisabled, hasBmCard, highlighted, lightOk, delTranscripts: delBody.deletedTranscripts, delBookmarks: delBody.deletedBookmarks, overflow };
+      return { timedSrtEnabled, untimedSrtDisabled, hasBmCard, highlighted, lightOk, guestOnlyUiOk, delTranscripts: delBody.deletedTranscripts, delBookmarks: delBody.deletedBookmarks, overflow };
     })()`);
 
     assert.equal(e2eFlow.timedSrtEnabled, true, 'Timed transcript SRT button must be enabled');
@@ -289,6 +297,7 @@ async function run() {
     assert.equal(e2eFlow.hasBmCard, true, 'Bookmark card must render in Bookmarks tab');
     assert.equal(e2eFlow.highlighted, true, 'Jump to Segment must highlight target segment');
     assert.equal(e2eFlow.lightOk, true, 'Light theme toggle must switch color-scheme');
+    assert.equal(e2eFlow.guestOnlyUiOk, true, 'Guest-only mode must hide Google Sign-In button and show honest notice');
     assert.equal(e2eFlow.delTranscripts, 2, 'Cleanup should delete both transcripts');
     assert.equal(e2eFlow.delBookmarks, 1, 'Cleanup should cascade delete bookmark');
     assert.equal(e2eFlow.overflow, false, 'Dars Room horizontal overflow detected');
