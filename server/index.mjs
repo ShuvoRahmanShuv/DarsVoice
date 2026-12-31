@@ -25,6 +25,20 @@ import {
   validateWorkSessionInput,
   verifyGoogleIdToken,
 } from '../worker/src/auth-crypto.mjs';
+import {
+  GOOGLE_BOOKMARK_LIMIT,
+  GOOGLE_TRANSCRIPT_LIMIT,
+  GUEST_BOOKMARK_LIMIT,
+  GUEST_TRANSCRIPT_LIMIT,
+  GUEST_TRANSCRIPT_RETENTION_DAYS,
+  MAX_TRANSCRIPT_BODY_BYTES,
+  generateSrtFromTranscript,
+  isValidLearningId,
+  parseBookmarkQuery,
+  parseHistoryQuery,
+  validateBookmarkInput,
+  validateTranscriptInput,
+} from '../worker/src/learning-core.mjs';
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -247,6 +261,10 @@ export function createDarsVoiceServer({
       relPath = 'dars-room.html';
     } else if (cleanPath === '/privacy' || cleanPath === '/privacy.html') {
       relPath = 'privacy.html';
+    } else if (cleanPath === '/tutorials' || cleanPath === '/tutorials.html') {
+      relPath = 'tutorials.html';
+    } else if (cleanPath === '/help' || cleanPath === '/help.html') {
+      relPath = 'help.html';
     } else if (cleanPath === '/player' || cleanPath === '/player.html') {
       relPath = 'player.html';
     } else {
@@ -541,9 +559,16 @@ export function createDarsVoiceServer({
 
         if (req.method === 'GET' && pathname === '/api/bootstrap') {
           sendJson(res, 200, {
-            version: '2.5.0',
+            version: '2.6.0',
             csrfToken,
             auth: authPayload,
+            learningLimits: {
+              guestTranscripts: GUEST_TRANSCRIPT_LIMIT,
+              googleTranscripts: GOOGLE_TRANSCRIPT_LIMIT,
+              guestBookmarks: GUEST_BOOKMARK_LIMIT,
+              googleBookmarks: GOOGLE_BOOKMARK_LIMIT,
+              guestRetentionDays: GUEST_TRANSCRIPT_RETENTION_DAYS,
+            },
             apiKeyConfigured: Boolean(config.geminiApiKey),
             model: config.translateModel,
             modularBackendReady: Boolean(config.geminiApiKey) && ttsService.isLocalWorkerAvailable(),
@@ -643,6 +668,101 @@ export function createDarsVoiceServer({
             return;
           }
           sendJson(res, 200, { sessions: accountStore.listWorkSessions(resolvedAuth.user.id) }, extCors);
+          return;
+        }
+
+        // ===== v2.6 Transcript History, Bookmarks & Honest SRT Export (GET) =====
+        if (req.method === 'GET' && pathname === '/api/transcripts') {
+          const query = parseHistoryQuery(parsedUrl.searchParams);
+          if (!resolvedAuth?.user) {
+            sendJson(res, 200, {
+              transcripts: [],
+              total: 0,
+              limit: query.limit,
+              offset: query.offset,
+              hasMore: false,
+              limits: { maxTranscripts: GUEST_TRANSCRIPT_LIMIT, retentionDays: GUEST_TRANSCRIPT_RETENTION_DAYS },
+            }, extCors);
+            return;
+          }
+          const result = accountStore.listTranscripts(resolvedAuth.user.id, query);
+          const role = resolvedAuth.user.role === 'google' ? 'google' : 'guest';
+          sendJson(res, 200, {
+            ...result,
+            limits: {
+              maxTranscripts: role === 'google' ? GOOGLE_TRANSCRIPT_LIMIT : GUEST_TRANSCRIPT_LIMIT,
+              retentionDays: role === 'google' ? null : GUEST_TRANSCRIPT_RETENTION_DAYS,
+            },
+          }, extCors);
+          return;
+        }
+
+        const trSrtMatch = pathname.match(/^\/api\/transcripts\/([A-Za-z0-9_-]{3,80})\/srt$/);
+        if (trSrtMatch && req.method === 'GET') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          const detail = accountStore.getTranscriptDetail(resolvedAuth.user.id, trSrtMatch[1]);
+          if (!detail) {
+            sendJson(res, 404, { error: 'Transcript not found.' }, extCors);
+            return;
+          }
+          const langParam = (parsedUrl.searchParams.get('lang') || 'target').toLowerCase();
+          const srtOut = generateSrtFromTranscript({
+            transcript: detail.transcript,
+            segments: detail.segments,
+            lang: langParam,
+          });
+          if (!srtOut.ok) {
+            sendJson(res, srtOut.status, { code: srtOut.code, error: srtOut.error }, extCors);
+            return;
+          }
+          res.writeHead(200, {
+            'Content-Type': 'application/x-subrip; charset=utf-8',
+            'Content-Disposition': srtOut.contentDisposition,
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            ...extCors,
+          });
+          res.end(srtOut.srt);
+          return;
+        }
+
+        const trDetailMatch = pathname.match(/^\/api\/transcripts\/([A-Za-z0-9_-]{3,80})$/);
+        if (trDetailMatch && req.method === 'GET') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          const detail = accountStore.getTranscriptDetail(resolvedAuth.user.id, trDetailMatch[1]);
+          if (!detail) {
+            sendJson(res, 404, { error: 'Transcript not found.' }, extCors);
+            return;
+          }
+          sendJson(res, 200, detail, extCors);
+          return;
+        }
+
+        if (req.method === 'GET' && pathname === '/api/bookmarks') {
+          const query = parseBookmarkQuery(parsedUrl.searchParams);
+          if (!resolvedAuth?.user) {
+            sendJson(res, 200, {
+              bookmarks: [],
+              total: 0,
+              limit: query.limit,
+              offset: query.offset,
+              hasMore: false,
+              limits: { maxBookmarks: GUEST_BOOKMARK_LIMIT },
+            }, extCors);
+            return;
+          }
+          const result = accountStore.listBookmarks(resolvedAuth.user.id, query);
+          const role = resolvedAuth.user.role === 'google' ? 'google' : 'guest';
+          sendJson(res, 200, {
+            ...result,
+            limits: { maxBookmarks: role === 'google' ? GOOGLE_BOOKMARK_LIMIT : GUEST_BOOKMARK_LIMIT },
+          }, extCors);
           return;
         }
 
@@ -783,6 +903,126 @@ export function createDarsVoiceServer({
           const removed = accountStore.deleteWorkSession(resolvedAuth.user.id, wsMatch[1]);
           if (!removed) {
             sendJson(res, 404, { error: 'Work session not found.' }, extCors);
+            return;
+          }
+          sendJson(res, 200, { ok: true, deleted: true }, extCors);
+          return;
+        }
+
+        // ===== v2.6 Transcript History & Bookmarks Mutations =====
+        if (req.method === 'POST' && pathname === '/api/transcripts') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          const rl = accountStore.checkIpRateLimit(ipHash, 'learning_write', 120);
+          if (!rl.ok) {
+            sendJson(res, 429, { code: 'RATE_LIMITED', error: 'Too many save requests this hour.' }, extCors);
+            return;
+          }
+          const body = await readJsonBody(req, MAX_TRANSCRIPT_BODY_BYTES);
+          const check = validateTranscriptInput(body);
+          if (!check.ok) {
+            sendJson(res, 400, { error: check.error }, extCors);
+            return;
+          }
+          const created = accountStore.createTranscript(resolvedAuth.user.id, resolvedAuth.user.role, check.value);
+          if (!created.ok) {
+            sendJson(res, 429, { code: created.code, error: created.error }, extCors);
+            return;
+          }
+          sendJson(res, 201, { transcript: created.transcript, segments: created.segments }, extCors);
+          return;
+        }
+
+        if (req.method === 'DELETE' && pathname === '/api/transcripts') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          const body = await readJsonBody(req);
+          if (body.confirm !== 'DELETE_ALL_HISTORY') {
+            sendJson(res, 400, { error: 'Confirmation required: send {"confirm":"DELETE_ALL_HISTORY"}.' }, extCors);
+            return;
+          }
+          const out = accountStore.deleteAllTranscripts(resolvedAuth.user.id);
+          sendJson(res, 200, { ok: true, ...out }, extCors);
+          return;
+        }
+
+        if (trDetailMatch && req.method === 'DELETE') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          if (!isValidLearningId(trDetailMatch[1])) {
+            sendJson(res, 400, { error: 'Invalid transcript ID.' }, extCors);
+            return;
+          }
+          const out = accountStore.deleteTranscript(resolvedAuth.user.id, trDetailMatch[1]);
+          if (!out.ok) {
+            sendJson(res, 404, { error: 'Transcript not found.' }, extCors);
+            return;
+          }
+          sendJson(res, 200, { ok: true, deleted: true, deletedBookmarks: out.deletedBookmarks }, extCors);
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === '/api/bookmarks') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          const rl = accountStore.checkIpRateLimit(ipHash, 'learning_write', 120);
+          if (!rl.ok) {
+            sendJson(res, 429, { code: 'RATE_LIMITED', error: 'Too many bookmark requests this hour.' }, extCors);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const check = validateBookmarkInput(body, { partial: false });
+          if (!check.ok) {
+            sendJson(res, 400, { error: check.error }, extCors);
+            return;
+          }
+          const created = accountStore.createBookmark(resolvedAuth.user.id, resolvedAuth.user.role, check.value);
+          if (!created.ok) {
+            const st = created.code === 'BOOKMARK_LIMIT' ? 429 : created.code === 'TRANSCRIPT_NOT_FOUND' ? 404 : 400;
+            sendJson(res, st, { code: created.code, error: created.error }, extCors);
+            return;
+          }
+          sendJson(res, 201, { bookmark: created.bookmark }, extCors);
+          return;
+        }
+
+        const bmMatch = pathname.match(/^\/api\/bookmarks\/([A-Za-z0-9_-]{3,80})$/);
+        if (bmMatch && req.method === 'PATCH') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          const body = await readJsonBody(req);
+          const check = validateBookmarkInput(body, { partial: true });
+          if (!check.ok) {
+            sendJson(res, 400, { error: check.error }, extCors);
+            return;
+          }
+          const updated = accountStore.updateBookmark(resolvedAuth.user.id, bmMatch[1], check.value);
+          if (!updated) {
+            sendJson(res, 404, { error: 'Bookmark not found.' }, extCors);
+            return;
+          }
+          sendJson(res, 200, { bookmark: updated }, extCors);
+          return;
+        }
+
+        if (bmMatch && req.method === 'DELETE') {
+          if (!resolvedAuth?.user) {
+            sendJson(res, 401, { error: 'Active guest or Google session required.' }, extCors);
+            return;
+          }
+          const removed = accountStore.deleteBookmark(resolvedAuth.user.id, bmMatch[1]);
+          if (!removed) {
+            sendJson(res, 404, { error: 'Bookmark not found.' }, extCors);
             return;
           }
           sendJson(res, 200, { ok: true, deleted: true }, extCors);

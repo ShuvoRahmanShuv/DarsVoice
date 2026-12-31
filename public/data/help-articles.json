@@ -1,0 +1,271 @@
+{
+  "version": "2.6.0",
+  "updatedAt": "2026-12-31",
+  "categories": [
+    { "id": "getting-started", "label": "Getting Started", "summary": "First lecture setup and platform options." },
+    { "id": "translation-workflow", "label": "Translation Workflow", "summary": "Mode A Direct Live vs Mode B Studio Male TTS." },
+    { "id": "language-selection", "label": "Language Selection", "summary": "Classical Arabic, Bangla ↔ English, and male narrators." },
+    { "id": "audio-troubleshooting", "label": "Audio & Playback Troubleshooting", "summary": "Silence, echo, autoplay, and tab audio fixes." },
+    { "id": "quality-limitations", "label": "Translation Quality Limitations", "summary": "Safety Gate, KB grounding, and scholarly verification." },
+    { "id": "accounts-guest", "label": "Guest Mode & Google Login", "summary": "Anonymous cookies, daily UTC quotas, and upgrades." },
+    { "id": "history-bookmarks", "label": "History & Bookmarks", "summary": "Saving transcripts, search, filters, and pins." },
+    { "id": "srt-export", "label": "SRT Export", "summary": "Honest UTF-8 Bangla and English subtitle files." },
+    { "id": "privacy-deletion", "label": "Privacy & Account Deletion", "summary": "Retention limits, external APIs, and full removal." },
+    { "id": "common-errors", "label": "Common Errors & Solutions", "summary": "HTTP codes, YouTube embeds, and mobile handoff." }
+  ],
+  "articles": [
+    {
+      "id": "help-getting-started",
+      "category": "getting-started",
+      "title": "Getting Started with DarsVoice ($0 Free Forever)",
+      "summary": "Quick setup for listening to classical Arabic lectures in calm English or Bangladeshi Bengali male narration.",
+      "keywords": ["start", "begin", "youtube", "haramain", "android", "windows", "desktop", "free"],
+      "relatedTutorialId": "tut-first-lecture",
+      "sections": [
+        {
+          "heading": "What you need",
+          "paragraphs": [
+            "DarsVoice is free forever with zero ads, zero credit cards, and zero subscriptions. On desktop, open Dars Room in Chrome or Edge for live tab-audio capture, or install the standalone Windows desktop app from the homepage Download section.",
+            "On Android phones, mobile browsers do not permit cross-tab YouTube audio capture. Use the DarsVoice for Android companion APK so the lecture plays and translates inside one screen with standard Android capture consent."
+          ]
+        },
+        {
+          "heading": "Quick 4-step workflow",
+          "list": [
+            "Paste a valid YouTube lecture link (watch, live, youtu.be, embed, shorts, or mobile URL) into Dars Room.",
+            "Official channel URLs (@twjehdm for Masjid al-Haram and @wmngovksa for Masjid an-Nabawi) open official channel/live links rather than inventing video IDs.",
+            "Select Spoken Source (Arabic, Bangla, English, or Auto-Detect) and Target Language (English or বাংলা).",
+            "Press Translate Lecture. On desktop, open the Playing Companion Tab first and check \"Also share tab audio\" when prompted."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help-translation-workflow",
+      "category": "translation-workflow",
+      "title": "Translation Workflow: Direct Live AI vs Studio Male TTS",
+      "summary": "How Mode A and Mode B differ in latency, voice selection, Knowledge Base grounding, and subtitle timing.",
+      "keywords": ["mode a", "mode b", "direct live", "modular", "workflow", "pipeline", "latency", "companion tab"],
+      "relatedTutorialId": "tut-mode-a-vs-b",
+      "sections": [
+        {
+          "heading": "Mode A — Direct Live AI (gemini-4-live-translate)",
+          "paragraphs": [
+            "Streams 16 kHz Int16 mono PCM over a constrained WebSocket session directly to Gemini Live Translate and plays back 24 kHz translated male speech with the lowest latency. Mode A is the recommended live baseline for both English and Bengali listening.",
+            "Because incremental live text does not include word- or segment-level audio alignment timestamps from the model, Mode A transcripts are stored honestly as untimed (SRT export disabled)."
+          ]
+        },
+        {
+          "heading": "Mode B — Studio Male TTS (Modular Pipeline)",
+          "paragraphs": [
+            "Buffers 3.6–8.0 second speech chunks using pause detection and runs Pass 1 ASR, Stage 2 Islamic Knowledge Base retrieval, Pass 2 translation, the 14-term Theological Safety Gate, and male-only speech synthesis (Gemini 3.8 Flash-Lite TTS on cloud or local ONNX Kokoro-82M / Piper / Libra-TTS when self-hosting).",
+            "Because Mode B tracks the exact cumulative 16 kHz PCM sample clock, every saved segment carries measured [startMs, endMs] boundaries eligible for UTF-8 SRT subtitle export."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help-language-selection",
+      "category": "language-selection",
+      "title": "Language Selection & Male-Only Narrator Policy",
+      "summary": "Supported source and target pairs, Bangladeshi Bengali guidance, and why only verified male voices appear.",
+      "keywords": ["language", "arabic", "bangla", "bengali", "english", "male", "voice", "narrator", "auto-detect"],
+      "relatedTutorialId": "tut-live-demo",
+      "sections": [
+        {
+          "heading": "Supported directions",
+          "list": [
+            "Classical Arabic → English (primary Haramain lecture direction).",
+            "Classical Arabic → Bangladeshi Bengali (বাংলা, SOV word order).",
+            "Bangla ↔ English bidirectional translation in Studio Male TTS and Direct Live.",
+            "Auto-Detect mode when a speaker switches between Arabic, Bangla, and English."
+          ]
+        },
+        {
+          "heading": "Male narrators only",
+          "paragraphs": [
+            "Every voice offered across the website, desktop app, Android app, and Chrome extension is restricted to verified male narrators. Non-commercial or female voice models are excluded. Voices are AI-generated narrators and are never cloned from scholars."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help-audio-troubleshooting",
+      "category": "audio-troubleshooting",
+      "title": "Audio & Playback Troubleshooting",
+      "summary": "Fix silent output, browser autoplay blocks, missing tab-audio checkboxes, and echo loops.",
+      "keywords": ["no sound", "silent", "echo", "feedback", "autoplay", "audiocontext", "volume", "ducking", "tab audio"],
+      "relatedTutorialId": "tut-companion-audio",
+      "sections": [
+        {
+          "heading": "Checklist when translated voice is silent",
+          "list": [
+            "Confirm you checked \"Also share tab audio\" in the Chrome or Edge screen-share dialog.",
+            "Click Diagnostics in the Dars Room top bar. Check that AudioContext says \"running\", Input Peak RMS exceeds 0.004, and Output Bytes / Dest Output RMS increase.",
+            "Verify Original Arabic is low (around 5%) and Translated Voice is 100% and unmuted.",
+            "Ensure the lecture is actively playing with sound inside the Companion Tab."
+          ]
+        },
+        {
+          "heading": "Preventing echo & browser autoplay blocks",
+          "paragraphs": [
+            "Always click Translate Lecture directly so the browser unlocks Web Audio inside a user gesture. On Windows 11, the standalone Tauri desktop app uses native WASAPI process-loopback isolation so translated speech is never fed back into the microphone or capture loop."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help-quality-limitations",
+      "category": "quality-limitations",
+      "title": "Translation Quality Limitations & Safety Gate",
+      "summary": "Honest accuracy boundaries, Stage 2 classical Islamic terminology grounding, and scholarly verification.",
+      "keywords": ["accuracy", "error", "mistake", "aqidah", "hadith", "quran", "safety gate", "doctrinal", "limitation"],
+      "relatedTutorialId": "tut-kb-grounding",
+      "sections": [
+        {
+          "heading": "What the Safety Gate checks",
+          "paragraphs": [
+            "Studio Male TTS checks outputs against 14 protected Islamic terms (including الوجوب, العبادة, التوحيد, الشرك, and إسناده) and blocks clear doctrinal reversals (such as rendering obligation as crime or worship as idol-worship) before audio plays."
+          ]
+        },
+        {
+          "heading": "Important limitations",
+          "list": [
+            "DarsVoice is an educational listening aid and never claims 100% translation accuracy.",
+            "Short, noisy, or heavily overlapping lecture fragments can still produce imperfect phrasing — especially in live modular Bengali.",
+            "Always verify Qur'an verses, Hadith grading, and fiqh rulings against primary Arabic sources and qualified scholars."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help-accounts-guest",
+      "category": "accounts-guest",
+      "title": "Guest Mode, Google Sign-In & Daily Quotas",
+      "summary": "How anonymous server-issued sessions protect free quotas and how saved items upgrade when signing in.",
+      "keywords": ["guest", "google", "login", "sign in", "cookie", "quota", "limit", "utc", "reset", "upgrade"],
+      "relatedTutorialId": "tut-accounts-privacy",
+      "sections": [
+        {
+          "heading": "Guest Mode works immediately",
+          "paragraphs": [
+            "No sign-up is required. On your first visit, DarsVoice provisions a random anonymous guest ID and an HttpOnly, SameSite=Lax session cookie (dv_session) via the same-origin /api/* proxy. Only the SHA-256 hash of the token is stored server-side. Clearing cookies does not reset IP-hashed guest daily usage floors."
+          ]
+        },
+        {
+          "heading": "Google Sign-In & automatic upgrade",
+          "paragraphs": [
+            "When Google OAuth credentials are configured on a deployment, signing in with Google (openid email profile) merges your saved work sessions, active non-expired transcript history, and bookmarks into your Google account, removes the 30-day guest expiry on those transcripts, and carries today's usage count over so signing in never resets quota."
+          ]
+        },
+        {
+          "heading": "Free daily usage limits (UTC)",
+          "list": [
+            "Guest Tier: 8 sessions/day, 30 min/day, 80 modular chunks/day, 1 concurrent session, up to 25 saved transcripts (30-day retention), 100 bookmarks.",
+            "Google Tier: 25 sessions/day, 120 min/day, 240 modular chunks/day, 2 concurrent sessions, up to 200 saved transcripts (no expiry), 500 bookmarks."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help-history-bookmarks",
+      "category": "history-bookmarks",
+      "title": "Transcript History & Bookmarks",
+      "summary": "Saving, searching, filtering, paginating, pinning segments/passages, and cascade cleanup.",
+      "keywords": ["history", "save", "search", "filter", "paginate", "bookmark", "segment", "passage", "timestamp", "delete"],
+      "relatedTutorialId": "tut-history-bookmarks",
+      "sections": [
+        {
+          "heading": "Separated source & translation storage",
+          "paragraphs": [
+            "Saving a transcript under Scholarly Reference stores only structured text and optional verified timing metadata (zero raw audio). Original source speech and translated text stay clearly separated inside the History detail view."
+          ]
+        },
+        {
+          "heading": "Four bookmark types & orphan prevention",
+          "list": [
+            "Transcript — pin an entire saved lecture transcript.",
+            "Segment — link directly to one segment and jump straight back to it inside History.",
+            "Timestamp — pin a verified millisecond offset on timed segments.",
+            "Passage — select or paste an important excerpt (up to 800 characters).",
+            "Deleting a transcript automatically removes every bookmark and segment attached to it so zero orphaned records remain."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help-srt-export",
+      "category": "srt-export",
+      "title": "SRT Subtitle Export (UTF-8 Bangla & English)",
+      "summary": "Why DarsVoice exports SRT strictly from verified audio chunk timings and never invents timestamps.",
+      "keywords": ["srt", "subtitle", "export", "download", "timestamp", "utf-8", "bangla", "english", "422", "untimed"],
+      "relatedTutorialId": "tut-srt-export",
+      "sections": [
+        {
+          "heading": "Strict timestamp integrity",
+          "paragraphs": [
+            "Ordinary text transcripts do not contain accurate subtitle alignment data. DarsVoice therefore refuses to synthesize fake timestamps: SRT buttons are enabled only when every segment carries verified integer startMs/endMs bounds measured from real audio (such as Studio Male TTS / Mode B)."
+          ]
+        },
+        {
+          "heading": "Format guarantees",
+          "list": [
+            "Pure UTF-8 encoding preserving English, Arabic, and Bengali characters and combining marks.",
+            "Sequential 1..N cue numbering with exact HH:MM:SS,mmm --> HH:MM:SS,mmm formatting.",
+            "No overlapping entries: abutting overlaps are clamped cleanly or merged instead of fabricating duration.",
+            "Sanitized ASCII + RFC 5987 UTF-8 download filenames."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help-privacy-deletion",
+      "category": "privacy-deletion",
+      "title": "Privacy, Retention & Account Deletion",
+      "summary": "Clear distinction between stored history and third-party Gemini API calls, plus deletion controls.",
+      "keywords": ["privacy", "retention", "gemini", "zero retention", "delete", "account", "wipe", "purge", "cookies"],
+      "relatedTutorialId": "tut-accounts-privacy",
+      "sections": [
+        {
+          "heading": "Stored history vs external API processing",
+          "paragraphs": [
+            "Saved transcripts and bookmarks are stored inside DarsVoice's database (local SQLite when self-hosted, Cloudflare D1 on cloud deployments) until you delete them or guest 30-day retention expires. Live audio sent to Google's Gemini Free-Tier API is processed transiently by Google under Google's Terms and Privacy Policy — DarsVoice does NOT claim \"zero data retention\" on third-party API providers."
+          ]
+        },
+        {
+          "heading": "Deleting your data",
+          "list": [
+            "Delete one transcript from History (cascades all attached segments and bookmarks).",
+            "Click Delete All History (sends DELETE /api/transcripts with confirmation \"DELETE_ALL_HISTORY\").",
+            "Signed-in Google users can click Delete Account in the Account dialog (DELETE /api/account) to permanently erase profile data, active sessions, saved work sessions, transcript history, segments, and bookmarks. Only today's numeric quota counter moves to a one-way hashed anonymous key until 00:00 UTC."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help-common-errors",
+      "category": "common-errors",
+      "title": "Common Errors & Solutions",
+      "summary": "Plain-language explanations for HTTP 403, 422, 429, 503, and YouTube embed errors.",
+      "keywords": ["error", "403", "404", "422", "429", "503", "csrf", "quota", "youtube", "embed", "blocked", "android"],
+      "relatedTutorialId": "tut-first-lecture",
+      "sections": [
+        {
+          "heading": "API & studio error codes",
+          "list": [
+            "HTTP 403 (CSRF / Origin): Reload the page so a fresh x-darsvoice-csrf token is issued.",
+            "HTTP 422 TIMING_DATA_UNAVAILABLE: That transcript lacks verified segment timestamps; record with Studio Male TTS (Mode B) to export SRT.",
+            "HTTP 429 (Quota or Rate Limit): Wait for the cooldown or daily 00:00 UTC reset. Optionally paste a personal free Gemini key in Studio Settings (RAM only).",
+            "HTTP 503 GOOGLE_AUTH_NOT_CONFIGURED: Google OAuth secrets are not configured on this server yet; Guest Mode remains fully functional."
+          ]
+        },
+        {
+          "heading": "YouTube embed & mobile errors",
+          "paragraphs": [
+            "If a video owner disables embedding (YouTube error 101/150) or marks it private/unavailable, DarsVoice displays an honest error state with an Open on YouTube link rather than substituting another video."
+          ]
+        }
+      ]
+    }
+  ]
+}

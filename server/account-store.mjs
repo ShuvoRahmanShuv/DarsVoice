@@ -24,6 +24,16 @@ import {
   sha256Base64Url,
   sha256Hex,
 } from '../worker/src/auth-crypto.mjs';
+import {
+  GUEST_TRANSCRIPT_RETENTION_MS,
+  bookmarkLimitForRole,
+  escapeLikePattern,
+  formatBookmark,
+  formatTranscriptDetailRecord,
+  formatTranscriptSegment,
+  formatTranscriptSummary,
+  transcriptLimitForRole,
+} from '../worker/src/learning-core.mjs';
 
 export const DEFAULT_GUEST_SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
 export const DEFAULT_GOOGLE_SESSION_TTL_MS = 14 * 24 * 3600 * 1000;
@@ -49,7 +59,11 @@ export class LocalAccountStore {
   }
 
   _applyMigrations(migrationsDir) {
-    for (const fname of ['0001_init.sql', '0002_v25_accounts_quotas.sql']) {
+    for (const fname of [
+      '0001_init.sql',
+      '0002_v25_accounts_quotas.sql',
+      '0003_v26_learning_experience.sql',
+    ]) {
       const fullPath = path.join(migrationsDir, fname);
       if (!fs.existsSync(fullPath)) {
         throw new Error(`Missing required migration file: ${fullPath}`);
@@ -207,6 +221,8 @@ export class LocalAccountStore {
 
       // Safe guest-to-Google upgrade (atomic, idempotent, zero quota reset!)
       let migratedSessions = 0;
+      let migratedTranscripts = 0;
+      let migratedBookmarks = 0;
       let linkedGuest = false;
       if (guestUserId && guestUserId !== userId) {
         const guestRow = this.db.prepare("SELECT id, role FROM users WHERE id = ? AND role = 'guest'").get(guestUserId);
@@ -235,6 +251,36 @@ export class LocalAccountStore {
               migratedSessions += 1;
             }
           }
+
+          // Prune expired guest transcripts before migrating active history & bookmarks
+          this.db.prepare(
+            `DELETE FROM bookmarks
+              WHERE user_id = ?
+                AND transcript_id IN (
+                  SELECT id FROM transcript_records
+                   WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?
+                )`
+          ).run(guestUserId, guestUserId, nowMs);
+          this.db.prepare(
+            `DELETE FROM transcript_segments
+              WHERE user_id = ?
+                AND transcript_id IN (
+                  SELECT id FROM transcript_records
+                   WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?
+                )`
+          ).run(guestUserId, guestUserId, nowMs);
+          this.db.prepare(
+            'DELETE FROM transcript_records WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?'
+          ).run(guestUserId, nowMs);
+
+          // Transfer remaining guest transcripts, segments & bookmarks (clearing guest expiry)
+          migratedTranscripts = this.db.prepare(
+            'UPDATE transcript_records SET user_id = ?, expires_at_ms = NULL, updated_at_ms = ? WHERE user_id = ?'
+          ).run(userId, nowMs, guestUserId).changes;
+          this.db.prepare('UPDATE transcript_segments SET user_id = ? WHERE user_id = ?').run(userId, guestUserId);
+          migratedBookmarks = this.db.prepare(
+            'UPDATE bookmarks SET user_id = ?, updated_at_ms = ? WHERE user_id = ?'
+          ).run(userId, nowMs, guestUserId).changes;
 
           // Merge today's daily usage so upgrading never resets quota
           const gUsage = this.db.prepare('SELECT * FROM user_daily_usage WHERE user_id = ? AND date_utc = ?').get(guestUserId, dateUtc);
@@ -272,7 +318,14 @@ export class LocalAccountStore {
       ).run(newTokenHash, userId, expiresAtMs, nowMs, nowMs, ipHash);
 
       const userRow = this.db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
-      return { user: formatPublicUser(userRow), isNewUser, linkedGuest, migratedSessions };
+      return {
+        user: formatPublicUser(userRow),
+        isNewUser,
+        linkedGuest,
+        migratedSessions,
+        migratedTranscripts,
+        migratedBookmarks,
+      };
     });
 
     return {
@@ -322,6 +375,9 @@ export class LocalAccountStore {
         );
       }
 
+      this.db.prepare('DELETE FROM bookmarks WHERE user_id = ?').run(userId);
+      this.db.prepare('DELETE FROM transcript_segments WHERE user_id = ?').run(userId);
+      this.db.prepare('DELETE FROM transcript_records WHERE user_id = ?').run(userId);
       this.db.prepare('DELETE FROM user_daily_usage WHERE user_id = ?').run(userId);
       this.db.prepare('DELETE FROM quota_idempotency WHERE user_id = ?').run(userId);
       this.db.prepare('DELETE FROM account_links WHERE google_user_id = ?').run(userId);
@@ -402,6 +458,333 @@ export class LocalAccountStore {
 
   deleteWorkSession(userId, sessionId) {
     const info = this.db.prepare('DELETE FROM saved_work_sessions WHERE id = ? AND user_id = ?').run(sessionId, userId);
+    return info.changes > 0;
+  }
+
+  // ===== v2.6 Transcript History & Bookmarks (strict user_id ownership & zero orphans!) =====
+
+  purgeExpiredGuestTranscripts(userId, nowMs = Date.now()) {
+    return this._inTx(() => {
+      const delBm = this.db.prepare(
+        `DELETE FROM bookmarks
+          WHERE user_id = ?
+            AND transcript_id IN (
+              SELECT id FROM transcript_records
+               WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?
+            )`
+      ).run(userId, userId, nowMs).changes;
+      this.db.prepare(
+        `DELETE FROM transcript_segments
+          WHERE user_id = ?
+            AND transcript_id IN (
+              SELECT id FROM transcript_records
+               WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?
+            )`
+      ).run(userId, userId, nowMs);
+      const delTr = this.db.prepare(
+        'DELETE FROM transcript_records WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?'
+      ).run(userId, nowMs).changes;
+      return { deletedTranscripts: delTr, deletedBookmarks: delBm };
+    });
+  }
+
+  listTranscripts(userId, query, nowMs = Date.now()) {
+    this.purgeExpiredGuestTranscripts(userId, nowMs);
+    const clauses = ['user_id = ?', '(expires_at_ms IS NULL OR expires_at_ms > ?)'];
+    const params = [userId, nowMs];
+
+    if (query.sourceLang && query.sourceLang !== 'all') {
+      clauses.push('source_language = ?');
+      params.push(query.sourceLang);
+    }
+    if (query.targetLang && query.targetLang !== 'all') {
+      clauses.push('target_language = ?');
+      params.push(query.targetLang);
+    }
+    if (query.q) {
+      const pat = `%${escapeLikePattern(query.q)}%`;
+      clauses.push("(title LIKE ? ESCAPE '\\' OR source_transcript LIKE ? ESCAPE '\\' OR translated_transcript LIKE ? ESCAPE '\\')");
+      params.push(pat, pat, pat);
+    }
+
+    const whereSql = clauses.join(' AND ');
+    const orderSql = query.sort === 'oldest' ? 'ASC' : 'DESC';
+    const totalRow = this.db.prepare(`SELECT COUNT(*) AS cnt FROM transcript_records WHERE ${whereSql}`).get(...params);
+    const total = Number(totalRow?.cnt || 0);
+    const rows = this.db.prepare(
+      `SELECT id, user_id, work_session_id, title, video_id, source_url, source_language, target_language,
+              translation_mode, source_transcript, translated_transcript, segment_count, timing_verified,
+              duration_ms, created_at_ms, updated_at_ms, expires_at_ms
+         FROM transcript_records
+        WHERE ${whereSql}
+        ORDER BY created_at_ms ${orderSql}, id ${orderSql}
+        LIMIT ? OFFSET ?`
+    ).all(...params, query.limit, query.offset);
+
+    return {
+      transcripts: rows.map(formatTranscriptSummary),
+      total,
+      limit: query.limit,
+      offset: query.offset,
+      hasMore: query.offset + rows.length < total,
+    };
+  }
+
+  createTranscript(userId, role, input, nowMs = Date.now()) {
+    const maxRecords = transcriptLimitForRole(role);
+    const expiresAtMs = role === 'google' ? null : nowMs + GUEST_TRANSCRIPT_RETENTION_MS;
+    return this._inTx(() => {
+      this.db.prepare(
+        `DELETE FROM bookmarks
+          WHERE user_id = ?
+            AND transcript_id IN (
+              SELECT id FROM transcript_records
+               WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?
+            )`
+      ).run(userId, userId, nowMs);
+      this.db.prepare(
+        `DELETE FROM transcript_segments
+          WHERE user_id = ?
+            AND transcript_id IN (
+              SELECT id FROM transcript_records
+               WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?
+            )`
+      ).run(userId, userId, nowMs);
+      this.db.prepare(
+        'DELETE FROM transcript_records WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?'
+      ).run(userId, nowMs);
+
+      const cntRow = this.db.prepare('SELECT COUNT(*) AS cnt FROM transcript_records WHERE user_id = ?').get(userId);
+      if (Number(cntRow?.cnt || 0) >= maxRecords) {
+        return {
+          ok: false,
+          code: 'TRANSCRIPT_LIMIT',
+          error: `Saved transcript limit (${maxRecords}) reached for your ${role === 'google' ? 'Google' : 'Guest'} tier. Delete older history first.`,
+        };
+      }
+
+      const id = `tr_${randomBase64Url(12)}`;
+      this.db.prepare(
+        `INSERT INTO transcript_records (
+           id, user_id, work_session_id, title, video_id, source_url, source_language, target_language,
+           translation_mode, source_transcript, translated_transcript, segment_count, timing_verified,
+           duration_ms, created_at_ms, updated_at_ms, expires_at_ms
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        id,
+        userId,
+        input.workSessionId,
+        input.title,
+        input.videoId,
+        input.sourceUrl,
+        input.sourceLanguage,
+        input.targetLanguage,
+        input.translationMode,
+        input.sourceTranscript,
+        input.translatedTranscript,
+        input.segmentCount,
+        input.timingVerified ? 1 : 0,
+        input.durationMs,
+        nowMs,
+        nowMs,
+        expiresAtMs
+      );
+
+      const segStmt = this.db.prepare(
+        `INSERT INTO transcript_segments (id, transcript_id, user_id, seq, start_ms, end_ms, source_text, translated_text, timing_verified)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const seg of input.segments) {
+        const segId = `sg_${randomBase64Url(12)}`;
+        segStmt.run(
+          segId,
+          id,
+          userId,
+          seg.seq,
+          seg.startMs,
+          seg.endMs,
+          seg.sourceText,
+          seg.translatedText,
+          seg.timingVerified ? 1 : 0
+        );
+      }
+
+      const row = this.db.prepare('SELECT * FROM transcript_records WHERE id = ? AND user_id = ?').get(id, userId);
+      const segRows = this.db.prepare('SELECT * FROM transcript_segments WHERE transcript_id = ? AND user_id = ? ORDER BY seq ASC').all(id, userId);
+      return {
+        ok: true,
+        transcript: formatTranscriptDetailRecord(row),
+        segments: segRows.map(formatTranscriptSegment),
+      };
+    });
+  }
+
+  getTranscriptDetail(userId, transcriptId, nowMs = Date.now()) {
+    const row = this.db.prepare(
+      'SELECT * FROM transcript_records WHERE id = ? AND user_id = ? AND (expires_at_ms IS NULL OR expires_at_ms > ?)'
+    ).get(transcriptId, userId, nowMs);
+    if (!row) return null;
+    const segRows = this.db.prepare(
+      'SELECT * FROM transcript_segments WHERE transcript_id = ? AND user_id = ? ORDER BY seq ASC'
+    ).all(transcriptId, userId);
+    const bmRows = this.db.prepare(
+      `SELECT b.*, t.title AS transcript_title
+         FROM bookmarks b
+         JOIN transcript_records t ON t.id = b.transcript_id
+        WHERE b.transcript_id = ? AND b.user_id = ?
+        ORDER BY b.created_at_ms DESC`
+    ).all(transcriptId, userId);
+    return {
+      transcript: formatTranscriptDetailRecord(row),
+      segments: segRows.map(formatTranscriptSegment),
+      bookmarks: bmRows.map(formatBookmark),
+    };
+  }
+
+  deleteTranscript(userId, transcriptId) {
+    return this._inTx(() => {
+      const existing = this.db.prepare('SELECT id FROM transcript_records WHERE id = ? AND user_id = ?').get(transcriptId, userId);
+      if (!existing) return { ok: false, deletedBookmarks: 0 };
+      const deletedBookmarks = this.db.prepare('DELETE FROM bookmarks WHERE transcript_id = ? AND user_id = ?').run(transcriptId, userId).changes;
+      this.db.prepare('DELETE FROM transcript_segments WHERE transcript_id = ? AND user_id = ?').run(transcriptId, userId);
+      this.db.prepare('DELETE FROM transcript_records WHERE id = ? AND user_id = ?').run(transcriptId, userId);
+      return { ok: true, deletedBookmarks };
+    });
+  }
+
+  deleteAllTranscripts(userId) {
+    return this._inTx(() => {
+      const deletedBookmarks = this.db.prepare('DELETE FROM bookmarks WHERE user_id = ?').run(userId).changes;
+      this.db.prepare('DELETE FROM transcript_segments WHERE user_id = ?').run(userId);
+      const deletedTranscripts = this.db.prepare('DELETE FROM transcript_records WHERE user_id = ?').run(userId).changes;
+      return { deletedTranscripts, deletedBookmarks };
+    });
+  }
+
+  listBookmarks(userId, query, nowMs = Date.now()) {
+    this.purgeExpiredGuestTranscripts(userId, nowMs);
+    const clauses = ['b.user_id = ?', '(t.expires_at_ms IS NULL OR t.expires_at_ms > ?)'];
+    const params = [userId, nowMs];
+    if (query.transcriptId) {
+      clauses.push('b.transcript_id = ?');
+      params.push(query.transcriptId);
+    }
+    if (query.q) {
+      const pat = `%${escapeLikePattern(query.q)}%`;
+      clauses.push("(b.title LIKE ? ESCAPE '\\' OR COALESCE(b.excerpt_text,'') LIKE ? ESCAPE '\\' OR t.title LIKE ? ESCAPE '\\')");
+      params.push(pat, pat, pat);
+    }
+    const whereSql = clauses.join(' AND ');
+    const totalRow = this.db.prepare(
+      `SELECT COUNT(*) AS cnt
+         FROM bookmarks b
+         JOIN transcript_records t ON t.id = b.transcript_id
+        WHERE ${whereSql}`
+    ).get(...params);
+    const total = Number(totalRow?.cnt || 0);
+    const rows = this.db.prepare(
+      `SELECT b.*, t.title AS transcript_title
+         FROM bookmarks b
+         JOIN transcript_records t ON t.id = b.transcript_id
+        WHERE ${whereSql}
+        ORDER BY b.created_at_ms DESC, b.id DESC
+        LIMIT ? OFFSET ?`
+    ).all(...params, query.limit, query.offset);
+
+    return {
+      bookmarks: rows.map(formatBookmark),
+      total,
+      limit: query.limit,
+      offset: query.offset,
+      hasMore: query.offset + rows.length < total,
+    };
+  }
+
+  createBookmark(userId, role, input, nowMs = Date.now()) {
+    const maxBookmarks = bookmarkLimitForRole(role);
+    return this._inTx(() => {
+      const parent = this.db.prepare(
+        'SELECT id, title, work_session_id FROM transcript_records WHERE id = ? AND user_id = ? AND (expires_at_ms IS NULL OR expires_at_ms > ?)'
+      ).get(input.transcriptId, userId, nowMs);
+      if (!parent) {
+        return { ok: false, code: 'TRANSCRIPT_NOT_FOUND', error: 'Referenced transcript not found.' };
+      }
+
+      let resolvedTimestampMs = input.timestampMs;
+      let resolvedExcerpt = input.excerptText;
+      if (input.segmentId) {
+        const seg = this.db.prepare(
+          'SELECT id, start_ms, source_text, translated_text, timing_verified FROM transcript_segments WHERE id = ? AND transcript_id = ? AND user_id = ?'
+        ).get(input.segmentId, input.transcriptId, userId);
+        if (!seg) {
+          return { ok: false, code: 'INVALID_SEGMENT', error: 'Referenced transcript segment not found.' };
+        }
+        if (resolvedTimestampMs === null && Number(seg.timing_verified) === 1 && seg.start_ms !== null) {
+          resolvedTimestampMs = Number(seg.start_ms);
+        }
+        if (!resolvedExcerpt) {
+          resolvedExcerpt = String(seg.translated_text || seg.source_text || '').slice(0, 800) || null;
+        }
+      }
+
+      const cntRow = this.db.prepare('SELECT COUNT(*) AS cnt FROM bookmarks WHERE user_id = ?').get(userId);
+      if (Number(cntRow?.cnt || 0) >= maxBookmarks) {
+        return {
+          ok: false,
+          code: 'BOOKMARK_LIMIT',
+          error: `Bookmark limit (${maxBookmarks}) reached for your ${role === 'google' ? 'Google' : 'Guest'} tier.`,
+        };
+      }
+
+      const id = `bm_${randomBase64Url(12)}`;
+      this.db.prepare(
+        `INSERT INTO bookmarks (id, user_id, transcript_id, segment_id, work_session_id, bookmark_kind, title, excerpt_text, timestamp_ms, created_at_ms, updated_at_ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        id,
+        userId,
+        input.transcriptId,
+        input.segmentId,
+        input.workSessionId || parent.work_session_id || null,
+        input.bookmarkKind,
+        input.title,
+        resolvedExcerpt,
+        resolvedTimestampMs,
+        nowMs,
+        nowMs
+      );
+      const row = this.db.prepare(
+        `SELECT b.*, t.title AS transcript_title
+           FROM bookmarks b
+           JOIN transcript_records t ON t.id = b.transcript_id
+          WHERE b.id = ? AND b.user_id = ?`
+      ).get(id, userId);
+      return { ok: true, bookmark: formatBookmark(row) };
+    });
+  }
+
+  updateBookmark(userId, bookmarkId, patch, nowMs = Date.now()) {
+    return this._inTx(() => {
+      const existing = this.db.prepare('SELECT * FROM bookmarks WHERE id = ? AND user_id = ?').get(bookmarkId, userId);
+      if (!existing) return null;
+      const title = patch.title !== undefined ? patch.title : existing.title;
+      const excerptText = patch.excerptText !== undefined ? patch.excerptText : existing.excerpt_text;
+      const timestampMs = patch.timestampMs !== undefined ? patch.timestampMs : existing.timestamp_ms;
+      this.db.prepare(
+        'UPDATE bookmarks SET title = ?, excerpt_text = ?, timestamp_ms = ?, updated_at_ms = ? WHERE id = ? AND user_id = ?'
+      ).run(title, excerptText, timestampMs, nowMs, bookmarkId, userId);
+      const row = this.db.prepare(
+        `SELECT b.*, t.title AS transcript_title
+           FROM bookmarks b
+           JOIN transcript_records t ON t.id = b.transcript_id
+          WHERE b.id = ? AND b.user_id = ?`
+      ).get(bookmarkId, userId);
+      return formatBookmark(row);
+    });
+  }
+
+  deleteBookmark(userId, bookmarkId) {
+    const info = this.db.prepare('DELETE FROM bookmarks WHERE id = ? AND user_id = ?').run(bookmarkId, userId);
     return info.changes > 0;
   }
 

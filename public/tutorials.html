@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Tutorial Videos &amp; Walkthrough Guides — DarsVoice</title>
+  <meta name="description" content="Categorized beginner-to-advanced DarsVoice guides and tutorial video stage for Haramain live Arabic translation, Bangla and English modes, History, Bookmarks, and SRT export.">
+  <link rel="canonical" href="https://darsvoice.pages.dev/tutorials">
+  <link rel="icon" href="/assets/darsvoice.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Instrument+Serif:ital@0;1&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to Tutorials</a>
+  <div class="hero-mesh" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a href="/" class="btn btn-ghost btn-xs">&larr; Home</a>
+        <img src="/assets/logo.svg" alt="" width="28" height="28" class="brand-mark">
+        <div class="brand-copy">
+          <span class="brand-name">DarsVoice</span>
+          <span class="brand-sub">Tutorial Library</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a href="/help" class="btn btn-ghost btn-xs">Help Centre</a>
+        <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="Switch color theme">
+          <span id="theme-toggle-label">Dark</span>
+        </button>
+        <a href="/dars-room" class="btn btn-gold btn-xs">Open Dars Room</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="learning-page-shell">
+    <section class="learning-hero">
+      <div class="band-eyebrow"><span>Learning Experience</span></div>
+      <h1 class="display-h2">Tutorial Videos &amp; <em>Walkthroughs</em></h1>
+      <p class="band-lead">Follow a structured beginner-to-advanced sequence from your first Haramain lecture translation to Bangla&nbsp;&harr;&nbsp;English grounding, Transcript History, Bookmarks, and honest SRT subtitle export.</p>
+    </section>
+
+    <section class="studio-card learning-controls-card" aria-label="Search and filter tutorials">
+      <div class="learning-filter-bar">
+        <input type="search" id="tutorial-search" placeholder="Search tutorials (e.g. SRT, Bangla, companion tab, bookmarks)..." aria-label="Search tutorials">
+        <select id="tutorial-level-filter" aria-label="Filter by difficulty level">
+          <option value="all">Level: All</option>
+          <option value="beginner">Beginner</option>
+          <option value="intermediate">Intermediate</option>
+          <option value="advanced">Advanced</option>
+        </select>
+      </div>
+      <div id="tutorial-categories" class="filter-pills" role="group" aria-label="Tutorial categories" style="margin-top:0.75rem;"></div>
+      <p id="tutorial-status" class="field-hint" role="status" aria-live="polite" style="margin:0.65rem 0 0;">Loading tutorial catalogue...</p>
+    </section>
+
+    <section class="tutorials-layout" aria-label="Tutorial player and list">
+      <div id="tutorial-stage" class="studio-card tutorial-stage" aria-live="polite">
+        <p class="empty-note">Loading walkthrough stage...</p>
+      </div>
+      <div id="tutorial-list" class="tutorial-list" role="list" aria-label="Ordered tutorial list"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="/dars-room">Dars Room</a>
+      <a href="/tutorials">Tutorials</a>
+      <a href="/help">Help Centre</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+    <p>DarsVoice &middot; Free Forever ($0) &middot; Verified Male Narrators Only.</p>
+  </footer>
+
+  <script src="/js/runtime-config.js"></script>
+  <script type="module" src="/js/tutorials.js"></script>
+</body>
+</html>

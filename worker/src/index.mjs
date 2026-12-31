@@ -29,6 +29,27 @@ import {
   validateWorkSessionInput,
   verifyGoogleIdToken,
 } from './auth-crypto.mjs';
+import {
+  GOOGLE_BOOKMARK_LIMIT,
+  GOOGLE_TRANSCRIPT_LIMIT,
+  GUEST_BOOKMARK_LIMIT,
+  GUEST_TRANSCRIPT_LIMIT,
+  GUEST_TRANSCRIPT_RETENTION_DAYS,
+  GUEST_TRANSCRIPT_RETENTION_MS,
+  MAX_TRANSCRIPT_BODY_BYTES,
+  bookmarkLimitForRole,
+  escapeLikePattern,
+  formatBookmark,
+  formatTranscriptDetailRecord,
+  formatTranscriptSegment,
+  formatTranscriptSummary,
+  generateSrtFromTranscript,
+  parseBookmarkQuery,
+  parseHistoryQuery,
+  transcriptLimitForRole,
+  validateBookmarkInput,
+  validateTranscriptInput,
+} from './learning-core.mjs';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com';
 const WS_CONSTRAINED_BASE =
@@ -1545,6 +1566,20 @@ export default {
             if (!linked) {
               await env.DB.prepare('INSERT INTO account_links (guest_user_id, google_user_id, linked_at_ms) VALUES (?, ?, ?)').bind(st.guest_user_id, userId, now).run();
               await env.DB.prepare('UPDATE saved_work_sessions SET user_id = ?, updated_at_ms = ? WHERE user_id = ?').bind(userId, now, st.guest_user_id).run();
+              await env.DB.batch([
+                env.DB.prepare(
+                  `DELETE FROM bookmarks WHERE user_id = ? AND transcript_id IN (SELECT id FROM transcript_records WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?)`
+                ).bind(st.guest_user_id, st.guest_user_id, now),
+                env.DB.prepare(
+                  `DELETE FROM transcript_segments WHERE user_id = ? AND transcript_id IN (SELECT id FROM transcript_records WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?)`
+                ).bind(st.guest_user_id, st.guest_user_id, now),
+                env.DB.prepare(
+                  'DELETE FROM transcript_records WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?'
+                ).bind(st.guest_user_id, now),
+                env.DB.prepare('UPDATE transcript_records SET user_id = ?, expires_at_ms = NULL, updated_at_ms = ? WHERE user_id = ?').bind(userId, now, st.guest_user_id),
+                env.DB.prepare('UPDATE transcript_segments SET user_id = ? WHERE user_id = ?').bind(userId, st.guest_user_id),
+                env.DB.prepare('UPDATE bookmarks SET user_id = ?, updated_at_ms = ? WHERE user_id = ?').bind(userId, now, st.guest_user_id),
+              ]);
               const dateUtc = todayUtc();
               const gUsage = await env.DB.prepare('SELECT * FROM user_daily_usage WHERE user_id = ? AND date_utc = ?').bind(st.guest_user_id, dateUtc).first();
               if (gUsage) {
@@ -1579,9 +1614,16 @@ export default {
         const ledger = await getLedgerRow(env);
         const acctQuota = await getAccountQuotaEdge(env, resolvedAuth?.user || null, ipHash);
         return json({
-          version: '2.5.0-cloud',
+          version: '2.6.0-cloud',
           csrfToken,
           auth: authPayload,
+          learningLimits: {
+            guestTranscripts: GUEST_TRANSCRIPT_LIMIT,
+            googleTranscripts: GOOGLE_TRANSCRIPT_LIMIT,
+            guestBookmarks: GUEST_BOOKMARK_LIMIT,
+            googleBookmarks: GOOGLE_BOOKMARK_LIMIT,
+            guestRetentionDays: GUEST_TRANSCRIPT_RETENTION_DAYS,
+          },
           apiKeyConfigured: Boolean(env.GEMINI_API_KEY),
           model: env.GEMINI_TRANSLATE_MODEL || 'gemini-4-live-translate',
           modularBackendReady: Boolean(env.GEMINI_API_KEY),
@@ -1605,6 +1647,182 @@ export default {
         if (!resolvedAuth?.user) return json({ sessions: [] }, 200, origin, env);
         const res = await env.DB.prepare('SELECT * FROM saved_work_sessions WHERE user_id = ? ORDER BY updated_at_ms DESC LIMIT 50').bind(resolvedAuth.user.id).all();
         return json({ sessions: (res?.results || []).map(formatWorkSession) }, 200, origin, env);
+      }
+
+      // ===== v2.6 Transcript History, Bookmarks & Honest SRT Export (GET, D1 Parity) =====
+      const purgeExpiredEdge = async (uid, nowMs) => {
+        await env.DB.batch([
+          env.DB.prepare(
+            `DELETE FROM bookmarks WHERE user_id = ? AND transcript_id IN (SELECT id FROM transcript_records WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?)`
+          ).bind(uid, uid, nowMs),
+          env.DB.prepare(
+            `DELETE FROM transcript_segments WHERE user_id = ? AND transcript_id IN (SELECT id FROM transcript_records WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?)`
+          ).bind(uid, uid, nowMs),
+          env.DB.prepare(
+            'DELETE FROM transcript_records WHERE user_id = ? AND expires_at_ms IS NOT NULL AND expires_at_ms <= ?'
+          ).bind(uid, nowMs),
+        ]);
+      };
+
+      if (request.method === 'GET' && pathname === '/api/transcripts') {
+        const query = parseHistoryQuery(url.searchParams);
+        if (!resolvedAuth?.user) {
+          return json({
+            transcripts: [],
+            total: 0,
+            limit: query.limit,
+            offset: query.offset,
+            hasMore: false,
+            limits: { maxTranscripts: GUEST_TRANSCRIPT_LIMIT, retentionDays: GUEST_TRANSCRIPT_RETENTION_DAYS },
+          }, 200, origin, env);
+        }
+        const now = Date.now();
+        await purgeExpiredEdge(resolvedAuth.user.id, now);
+        const clauses = ['user_id = ?', '(expires_at_ms IS NULL OR expires_at_ms > ?)'];
+        const params = [resolvedAuth.user.id, now];
+        if (query.sourceLang && query.sourceLang !== 'all') {
+          clauses.push('source_language = ?');
+          params.push(query.sourceLang);
+        }
+        if (query.targetLang && query.targetLang !== 'all') {
+          clauses.push('target_language = ?');
+          params.push(query.targetLang);
+        }
+        if (query.q) {
+          const pat = `%${escapeLikePattern(query.q)}%`;
+          clauses.push("(title LIKE ? ESCAPE '\\' OR source_transcript LIKE ? ESCAPE '\\' OR translated_transcript LIKE ? ESCAPE '\\')");
+          params.push(pat, pat, pat);
+        }
+        const whereSql = clauses.join(' AND ');
+        const orderSql = query.sort === 'oldest' ? 'ASC' : 'DESC';
+        const cntRow = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM transcript_records WHERE ${whereSql}`).bind(...params).first();
+        const total = Number(cntRow?.cnt || 0);
+        const listRes = await env.DB.prepare(
+          `SELECT id, user_id, work_session_id, title, video_id, source_url, source_language, target_language,
+                  translation_mode, source_transcript, translated_transcript, segment_count, timing_verified,
+                  duration_ms, created_at_ms, updated_at_ms, expires_at_ms
+             FROM transcript_records
+            WHERE ${whereSql}
+            ORDER BY created_at_ms ${orderSql}, id ${orderSql}
+            LIMIT ? OFFSET ?`
+        ).bind(...params, query.limit, query.offset).all();
+        const rows = listRes?.results || [];
+        const role = resolvedAuth.user.role === 'google' ? 'google' : 'guest';
+        return json({
+          transcripts: rows.map(formatTranscriptSummary),
+          total,
+          limit: query.limit,
+          offset: query.offset,
+          hasMore: query.offset + rows.length < total,
+          limits: {
+            maxTranscripts: transcriptLimitForRole(role),
+            retentionDays: role === 'google' ? null : GUEST_TRANSCRIPT_RETENTION_DAYS,
+          },
+        }, 200, origin, env);
+      }
+
+      const trEdgeSrtMatch = pathname.match(/^\/api\/transcripts\/([A-Za-z0-9_-]{3,80})\/srt$/);
+      if (trEdgeSrtMatch && request.method === 'GET') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const now = Date.now();
+        const tRow = await env.DB.prepare(
+          'SELECT * FROM transcript_records WHERE id = ? AND user_id = ? AND (expires_at_ms IS NULL OR expires_at_ms > ?)'
+        ).bind(trEdgeSrtMatch[1], resolvedAuth.user.id, now).first();
+        if (!tRow) return json({ error: 'Transcript not found.' }, 404, origin, env);
+        const segRes = await env.DB.prepare(
+          'SELECT * FROM transcript_segments WHERE transcript_id = ? AND user_id = ? ORDER BY seq ASC'
+        ).bind(trEdgeSrtMatch[1], resolvedAuth.user.id).all();
+        const langParam = (url.searchParams.get('lang') || 'target').toLowerCase();
+        const srtOut = generateSrtFromTranscript({
+          transcript: formatTranscriptDetailRecord(tRow),
+          segments: (segRes?.results || []).map(formatTranscriptSegment),
+          lang: langParam,
+        });
+        if (!srtOut.ok) {
+          return json({ code: srtOut.code, error: srtOut.error }, srtOut.status, origin, env);
+        }
+        return new Response(srtOut.srt, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/x-subrip; charset=utf-8',
+            'Content-Disposition': srtOut.contentDisposition,
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            ...corsHeaders(origin, env),
+          },
+        });
+      }
+
+      const trEdgeMatch = pathname.match(/^\/api\/transcripts\/([A-Za-z0-9_-]{3,80})$/);
+      if (trEdgeMatch && request.method === 'GET') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const now = Date.now();
+        const tRow = await env.DB.prepare(
+          'SELECT * FROM transcript_records WHERE id = ? AND user_id = ? AND (expires_at_ms IS NULL OR expires_at_ms > ?)'
+        ).bind(trEdgeMatch[1], resolvedAuth.user.id, now).first();
+        if (!tRow) return json({ error: 'Transcript not found.' }, 404, origin, env);
+        const segRes = await env.DB.prepare(
+          'SELECT * FROM transcript_segments WHERE transcript_id = ? AND user_id = ? ORDER BY seq ASC'
+        ).bind(trEdgeMatch[1], resolvedAuth.user.id).all();
+        const bmRes = await env.DB.prepare(
+          `SELECT b.*, t.title AS transcript_title
+             FROM bookmarks b JOIN transcript_records t ON t.id = b.transcript_id
+            WHERE b.transcript_id = ? AND b.user_id = ?
+            ORDER BY b.created_at_ms DESC`
+        ).bind(trEdgeMatch[1], resolvedAuth.user.id).all();
+        return json({
+          transcript: formatTranscriptDetailRecord(tRow),
+          segments: (segRes?.results || []).map(formatTranscriptSegment),
+          bookmarks: (bmRes?.results || []).map(formatBookmark),
+        }, 200, origin, env);
+      }
+
+      if (request.method === 'GET' && pathname === '/api/bookmarks') {
+        const query = parseBookmarkQuery(url.searchParams);
+        if (!resolvedAuth?.user) {
+          return json({
+            bookmarks: [],
+            total: 0,
+            limit: query.limit,
+            offset: query.offset,
+            hasMore: false,
+            limits: { maxBookmarks: GUEST_BOOKMARK_LIMIT },
+          }, 200, origin, env);
+        }
+        const now = Date.now();
+        await purgeExpiredEdge(resolvedAuth.user.id, now);
+        const clauses = ['b.user_id = ?', '(t.expires_at_ms IS NULL OR t.expires_at_ms > ?)'];
+        const params = [resolvedAuth.user.id, now];
+        if (query.transcriptId) {
+          clauses.push('b.transcript_id = ?');
+          params.push(query.transcriptId);
+        }
+        if (query.q) {
+          const pat = `%${escapeLikePattern(query.q)}%`;
+          clauses.push("(b.title LIKE ? ESCAPE '\\' OR COALESCE(b.excerpt_text,'') LIKE ? ESCAPE '\\' OR t.title LIKE ? ESCAPE '\\')");
+          params.push(pat, pat, pat);
+        }
+        const whereSql = clauses.join(' AND ');
+        const cntRow = await env.DB.prepare(
+          `SELECT COUNT(*) AS cnt FROM bookmarks b JOIN transcript_records t ON t.id = b.transcript_id WHERE ${whereSql}`
+        ).bind(...params).first();
+        const total = Number(cntRow?.cnt || 0);
+        const listRes = await env.DB.prepare(
+          `SELECT b.*, t.title AS transcript_title
+             FROM bookmarks b JOIN transcript_records t ON t.id = b.transcript_id
+            WHERE ${whereSql}
+            ORDER BY b.created_at_ms DESC, b.id DESC
+            LIMIT ? OFFSET ?`
+        ).bind(...params, query.limit, query.offset).all();
+        const rows = listRes?.results || [];
+        return json({
+          bookmarks: rows.map(formatBookmark),
+          total,
+          limit: query.limit,
+          offset: query.offset,
+          hasMore: query.offset + rows.length < total,
+          limits: { maxBookmarks: bookmarkLimitForRole(resolvedAuth.user.role) },
+        }, 200, origin, env);
       }
 
       if (request.method === 'GET' && pathname === '/api/demo/catalog') {
@@ -1693,12 +1911,17 @@ export default {
                updated_at_ms = excluded.updated_at_ms`
           ).bind(anonKey, dateUtc, usage.sessions_started || 0, usage.total_audio_seconds || 0, usage.modular_chunks || 0, usage.tts_previews || 0, now).run();
         }
-        await env.DB.prepare('DELETE FROM user_daily_usage WHERE user_id = ?').bind(uid).run();
-        await env.DB.prepare('DELETE FROM quota_idempotency WHERE user_id = ?').bind(uid).run();
-        await env.DB.prepare('DELETE FROM account_links WHERE google_user_id = ?').bind(uid).run();
-        await env.DB.prepare('DELETE FROM saved_work_sessions WHERE user_id = ?').bind(uid).run();
-        await env.DB.prepare('DELETE FROM auth_sessions WHERE user_id = ?').bind(uid).run();
-        await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(uid).run();
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM bookmarks WHERE user_id = ?').bind(uid),
+          env.DB.prepare('DELETE FROM transcript_segments WHERE user_id = ?').bind(uid),
+          env.DB.prepare('DELETE FROM transcript_records WHERE user_id = ?').bind(uid),
+          env.DB.prepare('DELETE FROM user_daily_usage WHERE user_id = ?').bind(uid),
+          env.DB.prepare('DELETE FROM quota_idempotency WHERE user_id = ?').bind(uid),
+          env.DB.prepare('DELETE FROM account_links WHERE google_user_id = ?').bind(uid),
+          env.DB.prepare('DELETE FROM saved_work_sessions WHERE user_id = ?').bind(uid),
+          env.DB.prepare('DELETE FROM auth_sessions WHERE user_id = ?').bind(uid),
+          env.DB.prepare('DELETE FROM users WHERE id = ?').bind(uid),
+        ]);
         const clearHdr = serializeSessionCookie('', { isHttps, crossSite: cookieMode.crossSite, clear: true });
         return json({ ok: true, deleted: true }, 200, origin, env, { 'Set-Cookie': clearHdr });
       }
@@ -1745,6 +1968,185 @@ export default {
         if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
         const del = await env.DB.prepare('DELETE FROM saved_work_sessions WHERE id = ? AND user_id = ?').bind(wsEdgeMatch[1], resolvedAuth.user.id).run();
         if (Number(del?.meta?.changes || 0) === 0) return json({ error: 'Work session not found.' }, 404, origin, env);
+        return json({ ok: true, deleted: true }, 200, origin, env);
+      }
+
+      // ===== v2.6 Transcript History & Bookmarks Mutations (D1 Parity) =====
+      if (request.method === 'POST' && pathname === '/api/transcripts') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const rate = await bumpIpRate(env, ipHash, 'learning_write', 120);
+        if (!rate.ok) return json({ code: 'RATE_LIMITED', error: 'Too many save requests this hour.' }, 429, origin, env);
+        const body = await readJson(request, MAX_TRANSCRIPT_BODY_BYTES);
+        const check = validateTranscriptInput(body);
+        if (!check.ok) return json({ error: check.error }, 400, origin, env);
+
+        const now = Date.now();
+        const uid = resolvedAuth.user.id;
+        const role = resolvedAuth.user.role === 'google' ? 'google' : 'guest';
+        await purgeExpiredEdge(uid, now);
+        const maxRecs = transcriptLimitForRole(role);
+        const cntRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM transcript_records WHERE user_id = ?').bind(uid).first();
+        if (Number(cntRow?.cnt || 0) >= maxRecs) {
+          return json({ code: 'TRANSCRIPT_LIMIT', error: `Saved transcript limit (${maxRecs}) reached for your ${role === 'google' ? 'Google' : 'Guest'} tier.` }, 429, origin, env);
+        }
+
+        const v = check.value;
+        const id = `tr_${randomBase64Url(12)}`;
+        const expiresAtMs = role === 'google' ? null : now + GUEST_TRANSCRIPT_RETENTION_MS;
+        const segRowsToInsert = v.segments.map((seg) => ({ ...seg, id: `sg_${randomBase64Url(12)}` }));
+
+        await env.DB.prepare(
+          `INSERT INTO transcript_records (
+             id, user_id, work_session_id, title, video_id, source_url, source_language, target_language,
+             translation_mode, source_transcript, translated_transcript, segment_count, timing_verified,
+             duration_ms, created_at_ms, updated_at_ms, expires_at_ms
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(
+          id, uid, v.workSessionId, v.title, v.videoId, v.sourceUrl, v.sourceLanguage, v.targetLanguage,
+          v.translationMode, v.sourceTranscript, v.translatedTranscript, v.segmentCount, v.timingVerified ? 1 : 0,
+          v.durationMs, now, now, expiresAtMs
+        ).run();
+
+        try {
+          for (let i = 0; i < segRowsToInsert.length; i += 50) {
+            const slice = segRowsToInsert.slice(i, i + 50);
+            await env.DB.batch(
+              slice.map((seg) =>
+                env.DB.prepare(
+                  `INSERT INTO transcript_segments (id, transcript_id, user_id, seq, start_ms, end_ms, source_text, translated_text, timing_verified)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                ).bind(seg.id, id, uid, seg.seq, seg.startMs, seg.endMs, seg.sourceText, seg.translatedText, seg.timingVerified ? 1 : 0)
+              )
+            );
+          }
+        } catch (segErr) {
+          await env.DB.batch([
+            env.DB.prepare('DELETE FROM transcript_segments WHERE transcript_id = ? AND user_id = ?').bind(id, uid),
+            env.DB.prepare('DELETE FROM transcript_records WHERE id = ? AND user_id = ?').bind(id, uid),
+          ]).catch(() => {});
+          throw segErr;
+        }
+
+        const savedRow = await env.DB.prepare('SELECT * FROM transcript_records WHERE id = ? AND user_id = ?').bind(id, uid).first();
+        const segOut = await env.DB.prepare('SELECT * FROM transcript_segments WHERE transcript_id = ? AND user_id = ? ORDER BY seq ASC').bind(id, uid).all();
+        return json({
+          transcript: formatTranscriptDetailRecord(savedRow),
+          segments: (segOut?.results || []).map(formatTranscriptSegment),
+        }, 201, origin, env);
+      }
+
+      if (request.method === 'DELETE' && pathname === '/api/transcripts') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const body = await readJson(request);
+        if (body.confirm !== 'DELETE_ALL_HISTORY') {
+          return json({ error: 'Confirmation required: send {"confirm":"DELETE_ALL_HISTORY"}.' }, 400, origin, env);
+        }
+        const uid = resolvedAuth.user.id;
+        const [bmDel, , trDel] = await env.DB.batch([
+          env.DB.prepare('DELETE FROM bookmarks WHERE user_id = ?').bind(uid),
+          env.DB.prepare('DELETE FROM transcript_segments WHERE user_id = ?').bind(uid),
+          env.DB.prepare('DELETE FROM transcript_records WHERE user_id = ?').bind(uid),
+        ]);
+        return json({
+          ok: true,
+          deletedTranscripts: Number(trDel?.meta?.changes || 0),
+          deletedBookmarks: Number(bmDel?.meta?.changes || 0),
+        }, 200, origin, env);
+      }
+
+      if (trEdgeMatch && request.method === 'DELETE') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const uid = resolvedAuth.user.id;
+        const tid = trEdgeMatch[1];
+        const exists = await env.DB.prepare('SELECT id FROM transcript_records WHERE id = ? AND user_id = ?').bind(tid, uid).first();
+        if (!exists) return json({ error: 'Transcript not found.' }, 404, origin, env);
+        const [bmDel] = await env.DB.batch([
+          env.DB.prepare('DELETE FROM bookmarks WHERE transcript_id = ? AND user_id = ?').bind(tid, uid),
+          env.DB.prepare('DELETE FROM transcript_segments WHERE transcript_id = ? AND user_id = ?').bind(tid, uid),
+          env.DB.prepare('DELETE FROM transcript_records WHERE id = ? AND user_id = ?').bind(tid, uid),
+        ]);
+        return json({ ok: true, deleted: true, deletedBookmarks: Number(bmDel?.meta?.changes || 0) }, 200, origin, env);
+      }
+
+      if (request.method === 'POST' && pathname === '/api/bookmarks') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const rate = await bumpIpRate(env, ipHash, 'learning_write', 120);
+        if (!rate.ok) return json({ code: 'RATE_LIMITED', error: 'Too many bookmark requests this hour.' }, 429, origin, env);
+        const body = await readJson(request);
+        const check = validateBookmarkInput(body, { partial: false });
+        if (!check.ok) return json({ error: check.error }, 400, origin, env);
+
+        const uid = resolvedAuth.user.id;
+        const role = resolvedAuth.user.role === 'google' ? 'google' : 'guest';
+        const now = Date.now();
+        const v = check.value;
+        const parent = await env.DB.prepare(
+          'SELECT id, title, work_session_id FROM transcript_records WHERE id = ? AND user_id = ? AND (expires_at_ms IS NULL OR expires_at_ms > ?)'
+        ).bind(v.transcriptId, uid, now).first();
+        if (!parent) return json({ code: 'TRANSCRIPT_NOT_FOUND', error: 'Referenced transcript not found.' }, 404, origin, env);
+
+        let resolvedTimestampMs = v.timestampMs;
+        let resolvedExcerpt = v.excerptText;
+        if (v.segmentId) {
+          const seg = await env.DB.prepare(
+            'SELECT id, start_ms, source_text, translated_text, timing_verified FROM transcript_segments WHERE id = ? AND transcript_id = ? AND user_id = ?'
+          ).bind(v.segmentId, v.transcriptId, uid).first();
+          if (!seg) return json({ code: 'INVALID_SEGMENT', error: 'Referenced transcript segment not found.' }, 400, origin, env);
+          if (resolvedTimestampMs === null && Number(seg.timing_verified) === 1 && seg.start_ms !== null) {
+            resolvedTimestampMs = Number(seg.start_ms);
+          }
+          if (!resolvedExcerpt) {
+            resolvedExcerpt = String(seg.translated_text || seg.source_text || '').slice(0, 800) || null;
+          }
+        }
+
+        const maxBm = bookmarkLimitForRole(role);
+        const cntRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM bookmarks WHERE user_id = ?').bind(uid).first();
+        if (Number(cntRow?.cnt || 0) >= maxBm) {
+          return json({ code: 'BOOKMARK_LIMIT', error: `Bookmark limit (${maxBm}) reached for your ${role === 'google' ? 'Google' : 'Guest'} tier.` }, 429, origin, env);
+        }
+
+        const id = `bm_${randomBase64Url(12)}`;
+        await env.DB.prepare(
+          `INSERT INTO bookmarks (id, user_id, transcript_id, segment_id, work_session_id, bookmark_kind, title, excerpt_text, timestamp_ms, created_at_ms, updated_at_ms)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, uid, v.transcriptId, v.segmentId, v.workSessionId || parent.work_session_id || null, v.bookmarkKind, v.title, resolvedExcerpt, resolvedTimestampMs, now, now).run();
+        const saved = await env.DB.prepare(
+          'SELECT b.*, t.title AS transcript_title FROM bookmarks b JOIN transcript_records t ON t.id = b.transcript_id WHERE b.id = ? AND b.user_id = ?'
+        ).bind(id, uid).first();
+        return json({ bookmark: formatBookmark(saved) }, 201, origin, env);
+      }
+
+      const bmEdgeMatch = pathname.match(/^\/api\/bookmarks\/([A-Za-z0-9_-]{3,80})$/);
+      if (bmEdgeMatch && request.method === 'PATCH') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const body = await readJson(request);
+        const check = validateBookmarkInput(body, { partial: true });
+        if (!check.ok) return json({ error: check.error }, 400, origin, env);
+        const uid = resolvedAuth.user.id;
+        const ex = await env.DB.prepare('SELECT * FROM bookmarks WHERE id = ? AND user_id = ?').bind(bmEdgeMatch[1], uid).first();
+        if (!ex) return json({ error: 'Bookmark not found.' }, 404, origin, env);
+        const v = check.value;
+        await env.DB.prepare(
+          'UPDATE bookmarks SET title = ?, excerpt_text = ?, timestamp_ms = ?, updated_at_ms = ? WHERE id = ? AND user_id = ?'
+        ).bind(
+          v.title !== undefined ? v.title : ex.title,
+          v.excerptText !== undefined ? v.excerptText : ex.excerpt_text,
+          v.timestampMs !== undefined ? v.timestampMs : ex.timestamp_ms,
+          Date.now(),
+          bmEdgeMatch[1],
+          uid
+        ).run();
+        const upd = await env.DB.prepare(
+          'SELECT b.*, t.title AS transcript_title FROM bookmarks b JOIN transcript_records t ON t.id = b.transcript_id WHERE b.id = ? AND b.user_id = ?'
+        ).bind(bmEdgeMatch[1], uid).first();
+        return json({ bookmark: formatBookmark(upd) }, 200, origin, env);
+      }
+
+      if (bmEdgeMatch && request.method === 'DELETE') {
+        if (!resolvedAuth?.user) return json({ error: 'Active session required.' }, 401, origin, env);
+        const del = await env.DB.prepare('DELETE FROM bookmarks WHERE id = ? AND user_id = ?').bind(bmEdgeMatch[1], resolvedAuth.user.id).run();
+        if (Number(del?.meta?.changes || 0) === 0) return json({ error: 'Bookmark not found.' }, 404, origin, env);
         return json({ ok: true, deleted: true }, 200, origin, env);
       }
 

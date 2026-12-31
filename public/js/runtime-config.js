@@ -31,9 +31,12 @@
       if (rawHref.startsWith('#') || /^https?:\/\//i.test(rawHref) || rawHref.startsWith('intent://')) return;
       try {
         const u = new URL(a.href, window.location.origin);
-        if (u.origin === window.location.origin && u.pathname === '/dars-room') {
+        if (
+          u.origin === window.location.origin &&
+          ['/dars-room', '/privacy', '/tutorials', '/help'].includes(u.pathname)
+        ) {
           ev.preventDefault();
-          window.location.href = `/dars-room.html${u.search}${u.hash}`;
+          window.location.href = `${u.pathname}.html${u.search}${u.hash}`;
         }
       } catch {}
     });

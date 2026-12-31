@@ -84,7 +84,7 @@ async function main() {
       assert.equal(bRes.headers.get('access-control-allow-origin'), STAGING_ORIGIN);
       assert.equal(bRes.headers.get('access-control-allow-credentials'), 'true');
       const b = await bRes.json();
-      assert.equal(b.version, '2.5.0-cloud');
+      assert.match(b.version, /^2\.(5|6)\.0-cloud$/);
       assert.equal(b.maleOnly, true);
       assert.equal(b.auth.googleAuthConfigured, false);
       assert.ok(b.csrfToken && b.csrfToken.length >= 20);

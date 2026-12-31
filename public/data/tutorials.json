@@ -1,0 +1,183 @@
+{
+  "version": "2.6.0",
+  "updatedAt": "2026-12-31",
+  "note": "Extensible DarsVoice tutorial catalogue. Official YouTube tutorial videos will be embedded here once recorded and approved; entries currently show honest pending-publication notices alongside full written walkthroughs. Zero placeholder or fabricated video IDs are stored.",
+  "categories": [
+    { "id": "all", "label": "All Tutorials" },
+    { "id": "getting-started", "label": "Getting Started" },
+    { "id": "studio", "label": "Live Translation Studio" },
+    { "id": "languages", "label": "Bangla & English Modes" },
+    { "id": "history-srt", "label": "History, Bookmarks & SRT" },
+    { "id": "accounts", "label": "Accounts & Privacy" }
+  ],
+  "tutorials": [
+    {
+      "id": "tut-first-lecture",
+      "order": 1,
+      "category": "getting-started",
+      "level": "beginner",
+      "durationLabel": "Guide · 2 min read",
+      "status": "coming_soon",
+      "youtubeVideoId": null,
+      "title": "Your First Arabic Lecture Translation",
+      "description": "Learn how to paste a valid YouTube lecture link from Al-Masjid al-Haram or Al-Masjid an-Nabawi, pick English or Bangla male narration, and hear calm translated speech.",
+      "studioLink": "/dars-room",
+      "studioCtaLabel": "Open Dars Room",
+      "relatedHelpId": "help-getting-started",
+      "tags": ["youtube", "haramain", "beginner", "start", "arabic"],
+      "steps": [
+        "Open Dars Room and paste any valid YouTube watch, live, youtu.be, embed, shorts, or mobile lecture URL into the top link bar.",
+        "Click Load Lecture. Channel URLs like @twjehdm or @wmngovksa open direct official channel links so you can choose an active stream or recording.",
+        "Choose your target language (English or বাংলা) and keep Original Arabic around 5% while Translated Voice stays at 100%.",
+        "On desktop Chrome or Edge, click 1. Open Playing Companion Tab, press Translate Lecture, and check \"Also share tab audio\" in the browser prompt.",
+        "On Android phones, tap Open & Translate in App so the lecture opens inside the free DarsVoice Android companion on one screen."
+      ]
+    },
+    {
+      "id": "tut-live-demo",
+      "order": 2,
+      "category": "getting-started",
+      "level": "beginner",
+      "durationLabel": "Guide · 2 min read",
+      "status": "coming_soon",
+      "youtubeVideoId": null,
+      "title": "Test Male Voices Without a YouTube Video",
+      "description": "Try prerecorded classical Arabic, English, and Bangladeshi Bengali samples side by side, or run a real live sample translation inside Dars Room.",
+      "studioLink": "/dars-room?tab=demo",
+      "studioCtaLabel": "Open Live Tests & Demo",
+      "relatedHelpId": "help-language-selection",
+      "tags": ["demo", "sample", "voice", "test", "male"],
+      "steps": [
+        "Switch to the Live Tests & Demo tab inside Dars Room.",
+        "Compare Original Classical Arabic, English Male, and বাংলা পুরুষ tracks using the A/B switcher and prerecorded narrator selector.",
+        "Click Test Direct Live AI or Test Studio Male TTS to stream the genuine 43.8-second Arabic sample through live translation when API quota is available.",
+        "Open the Male Voices tab to audition license-audited male-only open-weight voices with calm, documentary, warm, or serious styles."
+      ]
+    },
+    {
+      "id": "tut-companion-audio",
+      "order": 3,
+      "category": "studio",
+      "level": "beginner",
+      "durationLabel": "Guide · 3 min read",
+      "status": "coming_soon",
+      "youtubeVideoId": null,
+      "title": "Echo-Free Audio Routing & Auto-Ducking",
+      "description": "Set up desktop tab capture correctly so the translator never re-hears its own voice, and dial in smooth original-to-narrator volume balance.",
+      "studioLink": "/dars-room",
+      "studioCtaLabel": "Go to Lecture Stage",
+      "relatedHelpId": "help-audio-troubleshooting",
+      "tags": ["audio", "echo", "companion", "ducking", "chrome", "edge"],
+      "steps": [
+        "Use the Companion Tab flow on desktop Chrome or Edge so DarsVoice captures only the lecture tab's audio stream.",
+        "Keep YouTube volume at 100% inside the companion tab; lower Original Arabic inside Dars Room (recommended default: 5%) so only the translated voice stands out.",
+        "Leave \"Softly lower original Arabic while narrator speaks\" enabled for automatic ducking.",
+        "If no translated sound plays, open Diagnostics in the top bar and confirm AudioContext reads \"running\", Input Peak RMS is above 0.004, and Dest Output RMS moves during playback."
+      ]
+    },
+    {
+      "id": "tut-mode-a-vs-b",
+      "order": 4,
+      "category": "languages",
+      "level": "intermediate",
+      "durationLabel": "Guide · 4 min read",
+      "status": "coming_soon",
+      "youtubeVideoId": null,
+      "title": "Direct Live AI vs Studio Male TTS (Mode A vs Mode B)",
+      "description": "Understand when to pick low-latency Gemini 4 Live Translate versus knowledge-grounded Studio Male TTS with verified chunk timestamps and the Theological Safety Gate.",
+      "studioLink": "/dars-room?tab=voices",
+      "studioCtaLabel": "Explore Male Voices",
+      "relatedHelpId": "help-translation-workflow",
+      "tags": ["mode a", "mode b", "gemini", "tts", "safety gate", "kb"],
+      "steps": [
+        "Inside Dars Room's Translation Engine expander, choose Direct Live AI for the fastest live Arabic-to-English or live Bengali baseline.",
+        "Choose Studio Male TTS (Mode B) when you want Stage 2 Islamic Knowledge Base grounding, the 14-term Theological Safety Gate, selectable male voices, and measured segment timings for SRT export.",
+        "For Bangla ↔ English lectures, set Spoken Source to Bangla or English (or Auto-Detect) before pressing Translate Lecture.",
+        "Remember that live modular Bengali remains cautious around short fragments; always verify critical religious rulings with primary texts and qualified scholars."
+      ]
+    },
+    {
+      "id": "tut-kb-grounding",
+      "order": 5,
+      "category": "languages",
+      "level": "intermediate",
+      "durationLabel": "Guide · 3 min read",
+      "status": "coming_soon",
+      "youtubeVideoId": null,
+      "title": "Grounding Classical Books & Monitoring Safety Flags",
+      "description": "Prioritize specific texts such as Kitab al-Tawheed or Al-Aqidah al-Wasitiyyah in Studio Settings and inspect held segments under Scholarly Reference.",
+      "studioLink": "/dars-room?tab=reference",
+      "studioCtaLabel": "Open Scholarly Reference",
+      "relatedHelpId": "help-quality-limitations",
+      "tags": ["knowledge base", "book", "aqidah", "tawheed", "safety", "hadith"],
+      "steps": [
+        "Open Settings in the top bar of Dars Room and pick a Lecture Source Book if you know which classical text the scholar is teaching.",
+        "During Studio Male TTS translation, open Scholarly Reference to view matched books, scholars, and Arabic–English–Bengali glossary hits.",
+        "When the Safety Gate flags a critical doctrinal reversal (for example misrendering الوجوب or العبادة), that segment is held back from speech rather than published silently."
+      ]
+    },
+    {
+      "id": "tut-history-bookmarks",
+      "order": 6,
+      "category": "history-srt",
+      "level": "beginner",
+      "durationLabel": "Guide · 3 min read",
+      "status": "coming_soon",
+      "youtubeVideoId": null,
+      "title": "Saving Transcript History & Creating Bookmarks",
+      "description": "Keep separated original and translated lecture text, filter and search past sessions, and pin transcripts, segments, timestamps, or highlighted passages.",
+      "studioLink": "/dars-room?tab=history",
+      "studioCtaLabel": "Open Transcript History",
+      "relatedHelpId": "help-history-bookmarks",
+      "tags": ["history", "transcript", "bookmark", "search", "passage"],
+      "steps": [
+        "After translating a lecture or test sample, open Scholarly Reference and click Save to History (text and timing metadata only; zero raw audio is stored).",
+        "Open the History tab to search by keyword, filter by source or target language, sort oldest/newest, and page through saved records.",
+        "Inside any opened transcript, click Bookmark Transcript, select text and click Bookmark Passage, or click Bookmark Seg / Pin Timestamp on an individual segment.",
+        "Open the Bookmarks tab anytime to search, rename, delete, or click Jump to Segment to return straight to that line inside History."
+      ]
+    },
+    {
+      "id": "tut-srt-export",
+      "order": 7,
+      "category": "history-srt",
+      "level": "intermediate",
+      "durationLabel": "Guide · 3 min read",
+      "status": "coming_soon",
+      "youtubeVideoId": null,
+      "title": "Exporting Honest UTF-8 Bangla & English SRT Subtitles",
+      "description": "See why Studio Male TTS sessions produce SRT-ready measured audio timings while untimed Direct Live transcripts transparently disable subtitle export.",
+      "studioLink": "/dars-room?tab=history",
+      "studioCtaLabel": "Open History & SRT",
+      "relatedHelpId": "help-srt-export",
+      "tags": ["srt", "subtitles", "utf-8", "bangla", "english", "timestamps"],
+      "steps": [
+        "Record your session using Studio Male TTS (Mode B) so each chunk captures real [startMs, endMs] audio sample boundaries.",
+        "Click Save to History under Scholarly Reference; look for the green \"SRT Ready\" badge on the saved record.",
+        "Open the transcript in History and click Export EN .srt, Export BN .srt, or Export Source .srt to download a UTF-8 SubRip file with sequential numbering and non-overlapping HH:MM:SS,mmm timestamps.",
+        "If a record reads \"Untimed\" (typical for Mode A Direct Live streams), DarsVoice disables SRT export honestly rather than inventing fake timestamps."
+      ]
+    },
+    {
+      "id": "tut-accounts-privacy",
+      "order": 8,
+      "category": "accounts",
+      "level": "advanced",
+      "durationLabel": "Guide · 3 min read",
+      "status": "coming_soon",
+      "youtubeVideoId": null,
+      "title": "Guest Mode, Google Sign-In & Deleting Your Data",
+      "description": "Learn how anonymous guest sessions work with 30-day retention, what migrates on Google upgrade, and how to permanently delete history or your entire account.",
+      "studioLink": "/privacy",
+      "studioCtaLabel": "Read Privacy Policy",
+      "relatedHelpId": "help-privacy-deletion",
+      "tags": ["guest", "google", "oauth", "privacy", "delete", "retention", "quota"],
+      "steps": [
+        "Start listening immediately in Guest Mode — DarsVoice provisions an anonymous server-managed HttpOnly session cookie with zero sign-up required.",
+        "Guest accounts store up to 25 transcripts (30-day retention) and 100 bookmarks; signed-in Google accounts (when enabled on the server) store up to 200 transcripts and 500 bookmarks with no expiry.",
+        "Delete individual transcripts (automatically removing linked bookmarks), click Delete All History inside History, or delete a signed-in Google account from the Account dialog.",
+        "Review Privacy Policy for the clear separation between stored DarsVoice history and transient Gemini Free-Tier API processing."
+      ]
+    }
+  ]
+}

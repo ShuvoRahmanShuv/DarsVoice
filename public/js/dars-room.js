@@ -136,7 +136,30 @@ const ui = {
     demo: $('panel-demo'),
     voices: $('panel-voices'),
     reference: $('panel-reference'),
+    history: $('panel-history'),
+    bookmarks: $('panel-bookmarks'),
   },
+  // v2.6 Learning Experience UI
+  liveTimingBadge: $('live-timing-badge'),
+  saveTranscriptBtn: $('save-transcript-btn'),
+  historyStoragePill: $('history-storage-pill'),
+  historyRefreshBtn: $('history-refresh-btn'),
+  historyDeleteAllBtn: $('history-delete-all-btn'),
+  historySearchInput: $('history-search-input'),
+  historySourceFilter: $('history-source-filter'),
+  historyTargetFilter: $('history-target-filter'),
+  historySortSelect: $('history-sort-select'),
+  historyStatusLine: $('history-status-line'),
+  historyList: $('history-list'),
+  historyPrevBtn: $('history-prev-btn'),
+  historyNextBtn: $('history-next-btn'),
+  historyPageInfo: $('history-page-info'),
+  historyDetailPane: $('history-detail-pane'),
+  bookmarksCountPill: $('bookmarks-count-pill'),
+  bookmarksRefreshBtn: $('bookmarks-refresh-btn'),
+  bookmarksSearchInput: $('bookmarks-search-input'),
+  bookmarksStatusLine: $('bookmarks-status-line'),
+  bookmarksList: $('bookmarks-list'),
   miniStatusDot: $('mini-status-dot'),
   miniStatusTitle: $('mini-status-title'),
   miniStatusSub: $('mini-status-sub'),
@@ -286,6 +309,21 @@ const state = {
   inspectTimer: null,
   auth: { authenticated: false, mode: 'guest', googleAuthConfigured: false, user: null },
   savedWorkSessions: [],
+  // v2.6 Learning Experience state
+  liveSegments: [],
+  liveSourceBuffer: [],
+  liveTranslatedBuffer: [],
+  historyItems: [],
+  historyTotal: 0,
+  historyOffset: 0,
+  historyLimit: 10,
+  selectedTranscriptDetail: null,
+  highlightSegmentId: null,
+  bookmarksItems: [],
+  bookmarksTotal: 0,
+  historySearchTimer: null,
+  bookmarksSearchTimer: null,
+  switchStudioTabFn: null,
 };
 
 const playerChannel = new BroadcastChannel('darsvoice-player');
@@ -699,8 +737,566 @@ async function ensureGuestAndAccount() {
     } else {
       renderAccountUi(me.auth, me.quota);
     }
-    await refreshSavedWorkSessions();
+    await Promise.all([
+      refreshSavedWorkSessions(),
+      refreshHistory({ keepDetail: false }),
+      refreshBookmarks(),
+    ]);
   } catch {}
+}
+
+/* ==========================================================================
+   v2.6 Learning Experience: Live Segments, History, Bookmarks & Honest SRT
+   (Strictly createElement + textContent — zero innerHTML on user text!)
+   ========================================================================== */
+function formatMsClock(ms) {
+  const totalSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+    : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function updateLiveTranscriptBadge() {
+  const hasSegs = state.liveSegments.length > 0;
+  const hasText = hasSegs || state.liveSourceBuffer.length > 0 || state.liveTranslatedBuffer.length > 0;
+  if (ui.saveTranscriptBtn) ui.saveTranscriptBtn.disabled = !hasText;
+  if (!ui.liveTimingBadge) return;
+  if (!hasText) {
+    ui.liveTimingBadge.dataset.verified = 'false';
+    ui.liveTimingBadge.textContent = 'No live segments yet';
+    return;
+  }
+  const allTimed = hasSegs && state.liveSegments.every((s) => s.timingVerified);
+  ui.liveTimingBadge.dataset.verified = allTimed ? 'true' : 'false';
+  ui.liveTimingBadge.textContent = allTimed
+    ? `${state.liveSegments.length} timed segments (SRT ready)`
+    : `${state.liveSegments.length} untimed segment${state.liveSegments.length === 1 ? '' : 's'} (no SRT clock)`;
+}
+
+function recordLiveSegment({ sourceText = '', translatedText = '', timing = null }) {
+  const src = String(sourceText || '').trim();
+  const tgt = String(translatedText || '').trim();
+  if (!src && !tgt) return;
+  if (src) state.liveSourceBuffer.push(src);
+  if (tgt) state.liveTranslatedBuffer.push(tgt);
+  const isTimed = Boolean(
+    timing &&
+    timing.timingVerified === true &&
+    Number.isInteger(timing.startMs) &&
+    Number.isInteger(timing.endMs) &&
+    timing.endMs > timing.startMs
+  );
+  state.liveSegments.push({
+    seq: state.liveSegments.length,
+    startMs: isTimed ? timing.startMs : null,
+    endMs: isTimed ? timing.endMs : null,
+    sourceText: src,
+    translatedText: tgt,
+    timingVerified: isTimed,
+  });
+  updateLiveTranscriptBadge();
+}
+
+function resetLiveSegments() {
+  state.liveSegments = [];
+  state.liveSourceBuffer = [];
+  state.liveTranslatedBuffer = [];
+  updateLiveTranscriptBadge();
+}
+
+async function saveCurrentTranscriptToHistory() {
+  if (!state.liveSegments.length && !state.liveSourceBuffer.length && !state.liveTranslatedBuffer.length) {
+    showError('No live transcript text has been captured yet to save.');
+    return;
+  }
+  const defaultTitle = state.loadedTitle || (state.loadedVideoId ? `Lecture ${state.loadedVideoId}` : `Dars Transcript ${new Date().toISOString().slice(0, 10)}`);
+  const title = (window.prompt('Title for this saved transcript:', defaultTitle) || '').trim();
+  if (!title) return;
+  try {
+    await apiJson('/api/transcripts', {
+      method: 'POST',
+      body: JSON.stringify({
+        title,
+        videoId: state.loadedVideoId || null,
+        sourceUrl: state.loadedUrl || null,
+        sourceLanguage: ui.sourceLangSelect?.value || 'ar',
+        targetLanguage: ui.targetLangSelect?.value || 'en',
+        translationMode: state.translationMode || 'direct-live',
+        sourceTranscript: state.liveSourceBuffer.join('\n'),
+        translatedTranscript: state.liveTranslatedBuffer.join('\n'),
+        segments: state.liveSegments,
+      }),
+    });
+    if (ui.historyStatusLine) ui.historyStatusLine.textContent = `Saved "${title}" to Transcript History.`;
+    await refreshHistory({ keepDetail: true });
+    state.switchStudioTabFn?.('history');
+  } catch (err) {
+    showError(`Could not save transcript: ${err.message}`);
+  }
+}
+
+async function refreshHistory({ keepDetail = true } = {}) {
+  if (!ui.historyList) return;
+  try {
+    const qp = new URLSearchParams({
+      limit: String(state.historyLimit),
+      offset: String(state.historyOffset),
+      sourceLang: ui.historySourceFilter?.value || 'all',
+      targetLang: ui.historyTargetFilter?.value || 'all',
+      sort: ui.historySortSelect?.value || 'newest',
+    });
+    const q = (ui.historySearchInput?.value || '').trim();
+    if (q) qp.set('q', q);
+
+    const data = await apiJson(`/api/transcripts?${qp.toString()}`);
+    state.historyItems = Array.isArray(data.transcripts) ? data.transcripts : [];
+    state.historyTotal = Number(data.total || 0);
+
+    const cap = data.limits?.maxTranscripts;
+    const ret = data.limits?.retentionDays;
+    if (ui.historyStoragePill) {
+      ui.historyStoragePill.textContent = cap
+        ? `${state.historyTotal} / ${cap}${ret ? ` · ${ret}d guest` : ''}`
+        : `${state.historyTotal} saved`;
+    }
+    const pageNum = Math.floor(state.historyOffset / state.historyLimit) + 1;
+    const totalPages = Math.max(1, Math.ceil(state.historyTotal / state.historyLimit));
+    if (ui.historyPageInfo) ui.historyPageInfo.textContent = `Page ${pageNum} / ${totalPages}`;
+    if (ui.historyPrevBtn) ui.historyPrevBtn.disabled = state.historyOffset <= 0;
+    if (ui.historyNextBtn) ui.historyNextBtn.disabled = !data.hasMore;
+
+    renderHistoryList();
+    if (!keepDetail) {
+      state.selectedTranscriptDetail = null;
+      renderHistoryDetailEmpty();
+    }
+  } catch (err) {
+    if (ui.historyStatusLine) ui.historyStatusLine.textContent = `Could not load history: ${err.message}`;
+  }
+}
+
+function renderHistoryList() {
+  if (!ui.historyList) return;
+  ui.historyList.textContent = '';
+  if (state.historyItems.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-note';
+    empty.textContent = 'No matching transcripts found. Run a lecture translation and click "Save to History" under Scholarly Reference.';
+    ui.historyList.appendChild(empty);
+    return;
+  }
+  const activeId = state.selectedTranscriptDetail?.transcript?.id || null;
+  for (const item of state.historyItems) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `history-item-card${item.id === activeId ? ' is-selected' : ''}`;
+    card.dataset.transcriptId = item.id;
+
+    const top = document.createElement('div');
+    top.className = 'history-item-top';
+    const titleEl = document.createElement('strong');
+    titleEl.textContent = item.title;
+    const timingBadge = document.createElement('span');
+    timingBadge.className = 'pill pill-state';
+    timingBadge.dataset.verified = item.timingVerified ? 'true' : 'false';
+    timingBadge.textContent = item.timingVerified ? 'SRT Ready' : 'Untimed';
+    top.append(titleEl, timingBadge);
+
+    const meta = document.createElement('div');
+    meta.className = 'history-item-meta';
+    const dateStr = new Date(item.createdAtMs).toISOString().slice(0, 10);
+    meta.textContent = `${String(item.sourceLanguage).toUpperCase()} → ${String(item.targetLanguage).toUpperCase()} · ${dateStr} · ${item.segmentCount} seg`;
+
+    const preview = document.createElement('p');
+    preview.className = 'history-item-preview';
+    preview.textContent = item.translatedPreview || item.sourcePreview || '';
+
+    card.append(top, meta, preview);
+    card.addEventListener('click', () => openTranscriptDetail(item.id));
+    ui.historyList.appendChild(card);
+  }
+}
+
+function renderHistoryDetailEmpty(msg) {
+  if (!ui.historyDetailPane) return;
+  ui.historyDetailPane.textContent = '';
+  const p = document.createElement('p');
+  p.className = 'empty-note';
+  p.textContent = msg || 'Select a saved transcript to view the separated original source, translation, segment timings, bookmarks, and SRT export options.';
+  ui.historyDetailPane.appendChild(p);
+}
+
+async function openTranscriptDetail(transcriptId, highlightSegmentId = null) {
+  if (!transcriptId) return;
+  state.highlightSegmentId = highlightSegmentId;
+  try {
+    const detail = await apiJson(`/api/transcripts/${encodeURIComponent(transcriptId)}`);
+    state.selectedTranscriptDetail = detail;
+    renderHistoryList();
+    renderHistoryDetail(detail);
+    if (highlightSegmentId) {
+      const targetEl = ui.historyDetailPane?.querySelector(`[data-segment-id="${CSS.escape(highlightSegmentId)}"]`);
+      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  } catch (err) {
+    renderHistoryDetailEmpty(`Could not open transcript: ${err.message}`);
+  }
+}
+
+async function triggerSrtDownload(transcriptId, lang) {
+  try {
+    const res = await fetch(apiUrl(`/api/transcripts/${encodeURIComponent(transcriptId)}/srt?lang=${encodeURIComponent(lang)}`), {
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || `SRT export failed (HTTP ${res.status})`);
+    }
+    const cd = res.headers.get('Content-Disposition') || '';
+    const m = cd.match(/filename="([^"]+)"/);
+    const filename = m ? m[1] : `darsvoice-${lang}.srt`;
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+    if (ui.historyStatusLine) ui.historyStatusLine.textContent = `Downloaded ${filename} (UTF-8 SRT).`;
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+async function createBookmarkFromUi(payload) {
+  try {
+    await apiJson('/api/bookmarks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (ui.historyStatusLine) ui.historyStatusLine.textContent = `Bookmarked "${payload.title}".`;
+    await refreshBookmarks();
+    if (state.selectedTranscriptDetail?.transcript?.id === payload.transcriptId) {
+      await openTranscriptDetail(payload.transcriptId);
+    }
+  } catch (err) {
+    showError(`Could not create bookmark: ${err.message}`);
+  }
+}
+
+function renderHistoryDetail(detail) {
+  if (!ui.historyDetailPane || !detail?.transcript) return;
+  const tr = detail.transcript;
+  const segs = Array.isArray(detail.segments) ? detail.segments : [];
+  ui.historyDetailPane.textContent = '';
+
+  const head = document.createElement('div');
+  head.className = 'history-detail-head';
+  const hWrap = document.createElement('div');
+  const h3 = document.createElement('h3');
+  h3.textContent = tr.title;
+  const metaP = document.createElement('p');
+  metaP.className = 'field-hint';
+  metaP.style.margin = '0.2rem 0 0';
+  metaP.textContent = `${String(tr.sourceLanguage).toUpperCase()} → ${String(tr.targetLanguage).toUpperCase()} · ${tr.translationMode} · ${new Date(tr.createdAtMs).toLocaleString()}${tr.timingVerified ? ` · ${formatMsClock(tr.durationMs)} timed` : ' · No verified subtitle timestamps'}`;
+  hWrap.append(h3, metaP);
+
+  const actRow = document.createElement('div');
+  actRow.className = 'history-action-row';
+
+  const makeSrtBtn = (label, langCode) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary btn-xs';
+    btn.textContent = label;
+    btn.disabled = !tr.timingVerified;
+    btn.title = tr.timingVerified
+      ? `Download UTF-8 ${langCode.toUpperCase()} .srt subtitles`
+      : 'SRT export disabled: accurate audio segment timestamps are unavailable for this transcript.';
+    btn.addEventListener('click', () => triggerSrtDownload(tr.id, langCode));
+    return btn;
+  };
+
+  actRow.append(makeSrtBtn(`Export ${tr.targetLanguage.toUpperCase()} .srt`, tr.targetLanguage));
+  actRow.append(makeSrtBtn('Export Source .srt', 'source'));
+
+  const bmFullBtn = document.createElement('button');
+  bmFullBtn.type = 'button';
+  bmFullBtn.className = 'btn btn-gold btn-xs';
+  bmFullBtn.textContent = 'Bookmark Transcript';
+  bmFullBtn.addEventListener('click', () => {
+    const t = (window.prompt('Bookmark title:', tr.title) || '').trim();
+    if (!t) return;
+    createBookmarkFromUi({
+      transcriptId: tr.id,
+      bookmarkKind: 'transcript',
+      title: t,
+      excerptText: (tr.translatedTranscript || tr.sourceTranscript || '').slice(0, 260),
+    });
+  });
+
+  const bmPassageBtn = document.createElement('button');
+  bmPassageBtn.type = 'button';
+  bmPassageBtn.className = 'btn btn-secondary btn-xs';
+  bmPassageBtn.textContent = 'Bookmark Passage';
+  bmPassageBtn.addEventListener('click', () => {
+    const sel = String(window.getSelection?.() || '').trim();
+    const excerpt = (sel || window.prompt('Paste or type the passage to bookmark:') || '').trim();
+    if (!excerpt) return;
+    const t = (window.prompt('Bookmark title:', excerpt.slice(0, 60)) || '').trim();
+    if (!t) return;
+    createBookmarkFromUi({
+      transcriptId: tr.id,
+      bookmarkKind: 'passage',
+      title: t,
+      excerptText: excerpt.slice(0, 800),
+    });
+  });
+
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button';
+  delBtn.className = 'btn btn-ghost btn-xs';
+  delBtn.style.color = 'var(--danger)';
+  delBtn.textContent = 'Delete';
+  delBtn.addEventListener('click', async () => {
+    if (!window.confirm(`Delete "${tr.title}" and all bookmarks attached to it?`)) return;
+    try {
+      const out = await apiJson(`/api/transcripts/${encodeURIComponent(tr.id)}`, { method: 'DELETE' });
+      if (ui.historyStatusLine) {
+        ui.historyStatusLine.textContent = `Deleted transcript (removed ${out.deletedBookmarks || 0} linked bookmark${out.deletedBookmarks === 1 ? '' : 's'}).`;
+      }
+      state.selectedTranscriptDetail = null;
+      await Promise.all([refreshHistory({ keepDetail: false }), refreshBookmarks()]);
+    } catch (err) {
+      showError(`Delete failed: ${err.message}`);
+    }
+  });
+
+  actRow.append(bmFullBtn, bmPassageBtn, delBtn);
+  head.append(hWrap, actRow);
+  ui.historyDetailPane.appendChild(head);
+
+  if (!tr.timingVerified) {
+    const warn = document.createElement('p');
+    warn.className = 'inline-notice';
+    warn.textContent = 'SRT export is disabled for this record because accurate audio segment timestamps are unavailable. Record sessions with Studio Male TTS (Mode B) to capture verified chunk timings.';
+    ui.historyDetailPane.appendChild(warn);
+  }
+
+  // Strictly separated Original vs Translated panels
+  const split = document.createElement('div');
+  split.className = 'transcript-grid';
+  const origCard = document.createElement('div');
+  origCard.className = 'ref-card';
+  const origLbl = document.createElement('p');
+  origLbl.className = 'mini-label';
+  origLbl.textContent = `Original Source (${String(tr.sourceLanguage).toUpperCase()})`;
+  const origText = document.createElement('div');
+  origText.className = 'transcript-pane';
+  if (tr.sourceLanguage === 'ar') origText.dir = 'rtl';
+  origText.lang = tr.sourceLanguage === 'auto' ? 'ar' : tr.sourceLanguage;
+  origText.textContent = tr.sourceTranscript || '—';
+  origCard.append(origLbl, origText);
+
+  const transCard = document.createElement('div');
+  transCard.className = 'ref-card';
+  const transLbl = document.createElement('p');
+  transLbl.className = 'mini-label';
+  transLbl.textContent = `Translated Text (${String(tr.targetLanguage).toUpperCase()})`;
+  const transText = document.createElement('div');
+  transText.className = 'transcript-pane';
+  transText.lang = tr.targetLanguage;
+  transText.textContent = tr.translatedTranscript || '—';
+  transCard.append(transLbl, transText);
+  split.append(origCard, transCard);
+  ui.historyDetailPane.appendChild(split);
+
+  if (segs.length > 0) {
+    const segTitle = document.createElement('h4');
+    segTitle.className = 'mini-kicker';
+    segTitle.style.margin = '1rem 0 0.5rem';
+    segTitle.textContent = `Segments (${segs.length})`;
+    ui.historyDetailPane.appendChild(segTitle);
+
+    const segList = document.createElement('div');
+    segList.className = 'segment-cards-list';
+    for (const seg of segs) {
+      const sc = document.createElement('div');
+      sc.className = `segment-card${state.highlightSegmentId === seg.id ? ' is-highlighted' : ''}`;
+      sc.dataset.segmentId = seg.id;
+
+      const sTop = document.createElement('div');
+      sTop.className = 'segment-card-top';
+      const tsLabel = document.createElement('span');
+      tsLabel.className = 'pill pill-state num-val';
+      tsLabel.textContent = seg.timingVerified ? `${formatMsClock(seg.startMs)} – ${formatMsClock(seg.endMs)}` : `Seg #${seg.seq + 1} · Untimed`;
+
+      const sActs = document.createElement('div');
+      sActs.style.display = 'flex';
+      sActs.style.gap = '0.35rem';
+      const bmSegBtn = document.createElement('button');
+      bmSegBtn.type = 'button';
+      bmSegBtn.className = 'btn btn-ghost btn-xs';
+      bmSegBtn.textContent = 'Bookmark Seg';
+      bmSegBtn.addEventListener('click', () => {
+        const defaultT = seg.timingVerified ? `Segment at ${formatMsClock(seg.startMs)}` : `Segment #${seg.seq + 1}`;
+        const t = (window.prompt('Bookmark title:', defaultT) || '').trim();
+        if (!t) return;
+        createBookmarkFromUi({
+          transcriptId: tr.id,
+          segmentId: seg.id,
+          bookmarkKind: 'segment',
+          title: t,
+          excerptText: (seg.translatedText || seg.sourceText || '').slice(0, 400),
+          timestampMs: seg.timingVerified ? seg.startMs : null,
+        });
+      });
+      sActs.appendChild(bmSegBtn);
+      if (seg.timingVerified) {
+        const bmTsBtn = document.createElement('button');
+        bmTsBtn.type = 'button';
+        bmTsBtn.className = 'btn btn-ghost btn-xs';
+        bmTsBtn.textContent = `Pin ${formatMsClock(seg.startMs)}`;
+        bmTsBtn.addEventListener('click', () => {
+          const t = (window.prompt('Timestamp bookmark title:', `${tr.title} @ ${formatMsClock(seg.startMs)}`) || '').trim();
+          if (!t) return;
+          createBookmarkFromUi({
+            transcriptId: tr.id,
+            segmentId: seg.id,
+            bookmarkKind: 'timestamp',
+            title: t,
+            excerptText: (seg.translatedText || seg.sourceText || '').slice(0, 300),
+            timestampMs: seg.startMs,
+          });
+        });
+        sActs.appendChild(bmTsBtn);
+      }
+      sTop.append(tsLabel, sActs);
+
+      const sOrig = document.createElement('p');
+      sOrig.className = 'segment-src';
+      if (tr.sourceLanguage === 'ar') sOrig.dir = 'rtl';
+      sOrig.lang = tr.sourceLanguage === 'auto' ? 'ar' : tr.sourceLanguage;
+      sOrig.textContent = seg.sourceText || '—';
+
+      const sTgt = document.createElement('p');
+      sTgt.className = 'segment-tgt';
+      sTgt.lang = tr.targetLanguage;
+      sTgt.textContent = seg.translatedText || '—';
+
+      sc.append(sTop, sOrig, sTgt);
+      segList.appendChild(sc);
+    }
+    ui.historyDetailPane.appendChild(segList);
+  }
+}
+
+async function refreshBookmarks() {
+  if (!ui.bookmarksList) return;
+  try {
+    const qp = new URLSearchParams({ limit: '100', offset: '0' });
+    const q = (ui.bookmarksSearchInput?.value || '').trim();
+    if (q) qp.set('q', q);
+    const data = await apiJson(`/api/bookmarks?${qp.toString()}`);
+    state.bookmarksItems = Array.isArray(data.bookmarks) ? data.bookmarks : [];
+    state.bookmarksTotal = Number(data.total || 0);
+    if (ui.bookmarksCountPill) ui.bookmarksCountPill.textContent = `${state.bookmarksTotal} bookmark${state.bookmarksTotal === 1 ? '' : 's'}`;
+    renderBookmarksList();
+  } catch (err) {
+    if (ui.bookmarksStatusLine) ui.bookmarksStatusLine.textContent = `Could not load bookmarks: ${err.message}`;
+  }
+}
+
+function renderBookmarksList() {
+  if (!ui.bookmarksList) return;
+  ui.bookmarksList.textContent = '';
+  if (state.bookmarksItems.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-note';
+    empty.textContent = 'No bookmarks found. Open any transcript in History to save a transcript, segment, timestamp, or passage bookmark.';
+    ui.bookmarksList.appendChild(empty);
+    return;
+  }
+  for (const bm of state.bookmarksItems) {
+    const card = document.createElement('article');
+    card.className = 'bookmark-card';
+
+    const top = document.createElement('div');
+    top.className = 'bookmark-card-top';
+    const titleEl = document.createElement('strong');
+    titleEl.textContent = bm.title;
+    const badge = document.createElement('span');
+    badge.className = 'pill pill-gold';
+    badge.textContent = bm.timestampMs !== null ? `${bm.bookmarkKind} · ${formatMsClock(bm.timestampMs)}` : bm.bookmarkKind;
+    top.append(titleEl, badge);
+
+    const meta = document.createElement('p');
+    meta.className = 'field-hint';
+    meta.style.margin = '0.2rem 0';
+    meta.textContent = `${bm.transcriptTitle || 'Saved Transcript'} · ${new Date(bm.createdAtMs).toISOString().slice(0, 10)}`;
+
+    card.append(top, meta);
+
+    if (bm.excerptText) {
+      const ex = document.createElement('blockquote');
+      ex.className = 'bookmark-excerpt';
+      ex.textContent = bm.excerptText;
+      card.appendChild(ex);
+    }
+
+    const acts = document.createElement('div');
+    acts.className = 'history-action-row';
+
+    const jumpBtn = document.createElement('button');
+    jumpBtn.type = 'button';
+    jumpBtn.className = 'btn btn-primary btn-xs';
+    jumpBtn.textContent = bm.segmentId ? 'Jump to Segment' : 'Open Transcript';
+    jumpBtn.addEventListener('click', async () => {
+      state.switchStudioTabFn?.('history');
+      await openTranscriptDetail(bm.transcriptId, bm.segmentId || null);
+    });
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn btn-secondary btn-xs';
+    editBtn.textContent = 'Edit Title';
+    editBtn.addEventListener('click', async () => {
+      const next = (window.prompt('New bookmark title:', bm.title) || '').trim();
+      if (!next || next === bm.title) return;
+      try {
+        await apiJson(`/api/bookmarks/${encodeURIComponent(bm.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ title: next }),
+        });
+        await refreshBookmarks();
+      } catch (err) {
+        showError(`Could not rename bookmark: ${err.message}`);
+      }
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-ghost btn-xs';
+    delBtn.style.color = 'var(--danger)';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', async () => {
+      try {
+        await apiJson(`/api/bookmarks/${encodeURIComponent(bm.id)}`, { method: 'DELETE' });
+        await refreshBookmarks();
+      } catch (err) {
+        showError(`Could not delete bookmark: ${err.message}`);
+      }
+    });
+
+    acts.append(jumpBtn, editBtn, delBtn);
+    card.appendChild(acts);
+    ui.bookmarksList.appendChild(card);
+  }
 }
 
 function applyOriginalDucking(speaking) {
@@ -786,9 +1382,11 @@ const liveClient = new GeminiLiveTranslateClient({
     if (source === 'arabic') {
       state.latestArabicChunk = text;
       appendTranscript(ui.arabicTranscriptLog, text, languageCode || 'ar');
+      recordLiveSegment({ sourceText: text, translatedText: '', timing: null });
     } else {
       state.latestTranslatedChunk = text;
       appendTranscript(ui.translatedTranscriptLog, text, languageCode || ui.targetLangSelect.value);
+      recordLiveSegment({ sourceText: '', translatedText: text, timing: null });
     }
     scheduleKbAndSafetyInspection();
   },
@@ -861,8 +1459,14 @@ const modularClient = new ModularStudioTranslateClient({
     if (res.sourceBook?.identified) updateSourceBookDisplay(res.sourceBook);
     renderKbHits(res.kbHits);
     renderSafetyFlags(res.safety);
-    if (res.arabic) appendTranscript(ui.arabicTranscriptLog, res.arabic, 'ar');
+    const srcText = res.sourceTranscript || res.arabic || '';
+    if (srcText) appendTranscript(ui.arabicTranscriptLog, srcText, ui.sourceLangSelect?.value === 'auto' ? 'ar' : (ui.sourceLangSelect?.value || 'ar'));
     if (res.translation) appendTranscript(ui.translatedTranscriptLog, res.translation, ui.targetLangSelect.value);
+    recordLiveSegment({
+      sourceText: srcText,
+      translatedText: res.translation || '',
+      timing: res.segmentTiming || null,
+    });
     if (res.timings?.totalMs) {
       ui.syncStatusVal.textContent = res.blocked ? 'Safety Hold' : `${res.timings.totalMs} ms/chunk`;
     }
@@ -2168,6 +2772,7 @@ ui.clearTranscriptBtn.addEventListener('click', () => {
   ui.translatedTranscriptLog.innerHTML = '';
   ui.safetyFlagsLog.innerHTML = '<p class="empty-note">Guarding 14 critical Islamic terms. No flags raised.</p>';
   state.safetyFlagCount = 0;
+  resetLiveSegments();
   ui.safetyAlertCount.hidden = true;
 });
 
@@ -2312,16 +2917,67 @@ async function bootstrap() {
   window.__darsvoiceSyncAndroidHandoff = syncAndroidHandoffLinks;
 
   const switchStudioTab = (tabName) => {
+    const valid = Object.prototype.hasOwnProperty.call(ui.studioPanels, tabName) ? tabName : 'demo';
     ui.studioTabs.forEach((btn) => {
-      btn.setAttribute('aria-selected', btn.dataset.studioTab === tabName ? 'true' : 'false');
+      btn.setAttribute('aria-selected', btn.dataset.studioTab === valid ? 'true' : 'false');
     });
     for (const [k, panel] of Object.entries(ui.studioPanels)) {
-      if (panel) panel.hidden = k !== tabName;
+      if (panel) panel.hidden = k !== valid;
     }
+    if (valid === 'history') refreshHistory({ keepDetail: true });
+    if (valid === 'bookmarks') refreshBookmarks();
   };
+  state.switchStudioTabFn = switchStudioTab;
   ui.studioTabs.forEach((btn) => {
     btn.addEventListener('click', () => switchStudioTab(btn.dataset.studioTab));
   });
+
+  // v2.6 Learning Experience controls
+  ui.saveTranscriptBtn?.addEventListener('click', saveCurrentTranscriptToHistory);
+  ui.historyRefreshBtn?.addEventListener('click', () => refreshHistory({ keepDetail: true }));
+  ui.historyDeleteAllBtn?.addEventListener('click', async () => {
+    if (!window.confirm('Permanently delete ALL your saved transcript history and linked bookmarks?')) return;
+    try {
+      const out = await apiJson('/api/transcripts', {
+        method: 'DELETE',
+        body: JSON.stringify({ confirm: 'DELETE_ALL_HISTORY' }),
+      });
+      if (ui.historyStatusLine) {
+        ui.historyStatusLine.textContent = `Cleared ${out.deletedTranscripts || 0} transcript(s) and ${out.deletedBookmarks || 0} bookmark(s).`;
+      }
+      state.historyOffset = 0;
+      await Promise.all([refreshHistory({ keepDetail: false }), refreshBookmarks()]);
+    } catch (err) {
+      showError(`Could not clear history: ${err.message}`);
+    }
+  });
+  ui.historySearchInput?.addEventListener('input', () => {
+    clearTimeout(state.historySearchTimer);
+    state.historySearchTimer = setTimeout(() => {
+      state.historyOffset = 0;
+      refreshHistory({ keepDetail: true });
+    }, 220);
+  });
+  for (const sel of [ui.historySourceFilter, ui.historyTargetFilter, ui.historySortSelect]) {
+    sel?.addEventListener('change', () => {
+      state.historyOffset = 0;
+      refreshHistory({ keepDetail: true });
+    });
+  }
+  ui.historyPrevBtn?.addEventListener('click', () => {
+    state.historyOffset = Math.max(0, state.historyOffset - state.historyLimit);
+    refreshHistory({ keepDetail: true });
+  });
+  ui.historyNextBtn?.addEventListener('click', () => {
+    state.historyOffset += state.historyLimit;
+    refreshHistory({ keepDetail: true });
+  });
+  ui.bookmarksRefreshBtn?.addEventListener('click', refreshBookmarks);
+  ui.bookmarksSearchInput?.addEventListener('input', () => {
+    clearTimeout(state.bookmarksSearchTimer);
+    state.bookmarksSearchTimer = setTimeout(refreshBookmarks, 220);
+  });
+  updateLiveTranscriptBadge();
 
   // Sync segmented English / বাংলা buttons with underlying #target-language select
   const syncLangSeg = () => {
@@ -2552,6 +3208,10 @@ async function bootstrap() {
     syncAndroidHandoffLinks();
     if (params.get('android_install') === '1' && typeof ui.androidInstallDialog?.showModal === 'function') {
       ui.androidInstallDialog.showModal();
+    }
+    const qTab = params.get('tab');
+    if (qTab && Object.prototype.hasOwnProperty.call(ui.studioPanels, qTab)) {
+      switchStudioTab(qTab);
     }
   } catch (err) {
     showError(`Could not reach local DarsVoice server: ${err.message}`);

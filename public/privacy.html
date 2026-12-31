@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Privacy Policy — DarsVoice</title>
-  <meta name="description" content="Accurate code-verified Privacy Policy covering DarsVoice guest sessions, optional Google Sign-In, saved work sessions, audio processing, Cloudflare infrastructure, and account deletion.">
+  <meta name="description" content="Accurate code-verified Privacy Policy covering DarsVoice guest sessions, optional Google Sign-In, saved work sessions, transcript history, bookmarks, retention, third-party Gemini API processing, and account deletion.">
   <link rel="canonical" href="https://darsvoice.pages.dev/privacy">
   <link rel="icon" href="/assets/darsvoice.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
@@ -28,6 +28,8 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <a href="/tutorials" class="btn btn-ghost btn-xs">Tutorials</a>
+        <a href="/help" class="btn btn-ghost btn-xs">Help Centre</a>
         <a href="/dars-room" class="btn btn-gold btn-xs">Open Dars Room</a>
       </div>
     </div>
@@ -37,33 +39,37 @@
     <article class="band-inner" style="max-width:780px; margin-inline:auto; line-height:1.72;">
       <div class="band-eyebrow"><span>Transparency</span></div>
       <h1 class="display-h2" style="margin-bottom:0.5rem;">Privacy <em>Policy</em></h1>
-      <p class="field-hint" style="margin-bottom:2rem;">Last updated: December 30, 2026 &middot; Free Forever ($0) &middot; Zero ads or paid subscriptions.</p>
+      <p class="field-hint" style="margin-bottom:2rem;">Last updated: December 31, 2026 &middot; v2.6 &middot; Free Forever ($0) &middot; Zero ads or paid subscriptions.</p>
 
-      <p>This policy describes DarsVoice&rsquo;s actual data flows across the website (<code>darsvoice.pages.dev</code>), the API (<code>darsvoice-api.bayan-studio.workers.dev</code>), and self-hosted local instances. We never sell user data, show ads, or place authentication tokens in <code>localStorage</code>.</p>
+      <p>This policy describes DarsVoice&rsquo;s actual data flows across the website (<code>darsvoice.pages.dev</code> and staging <code>darsvoice-staging.pages.dev</code>), Cloudflare Workers API, and self-hosted local instances. We never sell user data, show ads, or place authentication tokens in <code>localStorage</code>.</p>
 
-      <h2 style="margin-top:2rem;">1. Information We Collect</h2>
+      <h2 style="margin-top:2rem;">1. Information We Collect &amp; Store</h2>
       <ul>
         <li><strong>Guest mode (default):</strong> A random anonymous guest ID (<code>gst_&hellip;</code>) and an opaque <code>HttpOnly</code> session cookie (<code>dv_session</code>). Only the <strong>SHA-256 hash</strong> of the session token is stored server-side.</li>
-        <li><strong>Optional Google Sign-In:</strong> If you sign in via Google OpenID Connect (<code>openid email profile</code>), we store Google&rsquo;s immutable account subject ID (<code>sub</code>), your verified email address, display name, and HTTPS profile photo URL. We never store passwords, OAuth access tokens, or refresh tokens.</li>
-        <li><strong>Saved work sessions:</strong> Title, YouTube link/video ID, source language, target language, translation mode, male voice ID, optional source book ID, playback speed, and timestamps. We do <strong>not</strong> permanently store raw audio recordings, transcripts, or bookmarks in v2.5.</li>
+        <li><strong>Optional Google Sign-In:</strong> When configured, Google OpenID Connect (<code>openid email profile</code>) stores Google&rsquo;s immutable account subject ID (<code>sub</code>), verified email address, display name, and HTTPS profile photo URL. We never store passwords, OAuth access tokens, or refresh tokens.</li>
+        <li><strong>Saved work sessions:</strong> Title, YouTube link/video ID, source language, target language, translation mode, male voice ID, optional source book ID, playback speed, and timestamps.</li>
+        <li><strong>Transcript history &amp; bookmarks (v2.6):</strong> When you explicitly click <strong>Save to History</strong> or create a bookmark, DarsVoice stores separated source/translated text, optional segment rows, optional verified millisecond timing metadata (from Mode B audio chunk clocks), and bookmark details (<code>transcript</code>, <code>segment</code>, <code>timestamp</code>, or <code>passage</code>). <strong>No raw audio recordings</strong> are stored.</li>
         <li><strong>Quota &amp; abuse protection:</strong> Salted SHA-256 IP hashes and numeric daily/hourly usage counters. Raw IP addresses are not stored in our database tables.</li>
       </ul>
 
-      <h2 style="margin-top:2rem;">2. Audio Processing &amp; Third-Party Services</h2>
+      <h2 style="margin-top:2rem;">2. Stored History vs Third-Party Processing</h2>
       <ul>
-        <li><strong>Google Gemini API:</strong> Live audio chunks (16 kHz Int16 PCM) are sent transiently to Google&rsquo;s Gemini API (<code>gemini-4-live-translate</code>, <code>gemini-3.5-flash-lite</code>, <code>gemini-3.8-flash-lite-tts</code>) for recognition, translation, and speech synthesis. Because DarsVoice runs on Google&rsquo;s free-tier API, we do <strong>not</strong> claim &ldquo;zero data retention&rdquo; on Google&rsquo;s side; processing is governed by Google&rsquo;s API Terms and Privacy Policy.</li>
+        <li><strong>Stored in DarsVoice D1 / SQLite:</strong> Saved work sessions, transcript history, and bookmarks are scoped to your server-issued user ID until deleted or expired.</li>
+        <li><strong>Google Gemini API (transient processing):</strong> Live audio chunks (16 kHz Int16 PCM) are sent transiently to Google&rsquo;s Gemini API (<code>gemini-4-live-translate</code>, <code>gemini-3.5-flash-lite</code>, <code>gemini-3.8-flash-lite-tts</code>) for recognition, translation, and speech synthesis. Because DarsVoice runs on Google&rsquo;s free-tier API, we do <strong>not</strong> claim &ldquo;zero data retention&rdquo; on Google&rsquo;s side; processing is governed by Google&rsquo;s API Terms and Privacy Policy.</li>
         <li><strong>Optional local TTS:</strong> When running locally with <code>.venv-tts</code> (Kokoro-82M, Piper, Libra-TTS), synthesized audio stays on your machine.</li>
-        <li><strong>Cloudflare &amp; YouTube:</strong> Hosting runs on Cloudflare Pages, Workers, and D1. Lecture video playback uses YouTube&rsquo;s official IFrame Player API, subject to YouTube&rsquo;s Terms and Privacy Policy.</li>
+        <li><strong>Cloudflare &amp; YouTube:</strong> Hosting runs on Cloudflare Pages, Workers, and D1. Lecture video playback and approved tutorial embeds use YouTube&rsquo;s official IFrame Player API, subject to YouTube&rsquo;s Terms and Privacy Policy.</li>
       </ul>
 
       <h2 style="margin-top:2rem;">3. Cookies &amp; Personal API Keys</h2>
-      <p>The strictly necessary <code>dv_session</code> cookie uses <code>HttpOnly</code> (and <code>Secure; SameSite=None</code> across HTTPS Pages&ndash;to&ndash;Worker origins; <code>SameSite=Lax</code> locally). Optional personal Gemini API keys pasted in Studio Settings stay strictly in tab memory and are never persisted or logged.</p>
+      <p>The strictly necessary <code>dv_session</code> cookie uses <code>HttpOnly</code>, host-only scope, and <code>SameSite=Lax</code> (plus <code>Secure</code> on HTTPS). On Cloudflare Pages, browser <code>/api/*</code> calls pass through a same-origin Pages Function Service Binding, so cross-site <code>SameSite=None</code> cookies are not required for browser sessions. Optional personal Gemini API keys pasted in Studio Settings stay strictly in tab memory and are never persisted or logged.</p>
 
-      <h2 style="margin-top:2rem;">4. Session Expiration, Logging &amp; Deletion</h2>
+      <h2 style="margin-top:2rem;">4. Retention Limits &amp; Real Deletion</h2>
       <ul>
-        <li>OAuth states expire after <strong>10 minutes</strong> (single use). Guest sessions expire after <strong>30 days</strong>; Google sessions expire after <strong>14 days</strong> and revoke immediately on sign-out.</li>
-        <li>Diagnostics automatically strip API keys, session tokens, cookies, OAuth codes/verifiers, and audio payloads.</li>
-        <li><strong>Account deletion:</strong> Signed-in Google users may delete their account directly inside the <strong>Dars Room &rarr; Account</strong> dialog (<code>DELETE /api/account</code>). This immediately deletes your profile, active sessions, linked guest records, and saved work sessions. Today&rsquo;s numeric quota counter is moved to a one-way hashed anonymous key until the 00:00 UTC reset to prevent quota-reset abuse.</li>
+        <li><strong>Guest retention &amp; caps:</strong> Up to <strong>25 saved transcripts</strong> (automatic <strong>30-day expiry</strong>; expired records are excluded and purged) and <strong>100 bookmarks</strong>.</li>
+        <li><strong>Google account caps:</strong> Up to <strong>200 saved transcripts</strong> (retained until deleted) and <strong>500 bookmarks</strong>. On guest-to-Google upgrade, non-expired guest transcripts and bookmarks migrate cleanly to the Google account.</li>
+        <li><strong>Session expiry &amp; diagnostics:</strong> OAuth states expire after <strong>10 minutes</strong> (single use). Guest sessions expire after <strong>30 days</strong>; Google sessions expire after <strong>14 days</strong> and revoke immediately on sign-out. Diagnostics strip API keys, session tokens, cookies, OAuth codes/verifiers, and audio payloads.</li>
+        <li><strong>Deleting history:</strong> Deleting a single transcript (<code>DELETE /api/transcripts/:id</code>) cascades and removes its linked segments and bookmarks. <strong>Delete All History</strong> (<code>DELETE /api/transcripts</code> with confirmation <code>DELETE_ALL_HISTORY</code>) removes all of your transcript history and bookmarks.</li>
+        <li><strong>Account deletion:</strong> Signed-in Google users may delete their account inside <strong>Dars Room &rarr; Account</strong> (<code>DELETE /api/account</code>). This immediately deletes your profile, active sessions, linked guest records, saved work sessions, transcript history, segments, and bookmarks. Today&rsquo;s numeric quota counter moves to a one-way hashed anonymous key until the 00:00 UTC reset to prevent quota-reset abuse.</li>
       </ul>
 
       <h2 style="margin-top:2rem;">5. Voluntary Support &amp; Source Code</h2>
@@ -75,6 +81,8 @@
     <div class="footer-links">
       <a href="/">Home</a>
       <a href="/dars-room">Dars Room</a>
+      <a href="/tutorials">Tutorials</a>
+      <a href="/help">Help Centre</a>
       <a href="/privacy">Privacy</a>
     </div>
     <p>DarsVoice &middot; Free Forever ($0) &middot; Verified Male Narrators Only.</p>

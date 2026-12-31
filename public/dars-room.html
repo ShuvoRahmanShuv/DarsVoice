@@ -171,7 +171,7 @@
 
       <div id="account-delete-confirm" class="account-delete-confirm" hidden>
         <p class="field-hint" style="margin:0 0 .5rem; color:var(--danger);">
-          This permanently deletes your Google profile, active sessions, and saved work sessions. Today&rsquo;s numeric quota count moves to an anonymous hash until 00:00 UTC.
+          This permanently deletes your Google profile, active sessions, saved work sessions, transcript history, and bookmarks. Today&rsquo;s numeric quota count moves to an anonymous hash until 00:00 UTC.
         </p>
         <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center;">
           <input type="text" id="account-delete-input" placeholder="Type DELETE to confirm" autocomplete="off" style="max-width:190px;">
@@ -269,6 +269,10 @@
         <button type="button" class="sidebar-link" data-sidebar-tab="demo">Live Tests &amp; Demo</button>
         <button type="button" class="sidebar-link" data-sidebar-tab="voices">Male Voices</button>
         <button type="button" class="sidebar-link" data-sidebar-tab="reference">Reference &amp; Flags</button>
+        <button type="button" class="sidebar-link" data-sidebar-tab="history">Transcript History</button>
+        <button type="button" class="sidebar-link" data-sidebar-tab="bookmarks">Bookmarks</button>
+        <a href="/tutorials" class="sidebar-link">Tutorials</a>
+        <a href="/help" class="sidebar-link">Help Centre</a>
       </nav>
       <div class="sidebar-support-box">
         <span class="sidebar-support-kicker">Keep It Free Forever</span>
@@ -606,6 +610,8 @@
       <button type="button" class="studio-tab" role="tab" data-studio-tab="demo" aria-selected="true" aria-controls="panel-demo">Live Tests &amp; Demo</button>
       <button type="button" class="studio-tab" role="tab" data-studio-tab="voices" aria-selected="false" aria-controls="panel-voices">Male Voices</button>
       <button type="button" class="studio-tab" role="tab" data-studio-tab="reference" aria-selected="false" aria-controls="panel-reference">Scholarly Reference <span id="safety-alert-count" class="alert-badge" hidden>0</span></button>
+      <button type="button" class="studio-tab" role="tab" data-studio-tab="history" aria-selected="false" aria-controls="panel-history">History</button>
+      <button type="button" class="studio-tab" role="tab" data-studio-tab="bookmarks" aria-selected="false" aria-controls="panel-bookmarks">Bookmarks</button>
     </div>
 
     <!-- Tab 1: Live Tests & Demo -->
@@ -726,7 +732,11 @@
           <span class="mini-kicker">Optional Reading Reference</span>
           <h2 style="margin:.1rem 0 0; font-family:var(--font-display); font-size:1.75rem; font-weight:400;">Source Book, Safety Gate &amp; Logs</h2>
         </div>
-        <button type="button" id="clear-transcript-btn" class="btn btn-ghost btn-xs">Clear Logs</button>
+        <div style="display:flex; align-items:center; gap:.5rem; flex-wrap:wrap;">
+          <span id="live-timing-badge" class="pill pill-state" data-verified="false">No live segments yet</span>
+          <button type="button" id="save-transcript-btn" class="btn btn-gold btn-xs" disabled>Save to History</button>
+          <button type="button" id="clear-transcript-btn" class="btn btn-ghost btn-xs">Clear Logs</button>
+        </div>
       </div>
       <div class="ref-grid" style="margin-bottom:.85rem;">
         <div class="ref-card">
@@ -755,6 +765,84 @@
       </div>
     </section>
 
+    <!-- Tab 4: Persistent Transcript History & Honest SRT Export (v2.6) -->
+    <section id="panel-history" class="studio-card studio-tabpanel" role="tabpanel" hidden aria-labelledby="history-heading">
+      <div class="learning-head">
+        <div>
+          <span class="mini-kicker">Text Only &middot; Zero Raw Audio Stored</span>
+          <h2 id="history-heading" style="margin:.1rem 0 0; font-family:var(--font-display); font-size:1.75rem; font-weight:400;">Transcript History</h2>
+        </div>
+        <div class="learning-head-actions">
+          <span id="history-storage-pill" class="pill pill-state">0 saved</span>
+          <button type="button" id="history-refresh-btn" class="btn btn-secondary btn-xs">Refresh</button>
+          <button type="button" id="history-delete-all-btn" class="btn btn-ghost btn-xs" style="color:var(--danger);">Delete All History</button>
+        </div>
+      </div>
+
+      <div class="learning-filter-bar" role="search" aria-label="Filter transcript history">
+        <input type="search" id="history-search-input" placeholder="Search titles or transcript text..." aria-label="Search transcript history">
+        <select id="history-source-filter" aria-label="Filter by source language">
+          <option value="all">Source: All</option>
+          <option value="ar">Arabic (AR)</option>
+          <option value="bn">Bangla (BN)</option>
+          <option value="en">English (EN)</option>
+          <option value="auto">Auto-Detect</option>
+        </select>
+        <select id="history-target-filter" aria-label="Filter by target language">
+          <option value="all">Target: All</option>
+          <option value="en">English (EN)</option>
+          <option value="bn">Bangla (BN)</option>
+        </select>
+        <select id="history-sort-select" aria-label="Sort transcript history">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+      </div>
+
+      <p id="history-status-line" class="field-hint" role="status" aria-live="polite" style="margin:0 0 .75rem;"></p>
+
+      <div class="history-layout">
+        <div class="history-list-col">
+          <div id="history-list" class="history-list">
+            <p class="empty-note">No saved transcripts yet. Run a translation session and click &ldquo;Save to History&rdquo; under Scholarly Reference.</p>
+          </div>
+          <div class="history-pagination">
+            <button type="button" id="history-prev-btn" class="btn btn-secondary btn-xs" disabled>&larr; Prev</button>
+            <span id="history-page-info" class="field-hint num-val" style="margin:0;">Page 1</span>
+            <button type="button" id="history-next-btn" class="btn btn-secondary btn-xs" disabled>Next &rarr;</button>
+          </div>
+        </div>
+
+        <article id="history-detail-pane" class="history-detail-pane" aria-live="polite">
+          <p class="empty-note">Select a saved transcript to view the separated original source, translation, segment timings, bookmarks, and SRT export options.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Tab 5: Bookmarks (v2.6) -->
+    <section id="panel-bookmarks" class="studio-card studio-tabpanel" role="tabpanel" hidden aria-labelledby="bookmarks-heading">
+      <div class="learning-head">
+        <div>
+          <span class="mini-kicker">Saved Moments &amp; Passages</span>
+          <h2 id="bookmarks-heading" style="margin:.1rem 0 0; font-family:var(--font-display); font-size:1.75rem; font-weight:400;">Bookmarks</h2>
+        </div>
+        <div class="learning-head-actions">
+          <span id="bookmarks-count-pill" class="pill pill-state">0 bookmarks</span>
+          <button type="button" id="bookmarks-refresh-btn" class="btn btn-secondary btn-xs">Refresh</button>
+        </div>
+      </div>
+
+      <div class="learning-filter-bar" role="search" aria-label="Search bookmarks">
+        <input type="search" id="bookmarks-search-input" placeholder="Search bookmark titles, excerpts, or lecture titles..." aria-label="Search bookmarks">
+      </div>
+
+      <p id="bookmarks-status-line" class="field-hint" role="status" aria-live="polite" style="margin:0 0 .75rem;"></p>
+
+      <div id="bookmarks-list" class="bookmarks-list">
+        <p class="empty-note">No bookmarks yet. Open any transcript in History to bookmark the full transcript, a segment, a timestamp, or a selected passage.</p>
+      </div>
+    </section>
+
     <div class="disclaimer-bar">
       <strong>Educational Aid &amp; AI Narration Notice:</strong> Spoken voices are AI-generated male narrators (never cloned from scholars). Verify rulings, Qur&rsquo;an verses, and Hadith citations with primary texts and qualified scholars.
     </div>
@@ -762,7 +850,7 @@
   </div>
 
   <footer class="site-footer mobile-footer-pad">
-    <p>DarsVoice Studio &middot; Free Forever ($0) &middot; Male Narrators Only &middot; <a href="/privacy" class="inline-link">Privacy Policy</a></p>
+    <p>DarsVoice Studio &middot; Free Forever ($0) &middot; Male Narrators Only &middot; <a href="/tutorials" class="inline-link">Tutorials</a> &middot; <a href="/help" class="inline-link">Help</a> &middot; <a href="/privacy" class="inline-link">Privacy Policy</a></p>
   </footer>
 
   <!-- Sticky Mobile Bottom Mini-Player -->

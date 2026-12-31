@@ -53,6 +53,8 @@ export class ModularStudioTranslateClient {
     this.bufferedSec = 0;
     this.speechFramesInBuf = 0;
     this.quietStreak = 0;
+    this.totalInputSamples = 0;
+    this.bufStartSample = null;
     this.rollingArabicContext = [];
     this.rollingSourceContext = [];
     this.rollingTargetContext = [];
@@ -190,6 +192,8 @@ export class ModularStudioTranslateClient {
     this.sessionGlossary = [];
     this.firstSpeechSentAtMs = null;
     this.firstAudioLatencyMs = null;
+    this.totalInputSamples = 0;
+    this.bufStartSample = null;
     this.totalOutputBytes = 0;
     this.totalDecodedSamples = 0;
     this.totalOutputSeconds = 0;
@@ -243,6 +247,10 @@ export class ModularStudioTranslateClient {
     const copy = new Uint8Array(bytes.byteLength);
     copy.set(bytes);
     const durSec = copy.byteLength / (16000 * 2);
+    if (this.pcmFrames.length === 0) {
+      this.bufStartSample = this.totalInputSamples;
+    }
+    this.totalInputSamples += Math.floor(copy.byteLength / 2);
 
     this.pcmFrames.push(copy);
     this.bufferedSec += durSec;
@@ -287,6 +295,7 @@ export class ModularStudioTranslateClient {
     this.bufferedSec = 0;
     this.speechFramesInBuf = 0;
     this.quietStreak = 0;
+    this.bufStartSample = null;
     this.queue = [];
     this.inFlight = false;
   }
@@ -299,27 +308,40 @@ export class ModularStudioTranslateClient {
       merged.set(f, off);
       off += f.byteLength;
     }
+    const startMs = Math.round(((this.bufStartSample ?? 0) / 16000) * 1000);
+    const rawEndMs = Math.round((this.totalInputSamples / 16000) * 1000);
+    const endMs = Math.max(startMs + 100, rawEndMs);
+
     if (keepTailOverlap && this.pcmFrames.length > FORCED_CUT_OVERLAP_FRAMES) {
       const tail = this.pcmFrames.slice(-FORCED_CUT_OVERLAP_FRAMES);
+      const tailBytes = tail.reduce((acc, f) => acc + f.byteLength, 0);
       this.pcmFrames = tail;
-      this.bufferedSec = tail.reduce((acc, f) => acc + f.byteLength / (16000 * 2), 0);
+      this.bufferedSec = tailBytes / (16000 * 2);
+      this.bufStartSample = Math.max(0, this.totalInputSamples - Math.floor(tailBytes / 2));
       this.speechFramesInBuf = Math.min(2, tail.length);
     } else {
       this.pcmFrames = [];
       this.bufferedSec = 0;
+      this.bufStartSample = null;
       this.speechFramesInBuf = 0;
     }
     this.quietStreak = 0;
 
     if (this.queue.length >= 2) this.queue.shift();
-    this.queue.push(merged);
+    this.queue.push({ pcm: merged, startMs, endMs });
     this._drainQueue();
   }
 
   async _drainQueue() {
     if (this.inFlight || this.queue.length === 0 || this.state !== 'live') return;
     const myGen = this.generation;
-    const pcmBytes = this.queue.shift();
+    const item = this.queue.shift();
+    const pcmBytes = item.pcm;
+    const segmentTiming = {
+      startMs: item.startMs,
+      endMs: item.endMs,
+      timingVerified: true,
+    };
     this.inFlight = true;
 
     if (this.firstSpeechSentAtMs === null) {
@@ -369,7 +391,7 @@ export class ModularStudioTranslateClient {
         this.sessionGlossary = res.sessionGlossary.slice(-16);
       }
 
-      this.onResult(res);
+      this.onResult({ ...res, segmentTiming });
 
       if (res.blocked || !res.audioBase64) {
         this.onStatusChange({

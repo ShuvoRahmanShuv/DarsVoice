@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 .venv-tts/
-data/
+/data/
 models/
 node_modules/
 test-artifacts/
