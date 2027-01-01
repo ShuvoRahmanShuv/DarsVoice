@@ -1,37 +1,20 @@
 {
-  "version": "2.6.1",
+  "version": "2.6.2",
   "verifiedAt": "2027-01-01",
-  "usageBasis": "Official institutional and scholar YouTube embeds only (youtube-nocookie.com). Zero unauthorized scraping, downloading, or rehosting. No personal scholar endorsement is implied.",
+  "usageBasis": "Official institutional and scholar YouTube embeds only via the YouTube IFrame Player API (youtube-nocookie.com). Zero unauthorized scraping, downloading, rehosting, static scholar photos, or AI face cloning. No personal scholar endorsement is implied.",
   "scholars": [
-    {
-      "id": "salih-al-usaymi",
-      "name": "Shaykh Dr. Salih al-Usaymi",
-      "arabicName": "الشيخ د. صالح العصيمي",
-      "channelName": "Al-Masjid an-Nabawi Lessons",
-      "channelHandle": "@wmngovksa",
-      "channelUrl": "https://www.youtube.com/@wmngovksa",
-      "youtubeVideoId": "kmtbMxtb5ZY",
-      "startSeconds": 30,
-      "stillUrl": "https://i.ytimg.com/vi/kmtbMxtb5ZY/maxresdefault.jpg",
-      "stillPosition": "28% 20%",
-      "embedBasis": "official-youtube-embed",
-      "previewEn": "Classical Arabic lessons grounded in precise Aqidah and Hadith terminology.",
-      "previewBn": "নির্ভুল আকীদাহ ও হাদীস পরিভাষার সাথে ক্লাসিক্যাল আরবি দারসের অনুবাদ।"
-    },
     {
       "id": "salih-al-fawzan",
       "name": "Shaykh Dr. Salih al-Fawzan",
       "arabicName": "الشيخ د. صالح الفوزان",
-      "channelName": "Al-Masjid al-Haram Lessons",
-      "channelHandle": "@twjehDM",
-      "channelUrl": "https://www.youtube.com/@twjehDM",
-      "youtubeVideoId": "VRnMrS18spU",
-      "startSeconds": 25,
-      "stillUrl": "https://i.ytimg.com/vi/VRnMrS18spU/hqdefault.jpg",
-      "stillPosition": "72% 22%",
+      "channelName": "Official Channel — Shaykh Dr. Salih al-Fawzan",
+      "channelHandle": "@dralfawzann",
+      "channelUrl": "https://www.youtube.com/@dralfawzann",
+      "youtubeVideoId": "jiq-rhlAt5w",
+      "startSeconds": 0,
+      "aspectRatio": "16:9",
       "embedBasis": "official-youtube-embed",
-      "previewEn": "Realizing Tawheed means singling out Allah alone in all worship and obedience.",
-      "previewBn": "তাওহীদ বাস্তবায়নের অর্থ হলো সকল ইবাদত ও আনুগত্যে একমাত্র আল্লাহকে একনিষ্ঠ করা।"
+      "licenseBasis": "Standard YouTube Embed via official YouTube IFrame Player API; zero rehosting or endorsement implied"
     },
     {
       "id": "sulayman-al-ruhayli",
@@ -41,11 +24,10 @@
       "channelHandle": "@sualruhaily",
       "channelUrl": "https://www.youtube.com/@sualruhaily",
       "youtubeVideoId": "ENRYh63IGEQ",
-      "startSeconds": 120,
-      "stillUrl": "https://i.ytimg.com/vi/ENRYh63IGEQ/2.jpg",
+      "startSeconds": 0,
+      "aspectRatio": "16:9",
       "embedBasis": "official-youtube-embed",
-      "previewEn": "Follow authentic prophetic guidance with clarity, calm reflection, and sound knowledge.",
-      "previewBn": "বিশুদ্ধ নাববী হিদায়াত স্পষ্টতা, প্রশান্ত চিন্তা ও সঠিক ইলমের সাথে অনুসরণ করুন।"
+      "licenseBasis": "Standard YouTube Embed via official YouTube IFrame Player API; zero rehosting or endorsement implied"
     },
     {
       "id": "abd-al-razzaq-al-badr",
@@ -55,11 +37,23 @@
       "channelHandle": "@wmngovksa",
       "channelUrl": "https://www.youtube.com/@wmngovksa",
       "youtubeVideoId": "GNY_QKHw0RU",
-      "startSeconds": 180,
-      "stillUrl": "https://i.ytimg.com/vi/GNY_QKHw0RU/2.jpg",
+      "startSeconds": 0,
+      "aspectRatio": "16:9",
       "embedBasis": "official-youtube-embed",
-      "previewEn": "You can now follow authentic Islamic lectures in English or Bangla.",
-      "previewBn": "এখন বিশুদ্ধ ইসলামী দারস সরাসরি বাংলা বা ইংরেজিতে শুনুন।"
+      "licenseBasis": "Standard YouTube Embed via official YouTube IFrame Player API; zero rehosting or endorsement implied"
+    },
+    {
+      "id": "salih-al-usaymi",
+      "name": "Shaykh Dr. Salih al-Usaymi",
+      "arabicName": "الشيخ د. صالح العصيمي",
+      "channelName": "Al-Masjid an-Nabawi Lessons",
+      "channelHandle": "@wmngovksa",
+      "channelUrl": "https://www.youtube.com/@wmngovksa",
+      "youtubeVideoId": "kmtbMxtb5ZY",
+      "startSeconds": 0,
+      "aspectRatio": "16:9",
+      "embedBasis": "official-youtube-embed",
+      "licenseBasis": "Standard YouTube Embed via official YouTube IFrame Player API; zero rehosting or endorsement implied"
     },
     {
       "id": "hasan-bukhari",
@@ -69,12 +63,10 @@
       "channelHandle": "@twjehDM",
       "channelUrl": "https://www.youtube.com/@twjehDM",
       "youtubeVideoId": "t9eCzb7tN5Y",
-      "startSeconds": 120,
-      "stillUrl": "https://i.ytimg.com/vi/t9eCzb7tN5Y/maxresdefault.jpg",
-      "stillPosition": "52% 20%",
+      "startSeconds": 0,
+      "aspectRatio": "16:9",
       "embedBasis": "official-youtube-embed",
-      "previewEn": "Hear Prophetic biography and Fiqh lessons live from Makkah without language barriers.",
-      "previewBn": "ভাষার বাধা ছাড়াই মক্কার হারামের সীরাহ ও ফিকহের দারস শুনুন।"
+      "licenseBasis": "Standard YouTube Embed via official YouTube IFrame Player API; zero rehosting or endorsement implied"
     },
     {
       "id": "salih-al-al-shaykh",
@@ -84,11 +76,10 @@
       "channelHandle": "@wmngovksa",
       "channelUrl": "https://www.youtube.com/@wmngovksa",
       "youtubeVideoId": "r-2EHZu_1x0",
-      "startSeconds": 180,
-      "stillUrl": "https://i.ytimg.com/vi/r-2EHZu_1x0/maxresdefault.jpg",
+      "startSeconds": 0,
+      "aspectRatio": "16:9",
       "embedBasis": "official-youtube-embed",
-      "previewEn": "Calm male Tafsir narration built for focused, distraction-free listening.",
-      "previewBn": "মনোযোগী ও শান্ত শোনার জন্য তাফসীর দারসের মার্জিত পুরুষ বর্ণনা।"
+      "licenseBasis": "Standard YouTube Embed via official YouTube IFrame Player API; zero rehosting or endorsement implied"
     },
     {
       "id": "abd-al-rahman-al-sudais",
@@ -98,11 +89,10 @@
       "channelHandle": "@twjehDM",
       "channelUrl": "https://www.youtube.com/@twjehDM",
       "youtubeVideoId": "eYIDb-U10s4",
-      "startSeconds": 120,
-      "stillUrl": "https://i.ytimg.com/vi/eYIDb-U10s4/maxresdefault.jpg",
+      "startSeconds": 0,
+      "aspectRatio": "16:9",
       "embedBasis": "official-youtube-embed",
-      "previewEn": "Direct voice-to-voice translation in dignified English and Bangladeshi Bengali.",
-      "previewBn": "মার্জিত ইংরেজি ও বাংলাদেশি বাংলায় সরাসরি কণ্ঠভিত্তিক দারস অনুবাদ।"
+      "licenseBasis": "Standard YouTube Embed via official YouTube IFrame Player API; zero rehosting or endorsement implied"
     }
   ]
 }

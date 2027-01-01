@@ -852,6 +852,66 @@ await test('v2.6.1-original-volume: full 0-100% range, zero floor, exact mute/un
   assert.deepEqual(gainCalls[gainCalls.length - 1], ['ramp', 0, 1.015]);
 });
 
+await test('v2.6.2-hero-3d-math: exact WebGL-to-CSS3D corner alignment, curved arcs & clean handoff', async () => {
+  const {
+    computeCss3dMatrix,
+    computeDevicePose,
+    computeVideoHandoff,
+    mulMat4,
+    projectCornerWithCss3d,
+  } = await import('../public/js/hero-3d-math.js');
+
+  // Build synthetic camera inverse matrix (translated to z=-7.65) and rotated tilted object matrix
+  const camInv = new Float64Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    0, -0.24, -7.65, 1,
+  ]);
+  const angY = -0.22;
+  const angX = 0.08;
+  const cy = Math.cos(angY); const sy = Math.sin(angY);
+  const cx = Math.cos(angX); const sx = Math.sin(angX);
+  const rotY = new Float64Array([cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1]);
+  const rotX = new Float64Array([1, 0, 0, 0, 0, cx, sx, 0, 0, -sx, cx, 0, 0, 0, 0, 1]);
+  const trans = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.35, -0.1, 1.55, 1]);
+  const objWorld = mulMat4(trans, mulMat4(rotY, rotX));
+
+  const fovDeg = 34;
+  const stageH = 540;
+  const cssScale = 200;
+  const { fovPx, matrix } = computeCss3dMatrix(camInv, objWorld, fovDeg, stageH, cssScale);
+
+  // Verify all 4 corners align with exact WebGL pinhole projection within < 0.01px
+  const mv = mulMat4(camInv, objWorld);
+  for (const [px, py] of [[-296, -185], [296, -185], [296, 185], [-296, 185]]) {
+    const cssPt = projectCornerWithCss3d(matrix, fovPx, px, py);
+    const gx = px / cssScale;
+    const gy = -py / cssScale;
+    const vx = mv[0] * gx + mv[4] * gy + mv[12];
+    const vy = mv[1] * gx + mv[5] * gy + mv[13];
+    const vz = mv[2] * gx + mv[6] * gy + mv[14];
+    const expectedX = (fovPx * vx) / (-vz);
+    const expectedY = (-fovPx * vy) / (-vz);
+    assert.ok(Math.abs(cssPt.x - expectedX) < 1e-4, `X corner mismatch: ${cssPt.x} vs ${expectedX}`);
+    assert.ok(Math.abs(cssPt.y - expectedY) < 1e-4, `Y corner mismatch: ${cssPt.y} vs ${expectedY}`);
+  }
+
+  // Verify single-video handoff never shows both devices or leaps during swap
+  assert.deepEqual(computeVideoHandoff(0, 1, 0), { attachIdx: 0, opacity: 1 });
+  assert.equal(computeVideoHandoff(0, 1, 0.39).opacity, 0, 'Handoff must dip to 0 before switching device');
+  assert.equal(computeVideoHandoff(0, 1, 0.5).attachIdx, 1, 'Incoming device must own video after midpoint');
+  assert.deepEqual(computeVideoHandoff(0, 1, 1), { attachIdx: 1, opacity: 1 });
+
+  // Verify curved non-colliding transition arcs on both desktop and mobile
+  const midIn = computeDevicePose(1, 0, 1, 0.5, 0, false, false);
+  const midOut = computeDevicePose(0, 0, 1, 0.5, 0, false, false);
+  assert.ok(midIn.z > midOut.z, 'Incoming Tablet must pass in front of outgoing Laptop');
+  const mobPhone = computeDevicePose(2, 2, 2, 1, 0, true, false);
+  const mobWing = computeDevicePose(0, 2, 2, 1, 0, true, false);
+  assert.ok(mobPhone.z > 1.5 && mobPhone.scale >= 0.85 && mobPhone.z > mobWing.z + 3 && mobPhone.scale > mobWing.scale * 1.8, 'Mobile foreground phone must stay prominent');
+});
+
 if (!process.exitCode) {
   console.log(`\nAll ${passed} isolated unit & server tests passed.`);
 }

@@ -1614,7 +1614,7 @@ export default {
         const ledger = await getLedgerRow(env);
         const acctQuota = await getAccountQuotaEdge(env, resolvedAuth?.user || null, ipHash);
         return json({
-          version: '2.6.1-cloud',
+          version: '2.6.2-cloud',
           csrfToken,
           auth: authPayload,
           learningLimits: {

@@ -249,7 +249,7 @@ await test('node-http-v26: CRUD, pagination, filters, IDOR 404, bookmarks, orpha
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const boot = await (await fetch(`${base}/api/bootstrap`)).json();
-    assert.equal(boot.version, '2.6.1');
+    assert.equal(boot.version, '2.6.2');
     const csrf = boot.csrfToken;
 
     // Provision Guest A and Guest B
@@ -482,7 +482,7 @@ await test('worker-d1-parity: /api/transcripts, /api/bookmarks, SRT 200/422, orp
   const callWorker = (p, init = {}) => worker.fetch(new Request(`https://darsvoice-staging.pages.dev${p}`, init), env);
 
   const boot = await (await callWorker('/api/bootstrap')).json();
-  assert.equal(boot.version, '2.6.1-cloud');
+  assert.equal(boot.version, '2.6.2-cloud');
   const csrf = boot.csrfToken;
 
   const gRes = await callWorker('/api/auth/guest', { method: 'POST', headers: { 'x-darsvoice-csrf': csrf } });

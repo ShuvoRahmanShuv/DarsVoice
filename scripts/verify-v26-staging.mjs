@@ -61,12 +61,12 @@ async function main() {
 
   try {
     let csrf = '';
-    await check('staging-v26-bootstrap: returns v2.6.1-cloud via same-origin proxy with no workers.dev leak', async () => {
+    await check('staging-v26-bootstrap: returns v2.6.2-cloud via same-origin proxy with no workers.dev leak', async () => {
       const res = await fetch(`${STAGING_ORIGIN}/api/bootstrap`, { headers: { Origin: STAGING_ORIGIN } });
       assert.equal(res.status, 200);
       assert.equal((res.headers.get('access-control-allow-origin') || '').includes('workers.dev'), false);
       const data = await res.json();
-      assert.equal(data.version, '2.6.1-cloud');
+      assert.equal(data.version, '2.6.2-cloud');
       assert.equal(data.auth?.googleAuthConfigured, true);
       assert.equal(data.learningLimits.guestTranscripts, 25);
       assert.equal(data.learningLimits.guestRetentionDays, 30);
