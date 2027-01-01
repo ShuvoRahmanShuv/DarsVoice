@@ -9,9 +9,55 @@
 export const DEVICE_KEYS = ['laptop', 'tablet', 'phone'];
 export const FOCUS_HOLD_MS = 4300;
 export const TRANSITION_MS = 920;
-export const MONTAGE_HOLD_MS = 1750;
+export const MONTAGE_HOLD_MS = 1600;
 export const CSS_SCALE_PX_PER_UNIT = 200;
 export const HERO_FOV_DEG = 34;
+
+const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+export function nextScholarIndex(currentIdx, count) {
+  if (!Number.isInteger(count) || count <= 0) return 0;
+  return (((Number(currentIdx) || 0) + 1) % count + count) % count;
+}
+
+/**
+ * Computes the next safe in-buffer seek target so YouTube never stalls past
+ * its currently buffered DASH window during progressive seeking.
+ */
+export function computeStepSeekHop(currentSec, targetSec, bufferedSec) {
+  const cur = Number.isFinite(currentSec) ? currentSec : 0;
+  const tgt = Number.isFinite(targetSec) ? targetSec : 0;
+  const buf = Number.isFinite(bufferedSec) ? bufferedSec : 0;
+  if (cur >= tgt - 0.35) return tgt;
+  return Math.min(tgt, Math.max(cur + 10, buf - 2.0));
+}
+
+export function isTimeInClipStartWindow(currentSec, clipStartSec, tolBefore = 0.25, tolAfter = 0.85) {
+  return (
+    Number.isFinite(currentSec) &&
+    Number.isFinite(clipStartSec) &&
+    currentSec >= clipStartSec - tolBefore &&
+    currentSec <= clipStartSec + tolAfter
+  );
+}
+
+export function validateScholarClipEntry(entry) {
+  if (!entry || typeof entry !== 'object') return { ok: false, reason: 'missing-entry' };
+  const vid = String(entry.videoId || entry.youtubeVideoId || '');
+  if (!YT_ID_RE.test(vid)) return { ok: false, reason: 'invalid-video-id' };
+  const preroll = Number(entry.prerollStartMs);
+  const start = Number(entry.clipStartMs);
+  const end = Number(entry.clipEndMs);
+  if (!Number.isFinite(preroll) || !Number.isFinite(start) || !Number.isFinite(end)) {
+    return { ok: false, reason: 'invalid-timestamps' };
+  }
+  if (start <= 0) return { ok: false, reason: 'clip-start-must-be-positive' };
+  if (preroll < 0 || preroll >= start) return { ok: false, reason: 'invalid-preroll' };
+  const dur = end - start;
+  if (dur < 1000 || dur > 2200) return { ok: false, reason: 'clip-duration-out-of-range' };
+  if (end > 58500) return { ok: false, reason: 'clip-end-exceeds-safe-window' };
+  return { ok: true, reason: null };
+}
 
 export function clamp01(v) {
   return v <= 0 ? 0 : v >= 1 ? 1 : v;

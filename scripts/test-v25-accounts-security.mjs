@@ -646,6 +646,23 @@ await test('worker-d1-v25: credentialed CORS, CSRF, guest mode, work sessions CR
   const rl4 = await worker.fetch(new Request('https://darsvoice-api.bayan-studio.workers.dev/api/auth/google/start', { headers: { 'CF-Connecting-IP': '203.0.113.12' } }), env);
   assert.equal(rl4.status, 429);
 
+  // Demo catalog returns relative /demo/... via Pages proxy and PRODUCTION_ORIGIN directly
+  const demoProxied = await (await worker.fetch(
+    new Request('https://darsvoice-staging.pages.dev/api/demo/catalog', {
+      headers: { 'x-darsvoice-proxy': 'pages-service-binding' },
+    }),
+    env
+  )).json();
+  assert.equal(demoProxied.originalAudioUrl, '/demo/demo_arabic_tawheed.wav');
+  assert.ok(demoProxied.englishTracks.every((t) => t.url.startsWith('/demo/')));
+  assert.ok(demoProxied.bengaliTracks.every((t) => t.url.startsWith('/demo/')));
+
+  const demoDirect = await (await worker.fetch(
+    new Request('https://darsvoice-api.bayan-studio.workers.dev/api/demo/catalog'),
+    env
+  )).json();
+  assert.equal(demoDirect.originalAudioUrl, `${env.PRODUCTION_ORIGIN}/demo/demo_arabic_tawheed.wav`);
+
   d1._db.close();
 });
 

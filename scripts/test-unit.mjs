@@ -200,12 +200,13 @@ await test('quota-guard: enforces concurrent limit, TPM cap, heartbeat accountin
 
 // 5. HTTP Server Security, Static Assets, and Ephemeral Token Lifecycle
 await test('http-server: enforces CSRF, hides API key, serves UI with CSP, and tracks sessions', async () => {
-  const tmpLedger = path.join(os.tmpdir(), `darsvoice-srv-test-${Date.now()}.json`);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'darsvoice-srv-test-'));
+  const tmpLedger = path.join(tmpDir, 'quota.json');
   const fakeSecretKey = 'FAKE_SECRET_DO_NOT_LEAK_12345';
   const testConfig = {
     rootDir: process.cwd(),
     publicDir: path.join(process.cwd(), 'public'),
-    dataDir: os.tmpdir(),
+    dataDir: tmpDir,
     host: '127.0.0.1',
     port: 0,
     geminiApiKey: fakeSecretKey,
@@ -910,6 +911,57 @@ await test('v2.6.2-hero-3d-math: exact WebGL-to-CSS3D corner alignment, curved a
   const mobPhone = computeDevicePose(2, 2, 2, 1, 0, true, false);
   const mobWing = computeDevicePose(0, 2, 2, 1, 0, true, false);
   assert.ok(mobPhone.z > 1.5 && mobPhone.scale >= 0.85 && mobPhone.z > mobWing.z + 3 && mobPhone.scale > mobWing.scale * 1.8, 'Mobile foreground phone must stay prominent');
+});
+
+await test('v2.6.2-scholar-montage-manifest: deterministic sequence, verified clip windows, zero Math.random', async () => {
+  const {
+    computeStepSeekHop,
+    isTimeInClipStartWindow,
+    nextScholarIndex,
+    validateScholarClipEntry,
+  } = await import('../public/js/hero-3d-math.js');
+
+  const manifest = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'public/data/hero-scholars.json'), 'utf8'));
+  assert.equal(manifest.sequenceMode, 'deterministic-sequential');
+  assert.equal(manifest.scholars.length, 7);
+  assert.equal(manifest.scholars[0].id, 'salih-al-fawzan');
+  assert.equal(manifest.scholars[0].videoId, 'jiq-rhlAt5w');
+
+  const seenIds = new Set();
+  for (const s of manifest.scholars) {
+    assert.equal(seenIds.has(s.id), false, `Duplicate scholar id ${s.id}`);
+    seenIds.add(s.id);
+    const v = validateScholarClipEntry(s);
+    assert.equal(v.ok, true, `${s.id} failed validation: ${v.reason}`);
+    assert.equal(s.videoId, s.youtubeVideoId);
+    assert.equal('startSeconds' in s, false, `${s.id} must not carry stale startSeconds`);
+  }
+
+  // Deterministic wrap-around sequence 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 0
+  let cur = 0;
+  const seq = [cur];
+  for (let i = 0; i < 7; i += 1) {
+    cur = nextScholarIndex(cur, 7);
+    seq.push(cur);
+  }
+  assert.deepEqual(seq, [0, 1, 2, 3, 4, 5, 6, 0]);
+
+  // Progressive in-buffer step-seek stays bounded inside buffered range
+  assert.equal(computeStepSeekHop(0, 45, 19.8), 17.8);
+  assert.equal(computeStepSeekHop(40, 45, 55), 45);
+  assert.equal(computeStepSeekHop(44.8, 45, 55), 45);
+
+  // Clip start window rejects t=0 and out-of-window frames
+  assert.equal(isTimeInClipStartWindow(0, 23), false);
+  assert.equal(isTimeInClipStartWindow(22.9, 23), true);
+  assert.equal(isTimeInClipStartWindow(23.7, 23), true);
+  assert.equal(isTimeInClipStartWindow(24.5, 23), false);
+
+  // Zero Math.random() across hero showcase modules
+  for (const rel of ['public/js/hero-devices.js', 'public/js/hero-3d-scene.js', 'public/js/hero-3d-math.js']) {
+    const src = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+    assert.equal(/Math\.random\s*\(/.test(src), false, `${rel} must not use Math.random()`);
+  }
 });
 
 if (!process.exitCode) {

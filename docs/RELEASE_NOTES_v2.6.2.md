@@ -7,91 +7,80 @@
 
 ## 1. Summary of Changes vs. v2.6.1 `#voices`
 
-The `#voices` showcase was rebuilt from the ground up to resolve the visual and architectural defects in v2.6.1:
+The `#voices` showcase was rebuilt from the ground up with real sculpted 3D hardware and a deterministic 7-scholar moving-video excerpt montage:
 
 - **Real sculpted 3D hardware instead of flat CSS cards:** Procedural Three.js / WebGL Laptop (CNC aluminum unibody, 72 `InstancedMesh` backlit keys, trackpad, speaker micro-grilles, hinge barrel), Tablet (chamfered aluminum slab, side buttons, camera dot), and Smartphone (brushed titanium body, antenna inlays, Dynamic Island, home indicator).
-- **Actual moving official lecture video instead of static photos or duplicate frames:** Zero `<img>` tags in `#voices`. Exactly one active `youtube-nocookie.com` video player is displayed at a time on whichever device holds focus; both secondary devices display understated procedural DarsVoice Studio OLED idle artwork (`CanvasTexture`).
+- **Deterministic 7-scholar moving excerpt montage (zero photos, zero random order, zero `startSeconds: 0` intros):**
+  - Strictly sequential order: **Scholar 1 → 2 → 3 → 4 → 5 → 6 → 7 → Repeat** (`0 → 1 → 2 → 3 → 4 → 5 → 6 → 0`).
+  - Zero `<img>` tags in `#voices`, zero `Math.random()`, zero competing timers, zero uncontrolled `loadVideoById()` loops.
+  - Each scholar owns a dedicated `https://www.youtube-nocookie.com` IFrame slot managed by ONE `80 ms` epoch-guarded state machine (`IDLE → CREATING → BOOTING → SEEKING → ARMED_PAUSED → PREROLLING → READY → ACTIVE → COOLING → ARMED_PAUSED`).
+  - Exactly one live scholar video is displayed at a time on whichever device holds focus; both secondary devices display quiet procedural DarsVoice Studio OLED idle artwork (`CanvasTexture`).
 - **Two independent coordinated timelines:**
   - **Timeline A (3D Device Focus):** `Laptop → Tablet → Smartphone → Laptop` (`4300 ms` hold, `920 ms` curved non-colliding depth arc transitions, single-video handoff dip).
-  - **Timeline B (Scholar Montage):** `~1750 ms` double-buffered rotation across 7 verified official scholar lecture embeds, keeping the live video visible while buffering the next clip.
-- **Compact Male Voice panel & clutter removal:** Preserved `"Calm, dignified male voices. Ready in one tap."`, one-line description, live `/api/tts/voices` male chip hydration, minimal `Play` previews (`George`, `ওমর`, `Bob`), `All Male Voices →`, and discreet `Pause` / `Resume` control. Removed the old theater topbar, footer, scholar roster, and redundant copy below the showcase.
+  - **Timeline B (Scholar Montage):** `~1.5–1.7 s` verified on-camera speaking excerpts with `200 ms` crossfades, buffering excluded from clip duration.
+- **Staging CSP warning resolved:** Updated `buildDemoCatalog()` in [`worker/src/index.mjs`](../worker/src/index.mjs) via `resolveDemoMediaBase()` to return same-origin relative `/demo/...` URLs when routed through the Pages Service Binding (`x-darsvoice-proxy: pages-service-binding`), while preserving `env.PRODUCTION_ORIGIN`-prefixed URLs for direct `workers.dev` callers.
 - **v2.6.1 regressions preserved:** Mobile Original-Arabic volume `0%–100%` fix, all 8 published Bangla tutorials, Google OAuth, guest mode, transcripts, bookmarks, SRT export, quotas, and privacy remain intact.
 
 ---
 
-## 2. 3D Technical Architecture & Key Engineering Fixes
+## 2. Technical Architecture & Key Engineering Fixes
 
 | Component | Details |
 | :--- | :--- |
-| **3D Engine** | Vendored single-file [`public/vendor/three.module.min.js`](../public/vendor/three.module.min.js) (`three@0.170.0`, MIT License in [`THREE_LICENSE.txt`](../public/vendor/THREE_LICENSE.txt)), `691,648 B` (`675.4 KiB`) raw / `172,158 B` (`168.1 KiB`) gzip. Zero external CDN dependency, zero `three.core.js` split. |
-| **Lighting & Materials** | Procedural `PMREMGenerator` studio softbox environment, ACESFilmic tone mapping (`exposure: 1.32`), brushed anodized aluminum roughness canvas, dynamic contact shadow planes. |
-| **Exact WebGL-to-CSS3D Alignment** | Pure math module [`public/js/hero-3d-math.js`](../public/js/hero-3d-math.js) projects the focused device `screenAnchor` matrix to CSS `perspective` + `matrix3d(...)` with `< 1e-4 px` corner error proven in [`scripts/test-unit.mjs`](../scripts/test-unit.mjs). Synchronous layout flush (`void videoHost.offsetWidth`) eliminates miniature flashes on `phone → laptop` transitions. |
-| **Pre-Buffer Anti-Throttle** | Active slot uses opaque `#040705` backing at `z-index: 2`; buffering standby slot stays at `opacity: 0.01; z-index: 1` and `videoHost` remains `visibility: visible; opacity >= 0.005` while `isVideoAllowed()` is true so Chromium does not freeze cross-origin video decoding. |
-| **YouTube Mid-Stream `-1` Stall Fix** | Isolated CDP probes proved passing `start > 0` in `playerVars` or `loadVideoById()` (or seeking past the opening buffered segment) freezes long YouTube lecture embeds at `pState=-1` / `3`. Setting `startSeconds: 0` (omitting `start`) allowed all 7/7 scholars to reach `pState=1` on `https://www.youtube-nocookie.com` in `124–603 ms` (`1575 ms` cold boot). |
-| **Active-Slot Error Recovery** | `onError` records `ev.data` as `errorCode` in `window.__darsvoiceHeroDebug.slotStates`. If the active slot errors without a ready standby slot, `recoverFailedActiveSlot()` clears `videoReady` so the focused screen falls back cleanly to its dark OLED DarsVoice UI instead of a black cavity or pause/error overlay. |
-| **Lazy Load & Background Pause** | Zero Three.js import, WebGL loop, or iframe bytes until approaching viewport. Respects `content-visibility: auto`, `contentvisibilityautostatechange`, `IntersectionObserver`, `visibilitychange`, `prefers-reduced-motion`, and `navigator.connection.saveData` / `2g`. |
-| **Graceful WebGL Fallback** | Non-photo architectural fallback layout renders automatically if WebGL is unavailable or context is lost. |
-| **Service Worker** | Cache bumped to `darsvoice-shell-v4-8` in [`public/sw.js`](../public/sw.js), precaching `three.module.min.js`, `hero-3d-math.js`, and `hero-3d-scene.js`. |
-| **Modern Web Guidance Note** | Standard cross-browser Three.js + CSS3D matrix projection and `content-visibility: auto` / `contentvisibilityautostatechange` were applied; the volatile `interactive-content-in-3d-scenes` (`canvas-html`) feature was not used. |
+| **3D Engine** | Vendored single-file [`public/vendor/three.module.min.js`](../public/vendor/three.module.min.js) (`three@0.170.0`, MIT License in [`THREE_LICENSE.txt`](../public/vendor/THREE_LICENSE.txt)), `691,648 B` (`675.4 KiB`) raw / `172,158 B` (`168.1 KiB`) gzip. Zero external CDN dependency. |
+| **Exact WebGL-to-CSS3D Alignment** | Pure math module [`public/js/hero-3d-math.js`](../public/js/hero-3d-math.js) projects the focused device `screenAnchor` matrix to CSS `perspective` + `matrix3d(...)` with `< 1e-4 px` corner error proven in [`scripts/test-unit.mjs`](../scripts/test-unit.mjs). Synchronous layout flush eliminates miniature flashes on `phone → laptop`. |
+| **Progressive In-Buffer Step-Seek** | Unauthenticated `youtube-nocookie.com` embeds stall at `pState=-1` when initialized with `start > 0`, and hit a BotGuard cutoff at `t >= 60.0 s`. All 7 slots initialize at `0`, pre-warm sequentially (max 2 concurrent cold boots) via `computeStepSeekHop(cur, target, bufSec)` inside `bufSec - 2.0`, and stay strictly below `58.3 s`. |
+| **4.8 s Silent HUD-Fade Pre-Roll** | Each slot unpauses `4.8 s` ahead of its turn (`prerollStartMs = clipStartMs - 4800`, `pointer-events: none`, `unloadModule('captions')`/`unloadModule('cc')`, `HUD_CLEAR_MS = 3600 ms`) so YouTube's transient `||` / title / `More videos` / logo overlays auto-hide completely before reveal. |
+| **Warm Standby & Error Recovery** | Pre-buffering slots run at `opacity: 0.01; z-index: 1` behind the opaque `#040705` active slot. `retryCount` resets on healthy `ARMED_PAUSED` and `ACTIVE` transitions (`STALL_RETRY_MS = 14000 ms`). Failed or drifting slots never expose wrong timestamps or YouTube error screens — they revert cleanly to dark OLED Studio UI. |
+| **Lazy Load & Background Pause** | Zero DOM slots/iframes in HTML (`#dv3d-video-viewport` populated lazily only when video is allowed). Pauses via `content-visibility: auto`, `contentvisibilityautostatechange`, `IntersectionObserver`, `visibilitychange`, `prefers-reduced-motion`, and `navigator.connection.saveData` / `2g`. |
+| **Service Worker** | Cache bumped to `darsvoice-shell-v4-9` in [`public/sw.js`](../public/sw.js). |
+| **Why Official YouTube Embeds Are Retained** | 4 of the 7 official lecture videos carry **Standard YouTube License** and 3 carry **Creative Commons Attribution (YouTube)**; no copyrighted YouTube lectures are downloaded or rehosted. |
+| **Modern Web Guidance Note** | Cross-browser Three.js + CSS3D matrix projection and `content-visibility: auto` / `contentvisibilityautostatechange` were applied; the volatile `interactive-content-in-3d-scenes` (`canvas-html`) feature was not used. |
 
 ---
 
-## 3. Verified 7-Scholar Official Embed Manifest
+## 3. Verified 7-Scholar Excerpt Manifest
 
-Source file: [`public/data/hero-scholars.json`](../public/data/hero-scholars.json) (`version: "2.6.2"`).  
-All 7 entries are official institutional or scholar channel embeds via the YouTube IFrame Player API (`https://www.youtube-nocookie.com`), verified `16:9` widescreen on-camera footage via YouTube `oEmbed`, `playabilityStatus: OK`, `playableInEmbed: true`, and mid-video frame inspection (`1.jpg` / `2.jpg` / `3.jpg`). Zero static scholar photos, zero rehosting, zero scraping, zero AI faces, and no personal scholar endorsement implied.
+Source file: [`public/data/hero-scholars.json`](../public/data/hero-scholars.json) (`version: "2.6.2"`, `sequenceMode: "deterministic-sequential"`).  
+Every timestamp interval was individually verified via frame-strip inspection to show the scholar clearly on camera speaking, with `clipEndMs <= 56700` safely below YouTube's `59.9 s` unauthenticated cutoff.
 
-| # | Scholar | Channel | Video ID | `startSeconds` | Basis |
-| :--- | :--- | :--- | :--- | :---: | :--- |
-| 1 | Shaykh Dr. Salih al-Fawzan | [`@dralfawzann`](https://www.youtube.com/@dralfawzann) | `jiq-rhlAt5w` | `0` | Replaces vertical Short `VRnMrS18spU` (all 5 `@twjehDM` al-Fawzan candidates were static banners/split-screen). |
-| 2 | Shaykh Prof. Dr. Sulayman al-Ruhayli | [`@sualruhaily`](https://www.youtube.com/@sualruhaily) | `ENRYh63IGEQ` | `0` | Standard YouTube Embed (`official-youtube-embed`). |
-| 3 | Shaykh Prof. Dr. Abd al-Razzaq al-Badr | [`@wmngovksa`](https://www.youtube.com/@wmngovksa) | `GNY_QKHw0RU` | `0` | Standard YouTube Embed (`official-youtube-embed`). |
-| 4 | Shaykh Dr. Salih al-Usaymi | [`@wmngovksa`](https://www.youtube.com/@wmngovksa) | `kmtbMxtb5ZY` | `0` | Standard YouTube Embed (`official-youtube-embed`). |
-| 5 | Shaykh Prof. Dr. Hasan Bukhari | [`@twjehDM`](https://www.youtube.com/@twjehDM) | `t9eCzb7tN5Y` | `0` | Standard YouTube Embed (`official-youtube-embed`). |
-| 6 | Shaykh Salih Al al-Shaykh | [`@wmngovksa`](https://www.youtube.com/@wmngovksa) | `r-2EHZu_1x0` | `0` | Standard YouTube Embed (`official-youtube-embed`). |
-| 7 | Shaykh Prof. Dr. Abd al-Rahman al-Sudais | [`@twjehDM`](https://www.youtube.com/@twjehDM) | `eYIDb-U10s4` | `0` | Standard YouTube Embed (`official-youtube-embed`). |
+| # | `id` | `displayName` | `sourceChannel` | `videoId` | `prerollStartMs` | `clipStartMs` | `clipEndMs` | License |
+| :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
+| 1 | `salih-al-fawzan` | Shaykh Dr. Salih al-Fawzan | [`@dralfawzann`](https://www.youtube.com/@dralfawzann) | `jiq-rhlAt5w` | `44700` | `49500` | `51100` | Creative Commons Attribution (YouTube) |
+| 2 | `sulayman-al-ruhayli` | Shaykh Prof. Dr. Sulayman al-Ruhayli | [`@sualruhaily`](https://www.youtube.com/@sualruhaily) | `ENRYh63IGEQ` | `18200` | `23000` | `24600` | Standard YouTube License |
+| 3 | `abd-al-razzaq-al-badr` | Shaykh Prof. Dr. Abd al-Razzaq al-Badr | [`@wmngovksa`](https://www.youtube.com/@wmngovksa) | `GNY_QKHw0RU` | `50400` | `55200` | `56700` | Standard YouTube License |
+| 4 | `salih-al-usaymi` | Shaykh Dr. Salih al-Usaymi | [`@wmngovksa`](https://www.youtube.com/@wmngovksa) | `kmtbMxtb5ZY` | `5700` | `10500` | `12100` | Standard YouTube License |
+| 5 | `hasan-bukhari` | Shaykh Prof. Dr. Hasan Bukhari | [`@twjehDM`](https://www.youtube.com/@twjehDM) | `t9eCzb7tN5Y` | `11200` | `16000` | `17600` | Creative Commons Attribution (YouTube) |
+| 6 | `salih-al-al-shaykh` | Shaykh Salih Al al-Shaykh | [`@wmngovksa`](https://www.youtube.com/@wmngovksa) | `r-2EHZu_1x0` | `11200` | `16000` | `17600` | Standard YouTube License |
+| 7 | `abd-al-rahman-al-sudais` | Shaykh Prof. Dr. Abd al-Rahman al-Sudais | [`@twjehDM`](https://www.youtube.com/@twjehDM) | `eYIDb-U10s4` | `11200` | `16000` | `17600` | Creative Commons Attribution (YouTube) |
 
 ---
 
-## 4. Measured Performance & Verification Results
+## 4. Measured Performance & Cross-Browser Verification
 
-### Cross-Browser Visual QA (Local D3D11 ANGLE)
-Harness: `scratch/v262-qa/capture_and_verify.mjs` (outside Git repo).
+### Local D3D11 Montage QA (`verify_v262_montage.mjs`)
 
-| Browser | Engine / ANGLE | FPS Estimate | Distinct Scholars Played | `<img>` in `#voices` | Overflow (`1440`/`1280`/`820`/`390`) | `reduced-motion` Iframes | `saveData`/`2g` Iframes | Console / CSP Errors |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Chrome | `webgl-three` / `d3d11` | `42` | `7/7` | `0` | `false` (all 4) | `0` | `0` | `0` / `0` |
-| Edge | `webgl-three` / `d3d11` | `33` | `6/7` (#7 `ready=true`, `t=0.58s`) | `0` | `false` (all 4) | `0` | `0` | `0` / `0`* |
-
-*\*Edge built-in extension noise (`Receiving end does not exist.`) is filtered; zero `chrome.runtime` calls exist in `public/js/*.js`.*
+| Browser | Engine / ANGLE | FPS | Sequence (`clipHistory[0..7]`) | Clip Durations (`seq 1..7`) | `maxGapMs` | `failed` | Pause/Resume | Tab Visibility | `reduced-motion` / `saveData` | Console / CSP |
+| :--- | :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Chrome | `webgl-three` / `d3d11` | `34` | `[0,1,2,3,4,5,6,0]` | `1603, 1672, 1271, 1616, 1609, 1603, 1594 ms` | `542 ms` | `[]` | PASS | PASS | `0` / `0` iframes | `0` / `0` |
+| Edge | `webgl-three` / `d3d11` | `18–28` | `[0,1,2,3,4,5,6,0]` | `1666, 1601, 1365, 1753, 1770, 1601, 1356 ms` | `393 ms` | `[]` | PASS | PASS | `0` / `0` iframes | `0` / `0` |
 
 ### Motion Recording (`ffprobe`)
-- **File:** `scratch/v262-qa/v262_showcase_motion.mp4` (`220` CDP screencast frames)
-- **Codec / Container:** `h264`, `1280×720`, `yuv420p`, `bt709`, `11/1 fps`, `duration: 20.000000 s`, `size: 743,226 B`
-- **Contact Sheet:** `scratch/v262-qa/v262_motion_sheet.jpg` (4×4 grid inspected visually)
-- **Still Captures Inspected:** `chrome_desktop_1440_laptop.png`, `chrome_desktop_1440_tablet.png`, `chrome_desktop_1440_phone.png`, `chrome_desktop_1280.png`, `chrome_tablet_820.png`, `chrome_mobile_390.png`, `chrome_reduced_motion.png`, `edge_desktop_1440_laptop.png`, `edge_mobile_390.png` (plus `test_dpr1_mobile.png`, `fresh_mobile_390_dpr2.png`, `test_dpr2_flat2d.png`).
+- **File:** `scratch/v262-qa/v262_montage_motion.mp4` (`358` CDP screencast frames)
+- **Format:** `h264`, `1280×720`, `yuv420p`, `bt709`, `15/1 fps`, `duration: 23.866667 s`, `size: 1,081,803 B`
+- **Strips & Contact Sheet:** `scratch/v262-qa/chrome_all_7_strip.jpg`, `edge_all_7_strip.jpg`, `v262_montage_sheet.jpg`
+- **Individual Frames & Responsive Shots:** `chrome_scholar_1..7_*.png`, `edge_scholar_1..7_*.png`, `chrome_1440_laptop/tablet/phone.png`, `chrome_mobile_390.png`, `chrome_reduced_motion.png`, `edge_1440_laptop.png`.
 
-### Known Verification Observations (Transparent)
-- **Headless CDP `deviceScaleFactor: 2` OOPIF artifact:** In headless Chromium/Edge with CDP `Emulation.setDeviceMetricsOverride({ deviceScaleFactor: 2 })`, cross-origin YouTube OOPIFs render at `1/dpr` scale (`50%×50%` top-left quarter) in **both** CSS `matrix3d` and flat 2D `translate/scale` (`test_dpr2_flat2d.png`), while `dpr: 1` renders full edge-to-edge 16:9 (`test_dpr1_mobile.png`). Real physical HiDPI device verification (Samsung Galaxy A24) remains owner-deferred.
-- **Opening intro frames (`t=0..2s`):** Because YouTube lecture embeds require `startSeconds: 0` to avoid the mid-stream `-1` stall, some clips briefly show their official channel opening title graphic before cutting to the scholar on camera.
+### Known Verification Observations
+- **Headless CDP `deviceScaleFactor: 2` OOPIF artifact:** In headless Chromium/Edge with CDP `Emulation.setDeviceMetricsOverride({ deviceScaleFactor: 2 })`, cross-origin YouTube OOPIFs render at `1/dpr` scale (`50%×50%`) in both CSS `matrix3d` and flat 2D `translate/scale`; `dpr: 1` renders full edge-to-edge 16:9. Physical Samsung Galaxy A24 verification remains owner-deferred.
+- **Transient snapshot timing:** In the local Chrome run, `chrome_scholar_3_abd-al-razzaq-al-badr.png` snapped just as clip #3 faded out (`56.35 s → 56.55 s`), while `edge_all_7_strip.jpg` panel 3 and `v262_montage_sheet.jpg` show `al-Badr` clearly on camera across both Laptop and Phone.
 
-### Automated Regression Suite
-| Check | Result |
-| :--- | :--- |
-| `node --check` (10 JS/MJS files) | PASS (exit `0`) |
-| `npm test` (`scripts/test-unit.mjs`) | PASS (`14/14`, exit `0`) |
-| `node scripts/test-v1-features.mjs` | PASS (`7/7`, exit `0`) |
-| `node scripts/test-stage2-kb.mjs` | PASS (`214 docs, lookup=0.70 ms`, exit `0`) |
-| `node scripts/test-v25-accounts-security.mjs` | PASS (`5/5`, exit `0`) |
-| `node scripts/test-v26-learning.mjs` | PASS (`6/6`, exit `0`) |
-| `node scripts/test-v261-mobile-volume.mjs --browser chrome` | PASS (`390×844`, exit `0`) |
-| `node scripts/test-v261-mobile-volume.mjs --browser edge` | PASS (`390×844`, exit `0`) |
-| Android `.\gradlew.bat testDebugUnitTest --no-daemon` | PASS (`ANDROID_EXIT=0`, `BUILD SUCCESSFUL`) |
+### Regression Suite Summary
+All automated checks pass (see session delivery report for exact exit codes): `node --check`, `npm test` (`15/15`), `test-v1-features.mjs` (`7/7`), `test-stage2-kb.mjs`, `test-v25-accounts-security.mjs` (`5/5`), `test-v26-learning.mjs` (`6/6`), `test-v261-mobile-volume.mjs` (Chrome & Edge `390×844`), and Android `gradlew.bat testDebugUnitTest --no-daemon`.
 
 ---
 
 ## 5. Rollback & Production Release Gate
 
-- **Production untouched:** `darsvoice.pages.dev`, `darsvoice-api` (`2.6.1-cloud`), `darsvoice-db`, `main` (`68460da`), `v2.6.0`, and `v2.6.1` were not altered. No database migrations were added.
-- **Rollback path:** Revert to `v2.6.1` (`68460da`) at any time, or do not merge `feat/v2.6.2-cinematic-hero-redesign` into `main`.
-- **Files intentionally unchanged:** `public/release-meta.json`, `scripts/verify-v26-production.mjs`, `android/`, and all database migrations.
+- **Production untouched:** `darsvoice.pages.dev`, `darsvoice-api` (`2.6.1-cloud`), `darsvoice-db`, `main` (`68460da`), `v2.6.0`, and `v2.6.1` were not altered.
+- **Rollback path:** Remain on `v2.6.1` (`68460da`) or revert `feat/v2.6.2-cinematic-hero-redesign`.

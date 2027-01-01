@@ -260,19 +260,12 @@
               <div class="dv3d-ambient-backdrop" aria-hidden="true"></div>
               <canvas id="hero-3d-canvas" class="dv3d-canvas" aria-hidden="true"></canvas>
 
-              <!-- Exact perspective-matched DOM video plane hosting strictly 2 double-buffered official YouTube slots -->
+              <!-- Exact perspective-matched DOM video plane populated lazily with deterministic official YouTube clip slots -->
               <div class="dv3d-video-layer" aria-hidden="true">
                 <div id="hero-3d-video-host" class="dv3d-screen-host" data-device="laptop" data-video-live="false">
                   <div class="dv3d-phone-notch" aria-hidden="true"><span></span></div>
 
-                  <div class="dv3d-video-viewport">
-                    <div class="dv3d-yt-slot-wrap" data-slot="a" data-active="false">
-                      <div id="dv3d-yt-slot-a" class="dv3d-yt-iframe"></div>
-                    </div>
-                    <div class="dv3d-yt-slot-wrap" data-slot="b" data-active="false">
-                      <div id="dv3d-yt-slot-b" class="dv3d-yt-iframe"></div>
-                    </div>
-                  </div>
+                  <div id="dv3d-video-viewport" class="dv3d-video-viewport"></div>
 
                   <div class="dv3d-phone-companion" aria-hidden="true">
                     <span class="dv3d-phone-kicker">DarsVoice</span>
