@@ -4,6 +4,15 @@ import { GeminiLiveTranslateClient } from './gemini-live-client.js';
 import { ModularStudioTranslateClient } from './modular-live-client.js';
 import { PipelineDiagnostics } from './diagnostics.js';
 import { bytesToBase64 } from './pcm-utils.js';
+import {
+  applyGainNodeSmooth,
+  applyVolumeToYouTubePlayer,
+  clampVolumePercent,
+  computeDuckedGain,
+  loadStoredOriginalVolumePercent,
+  saveStoredOriginalVolumePercent,
+  toggleMutePercent,
+} from './volume-control.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -263,9 +272,12 @@ const state = {
   usingIsolatedTab: false,
   playerWindow: null,
   playerTabReady: false,
+  originalVolumePct: 5,
   lastNonZeroOrigVolume: 0.05,
   lastNonZeroTransVolume: 1.0,
   translatedMuted: false,
+  ytSyncedOrigPct: null,
+  ytSyncedOrigMuted: false,
   duckRestoreTimer: null,
   isTranslatorSpeaking: false,
   suppressLocalAudio: true,
@@ -349,9 +361,69 @@ function syncSlider(slider, valueText) {
   if (!slider) return;
   const min = Number(slider.min) || 0;
   const max = Number(slider.max) || 100;
-  const pct = max > min ? ((Number(slider.value) - min) / (max - min)) * 100 : 0;
-  slider.style.setProperty('--control-value', `${pct.toFixed(1)}%`);
+  const val = Number(slider.value);
+  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+  slider.style.setProperty('--attr-min', String(min));
+  slider.style.setProperty('--attr-max', String(max));
+  slider.style.setProperty('--control-value', String(val));
+  slider.style.setProperty('--slider-progress', `${pct.toFixed(1)}%`);
   if (valueText) slider.setAttribute('aria-valuetext', valueText);
+}
+
+function applyOriginalVolume(rawPct, { fromUser = true, persist = true } = {}) {
+  const pct = clampVolumePercent(rawPct, state.originalVolumePct);
+  state.originalVolumePct = pct;
+  if (pct > 0) state.lastNonZeroOrigVolume = pct / 100;
+  if (ui.origVolumeSlider) {
+    ui.origVolumeSlider.value = String(pct);
+    syncSlider(ui.origVolumeSlider, `${pct} percent`);
+  }
+  if (ui.origVolumeVal) ui.origVolumeVal.textContent = `${pct}%`;
+  if (ui.muteOrigBtn) {
+    ui.muteOrigBtn.textContent = pct === 0 ? 'Unmute Arabic' : 'Mute Arabic';
+    ui.muteOrigBtn.setAttribute('aria-pressed', pct === 0 ? 'true' : 'false');
+  }
+  if (persist) {
+    try { saveStoredOriginalVolumePercent(window.sessionStorage, pct); } catch {}
+  }
+  if (fromUser) clearTimeout(state.duckRestoreTimer);
+  const g = pct / 100;
+  const targetGain = state.isTranslatorSpeaking && ui.autoDuckCheckbox?.checked
+    ? computeDuckedGain(g, true, true)
+    : g;
+  if (state.originalMonitorGain && state.captureCtx) {
+    applyGainNodeSmooth(state.originalMonitorGain, state.captureCtx, fromUser ? g : targetGain, 0.02);
+  }
+  if (state.mainYtPlayer && state.mainYtReady && !state.usingIsolatedTab) {
+    const syncRes = applyVolumeToYouTubePlayer(state.mainYtPlayer, pct);
+    if (syncRes.applied) {
+      state.ytSyncedOrigPct = syncRes.pct;
+      state.ytSyncedOrigMuted = syncRes.muted;
+    }
+  }
+}
+
+function applyTranslatedVolume(rawPct) {
+  const pct = clampVolumePercent(rawPct, 100);
+  if (ui.transVolumeSlider) {
+    ui.transVolumeSlider.value = String(pct);
+    syncSlider(ui.transVolumeSlider, `${pct} percent`);
+  }
+  if (ui.transVolumeVal) ui.transVolumeVal.textContent = `${pct}%`;
+  if (pct > 0) {
+    state.lastNonZeroTransVolume = pct / 100;
+    state.translatedMuted = false;
+    if (ui.muteTransBtn) { ui.muteTransBtn.textContent = 'Mute Voice'; ui.muteTransBtn.setAttribute('aria-pressed', 'false'); }
+    if (ui.miniMuteBtn) { ui.miniMuteBtn.textContent = 'Mute'; ui.miniMuteBtn.setAttribute('aria-pressed', 'false'); }
+  }
+  playback.setVolume(pct / 100);
+  playback.setMuted(state.translatedMuted);
+  modularClient.setVolume(pct / 100);
+  modularClient.setMuted(state.translatedMuted);
+  if (state.tauriDesktop && window.__TAURI__?.core?.invoke) {
+    window.__TAURI__.core.invoke('set_playback_volume', { volume: state.translatedMuted ? 0 : pct / 100 }).catch(() => {});
+  }
+  if (state.studioAudioEl) state.studioAudioEl.volume = state.translatedMuted ? 0 : pct / 100;
 }
 
 function apiUrl(pathname) {
@@ -1302,16 +1374,16 @@ function renderBookmarksList() {
 function applyOriginalDucking(speaking) {
   state.isTranslatorSpeaking = Boolean(speaking);
   if (!state.originalMonitorGain || !state.captureCtx || !state.suppressLocalAudio) return;
-  const userGain = Number(ui.origVolumeSlider.value) / 100;
+  const userGain = clampVolumePercent(state.originalVolumePct, 0) / 100;
   clearTimeout(state.duckRestoreTimer);
   if (speaking && ui.autoDuckCheckbox?.checked) {
-    const ducked = Math.min(userGain, Math.max(0.015, userGain * 0.3));
-    state.originalMonitorGain.gain.setTargetAtTime(ducked, state.captureCtx.currentTime, 0.04);
+    const ducked = computeDuckedGain(userGain, true, true);
+    applyGainNodeSmooth(state.originalMonitorGain, state.captureCtx, ducked, 0.04);
   } else {
     state.duckRestoreTimer = setTimeout(() => {
       if (state.originalMonitorGain && state.captureCtx) {
-        const cur = Number(ui.origVolumeSlider.value) / 100;
-        state.originalMonitorGain.gain.setTargetAtTime(cur, state.captureCtx.currentTime, 0.14);
+        const cur = clampVolumePercent(state.originalVolumePct, 0) / 100;
+        applyGainNodeSmooth(state.originalMonitorGain, state.captureCtx, cur, 0.14);
       }
     }, speaking ? 0 : 450);
   }
@@ -1575,7 +1647,10 @@ function mountOrLoadInlinePlayer(videoId) {
   state.pendingInlineVideoId = videoId;
   setStageView('video');
   setYtBadge('Loading...', 'loading');
-  if (!state.ytApiReady) { ensureYtApi(); return; }
+  if (!state.ytApiReady) {
+    ensureYtApi();
+    if (!state.ytApiReady) return;
+  }
   if (state.mainYtPlayer && state.mainYtReady) {
     state.mainYtPlayer.cueVideoById(videoId);
     setYtBadge('Ready (Cued)', 'CUED');
@@ -1592,6 +1667,11 @@ function mountOrLoadInlinePlayer(videoId) {
         state.mainYtReady = true;
         setYtBadge('Ready (Cued)', 'CUED');
         try {
+          const syncRes = applyVolumeToYouTubePlayer(state.mainYtPlayer, state.originalVolumePct);
+          if (syncRes.applied) {
+            state.ytSyncedOrigPct = syncRes.pct;
+            state.ytSyncedOrigMuted = syncRes.muted;
+          }
           const t = state.mainYtPlayer.getVideoData?.()?.title;
           if (t) {
             state.loadedTitle = t;
@@ -1711,7 +1791,7 @@ async function setupCaptureGraph(mediaStream, sourceType, trackLabel, suppressLo
   state.suppressLocalAudio = Boolean(suppressLocalAudio);
   if (suppressLocalAudio) {
     monitorGain = ctx.createGain();
-    monitorGain.gain.value = Number(ui.origVolumeSlider.value) / 100;
+    monitorGain.gain.value = clampVolumePercent(state.originalVolumePct, 0) / 100;
     sourceNode.connect(monitorGain);
     monitorGain.connect(ctx.destination);
   }
@@ -2104,7 +2184,7 @@ async function runLiveBundledTest(modeOverride) {
   const src = ctx.createMediaElementSource(audio);
   const worklet = new AudioWorkletNode(ctx, 'pcm16k-capture-processor');
   const mon = ctx.createGain();
-  mon.gain.value = Number(ui.origVolumeSlider.value) / 100;
+  mon.gain.value = clampVolumePercent(state.originalVolumePct, 0) / 100;
   const sink = ctx.createGain();
   sink.gain.value = 0;
 
@@ -2191,7 +2271,7 @@ async function startLocalFileTest() {
   const src = ctx.createMediaElementSource(ui.localAudioPlayer);
   const worklet = new AudioWorkletNode(ctx, 'pcm16k-capture-processor');
   const mon = ctx.createGain();
-  mon.gain.value = Number(ui.origVolumeSlider.value) / 100;
+  mon.gain.value = clampVolumePercent(state.originalVolumePct, 0) / 100;
   const sink = ctx.createGain();
   sink.gain.value = 0;
 
@@ -2654,40 +2734,18 @@ ui.voiceSelect.addEventListener('change', async () => {
 });
 ui.modularVoiceSelect.addEventListener('change', syncActiveEngineBanner);
 
-ui.origVolumeSlider.addEventListener('input', () => {
-  const pct = Number(ui.origVolumeSlider.value);
-  ui.origVolumeVal.textContent = `${pct}%`;
-  syncSlider(ui.origVolumeSlider, `${pct} percent`);
-  const g = pct / 100;
-  if (g > 0) state.lastNonZeroOrigVolume = g;
-  if (state.originalMonitorGain && state.captureCtx) {
-    state.originalMonitorGain.gain.setTargetAtTime(g, state.captureCtx.currentTime, 0.015);
-  }
-  ui.muteOrigBtn.textContent = pct === 0 ? 'Unmute Arabic' : 'Mute Arabic';
-});
+const onOrigSliderEvent = () => applyOriginalVolume(ui.origVolumeSlider.value, { fromUser: true, persist: true });
+ui.origVolumeSlider.addEventListener('input', onOrigSliderEvent);
+ui.origVolumeSlider.addEventListener('change', onOrigSliderEvent);
 ui.muteOrigBtn.addEventListener('click', () => {
-  const cur = Number(ui.origVolumeSlider.value);
-  ui.origVolumeSlider.value = cur === 0 ? String(Math.round((state.lastNonZeroOrigVolume || 0.05) * 100)) : '0';
-  ui.origVolumeSlider.dispatchEvent(new Event('input'));
+  const lastPct = Math.round((state.lastNonZeroOrigVolume || 0.05) * 100);
+  const { nextPct, lastNonZeroPct } = toggleMutePercent(state.originalVolumePct, lastPct, 5);
+  state.lastNonZeroOrigVolume = lastNonZeroPct / 100;
+  applyOriginalVolume(nextPct, { fromUser: true, persist: true });
 });
-ui.transVolumeSlider.addEventListener('input', () => {
-  const pct = Number(ui.transVolumeSlider.value);
-  ui.transVolumeVal.textContent = `${pct}%`;
-  syncSlider(ui.transVolumeSlider, `${pct} percent`);
-  if (pct > 0) {
-    state.lastNonZeroTransVolume = pct / 100;
-    state.translatedMuted = false;
-    if (ui.muteTransBtn) { ui.muteTransBtn.textContent = 'Mute Voice'; ui.muteTransBtn.setAttribute('aria-pressed', 'false'); }
-  }
-  playback.setVolume(pct / 100);
-  playback.setMuted(state.translatedMuted);
-  modularClient.setVolume(pct / 100);
-  modularClient.setMuted(state.translatedMuted);
-  if (state.tauriDesktop && window.__TAURI__?.core?.invoke) {
-    window.__TAURI__.core.invoke('set_playback_volume', { volume: state.translatedMuted ? 0 : pct / 100 }).catch(() => {});
-  }
-  if (state.studioAudioEl) state.studioAudioEl.volume = state.translatedMuted ? 0 : pct / 100;
-});
+const onTransSliderEvent = () => applyTranslatedVolume(ui.transVolumeSlider.value);
+ui.transVolumeSlider.addEventListener('input', onTransSliderEvent);
+ui.transVolumeSlider.addEventListener('change', onTransSliderEvent);
 ui.muteTransBtn?.addEventListener('click', () => {
   state.translatedMuted = !state.translatedMuted;
   playback.setMuted(state.translatedMuted);
@@ -2864,12 +2922,32 @@ function startLiveWaveformLoop() {
 
 async function bootstrap() {
   applyTheme(getSavedTheme());
+  let initialOrigPct = 5;
+  try { initialOrigPct = loadStoredOriginalVolumePercent(window.sessionStorage, 5); } catch {}
+  applyOriginalVolume(initialOrigPct, { fromUser: true, persist: false });
   syncSlider(ui.transVolumeSlider, '100 percent');
-  syncSlider(ui.origVolumeSlider, '5 percent');
   syncSlider(ui.speedSlider, '1.00 times');
   syncSlider(ui.demoSeekSlider);
   syncSlider(ui.demoVolSlider);
   syncSlider(ui.vsSpeedSlider);
+
+  // Read-only volume state snapshot for automated verification & diagnostics
+  Object.defineProperty(window, '__darsvoiceVolumeDebug', {
+    configurable: true,
+    get: () => ({
+      sliderPct: Number(ui.origVolumeSlider?.value ?? 0),
+      displayText: ui.origVolumeVal?.textContent || '',
+      storedPct: state.originalVolumePct,
+      lastNonZeroOrigPct: Math.round((state.lastNonZeroOrigVolume || 0) * 100),
+      origMutedAria: ui.muteOrigBtn?.getAttribute('aria-pressed') === 'true',
+      monitorGain: state.originalMonitorGain?.gain?.value ?? null,
+      ytSyncedPct: state.ytSyncedOrigPct,
+      ytSyncedMuted: state.ytSyncedOrigMuted,
+      translatedPct: Number(ui.transVolumeSlider?.value ?? 0),
+      translatedMuted: Boolean(state.translatedMuted),
+      activeSession: Boolean(state.sessionDesired),
+    }),
+  });
   setStageView('empty');
   startDemoWaveformLoop();
   startLiveWaveformLoop();

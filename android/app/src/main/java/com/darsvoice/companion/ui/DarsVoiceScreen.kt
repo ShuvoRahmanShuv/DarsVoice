@@ -90,6 +90,7 @@ import com.darsvoice.companion.model.ServiceUiState
 import com.darsvoice.companion.model.SessionPhase
 import com.darsvoice.companion.model.TargetLanguage
 import com.darsvoice.companion.ui.theme.DvColors
+import com.darsvoice.companion.util.OriginalVolumeControl
 import com.darsvoice.companion.util.YouTubeParseResult
 import com.darsvoice.companion.util.YouTubeUrlParser
 
@@ -111,6 +112,7 @@ fun DarsVoiceScreen(
     onPauseResumeClick: () -> Unit,
     onStopClick: () -> Unit,
     onOriginalVolumeChange: (Float) -> Unit,
+    onToggleOriginalMute: () -> Unit,
     onVolumeChange: (Float) -> Unit,
     onToggleMute: () -> Unit,
     onToggleAutoDuck: (Boolean) -> Unit,
@@ -643,20 +645,49 @@ fun DarsVoiceScreen(
                                 inactiveTrackColor = DvColors.Elevated,
                             ),
                         )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        val origPct = OriginalVolumeControl.toPercent(uiState.originalVideoVolume)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text("Original Arabic Video", fontSize = 12.sp, color = DvColors.Muted, fontWeight = FontWeight.Medium)
-                            Text("${(uiState.originalVideoVolume * 100).toInt()}%", fontSize = 12.sp, color = DvColors.Gold)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("$origPct%", fontSize = 12.sp, color = DvColors.Gold)
+                                TextButton(
+                                    onClick = onToggleOriginalMute,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        if (origPct == 0) "Unmute" else "Mute",
+                                        fontSize = 11.sp,
+                                        color = if (origPct == 0) DvColors.Emerald else DvColors.Muted,
+                                    )
+                                }
+                            }
                         }
                         Slider(
-                            value = uiState.originalVideoVolume,
+                            value = uiState.originalVideoVolume.coerceIn(0.0f, 1.0f),
                             onValueChange = onOriginalVolumeChange,
-                            valueRange = if (isActive) 0.08f..1.0f else 0.0f..1.0f,
+                            valueRange = 0.0f..1.0f,
+                            steps = 99,
                             colors = SliderDefaults.colors(
                                 thumbColor = DvColors.Gold,
                                 activeTrackColor = DvColors.Gold,
                                 inactiveTrackColor = DvColors.Elevated,
                             ),
                         )
+                        if (isActive && origPct == 0) {
+                            Text(
+                                text = "Original Arabic is muted (0%). Note: Android playback capture needs at least 1–2% player volume to hear the lecture for live translation.",
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp,
+                                color = DvColors.Gold,
+                            )
+                        }
                     }
                 }
             }

@@ -249,7 +249,7 @@ await test('node-http-v26: CRUD, pagination, filters, IDOR 404, bookmarks, orpha
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const boot = await (await fetch(`${base}/api/bootstrap`)).json();
-    assert.equal(boot.version, '2.6.0');
+    assert.equal(boot.version, '2.6.1');
     const csrf = boot.csrfToken;
 
     // Provision Guest A and Guest B
@@ -482,7 +482,7 @@ await test('worker-d1-parity: /api/transcripts, /api/bookmarks, SRT 200/422, orp
   const callWorker = (p, init = {}) => worker.fetch(new Request(`https://darsvoice-staging.pages.dev${p}`, init), env);
 
   const boot = await (await callWorker('/api/bootstrap')).json();
-  assert.equal(boot.version, '2.6.0-cloud');
+  assert.equal(boot.version, '2.6.1-cloud');
   const csrf = boot.csrfToken;
 
   const gRes = await callWorker('/api/auth/guest', { method: 'POST', headers: { 'x-darsvoice-csrf': csrf } });
@@ -530,6 +530,8 @@ await test('catalogues-integrity: zero fabricated tutorial URLs and all 10 Help 
   for (const t of tuts.tutorials) {
     if (t.status === 'coming_soon') {
       assert.equal(t.youtubeVideoId, null, `Pending tutorial ${t.id} must not invent a youtubeVideoId`);
+    } else if (t.status === 'published') {
+      assert.match(String(t.youtubeVideoId || ''), /^[A-Za-z0-9_-]{11}$/, `Published tutorial ${t.id} must have a valid 11-char youtubeVideoId`);
     }
     assert.ok(Array.isArray(t.steps) && t.steps.length >= 3, `Tutorial ${t.id} needs written steps`);
   }

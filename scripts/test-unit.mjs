@@ -21,6 +21,13 @@ import { evaluateSegmentSafety } from '../server/safety-gate.mjs';
 import { IslamicKBRetriever, normalizeMultilingual } from '../server/kb-retriever.mjs';
 import { normalizeTextForSpeech, truncateAtSentenceBoundary } from '../server/tts-text-normalizer.mjs';
 import { runModularChunkTranslation, callGeminiFlashJson, shouldTriggerRefinement, matchesTargetTermMorphologically } from '../server/modular-service.mjs';
+import {
+  applyGainNodeSmooth,
+  applyVolumeToYouTubePlayer,
+  clampVolumePercent,
+  computeDuckedGain,
+  toggleMutePercent,
+} from '../public/js/volume-control.js';
 
 let passed = 0;
 async function test(name, fn) {
@@ -805,6 +812,44 @@ await test('v2.4-hardening: malformed JSON recovery, Pass 2 morphology, Bangla T
   );
   assert.equal(keepDistinct.duplicateSentenceRemoved, false);
   assert.ok(keepDistinct.text.startsWith('Shirk destroys'), 'Distinct opposite sentence must be preserved');
+});
+
+await test('v2.6.1-original-volume: full 0-100% range, zero floor, exact mute/unmute, ducking & YT sync', () => {
+  for (const pct of [0, 1, 2, 5, 8, 10, 25, 50, 75, 100]) {
+    assert.equal(clampVolumePercent(pct), pct);
+  }
+  assert.equal(clampVolumePercent(-10), 0);
+  assert.equal(clampVolumePercent(145), 100);
+  assert.equal(clampVolumePercent(1.6), 2);
+  assert.equal(computeDuckedGain(0, true, true), 0, 'Muted 0% must never lift during ducking');
+  assert.ok(Math.abs(computeDuckedGain(0.01, true, true) - 0.003) < 1e-6, '1% ducking must not clamp upward to 1.5%');
+  assert.ok(Math.abs(computeDuckedGain(0.02, true, true) - 0.006) < 1e-6, '2% ducking must not clamp upward');
+  assert.equal(computeDuckedGain(0.02, false, true), 0.02);
+
+  const m = toggleMutePercent(2, 15);
+  assert.deepEqual(m, { nextPct: 0, lastNonZeroPct: 2, muted: true });
+  const u = toggleMutePercent(0, m.lastNonZeroPct);
+  assert.deepEqual(u, { nextPct: 2, lastNonZeroPct: 2, muted: false });
+
+  const calls = [];
+  const fakeYt = {
+    setVolume: (v) => calls.push(['setVolume', v]),
+    mute: () => calls.push(['mute']),
+    unMute: () => calls.push(['unMute']),
+  };
+  assert.deepEqual(applyVolumeToYouTubePlayer(fakeYt, 0), { pct: 0, muted: true, applied: true });
+  assert.deepEqual(applyVolumeToYouTubePlayer(fakeYt, 1), { pct: 1, muted: false, applied: true });
+  assert.deepEqual(applyVolumeToYouTubePlayer(fakeYt, 2), { pct: 2, muted: false, applied: true });
+  assert.deepEqual(calls, [
+    ['setVolume', 0], ['mute'],
+    ['unMute'], ['setVolume', 1],
+    ['unMute'], ['setVolume', 2],
+  ]);
+
+  const gainCalls = [];
+  const fakeGain = { gain: { value: 0.2, cancelScheduledValues: (t) => gainCalls.push(['cancel', t]), setValueAtTime: (v, t) => gainCalls.push(['set', v, t]), linearRampToValueAtTime: (v, t) => gainCalls.push(['ramp', v, t]) } };
+  applyGainNodeSmooth(fakeGain, { currentTime: 1.0 }, 0);
+  assert.deepEqual(gainCalls[gainCalls.length - 1], ['ramp', 0, 1.015]);
 });
 
 if (!process.exitCode) {

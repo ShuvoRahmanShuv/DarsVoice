@@ -12,6 +12,7 @@ object PcmMath {
     const val INPUT_SAMPLE_RATE = 16000
     const val OUTPUT_SAMPLE_RATE = 24000
     const val SILENCE_RMS_THRESHOLD = 0.0015f
+    const val ADAPTIVE_GAIN_MIN_RMS = 0.00025f
     const val SPEECH_RMS_THRESHOLD = 0.010f
 
     fun computeRmsPcm16Le(bytes: ByteArray, length: Int = bytes.size): Float {
@@ -50,19 +51,22 @@ object PcmMath {
     }
 
     /**
-     * Boosts quiet ducked speech (e.g., 15% embedded video volume) toward [targetRms]
-     * so live translation stays accurate, while leaving true silence untouched.
+     * Boosts quiet ducked speech (including 1–2% embedded video volume) toward [targetRms]
+     * with a 0.92 peak limiter so live translation stays accurate, while leaving digital
+     * silence untouched.
      */
     fun applyAdaptiveGain(
         samples: ShortArray,
         rawRms: Float,
         targetRms: Float = 0.11f,
-        maxGain: Float = 6.5f,
+        maxGain: Float = 32.0f,
     ): ShortArray {
-        if (samples.isEmpty() || rawRms < SILENCE_RMS_THRESHOLD) {
+        if (samples.isEmpty() || rawRms < ADAPTIVE_GAIN_MIN_RMS) {
             return samples
         }
-        val gain = (targetRms / rawRms).coerceIn(1.0f, maxGain)
+        val peak = computePeak(samples)
+        val peakCeilingGain = if (peak > 0.00001f) 0.92f / peak else maxGain
+        val gain = minOf((targetRms / rawRms).coerceIn(1.0f, maxGain), peakCeilingGain).coerceAtLeast(1.0f)
         if (gain <= 1.02f) return samples
         return ShortArray(samples.size) { i ->
             (samples[i] * gain).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()

@@ -26,6 +26,7 @@ import com.darsvoice.companion.service.TranslationSessionRepository
 import com.darsvoice.companion.ui.DarsVoiceScreen
 import com.darsvoice.companion.ui.YouTubePlayerController
 import com.darsvoice.companion.ui.theme.DarsVoiceTheme
+import com.darsvoice.companion.util.OriginalVolumeControl
 import com.darsvoice.companion.util.YouTubeParseResult
 import com.darsvoice.companion.util.YouTubeUrlParser
 import kotlin.math.abs
@@ -51,8 +52,8 @@ class MainActivity : ComponentActivity() {
             pausedByPlayer = false
             pausedByUser = false
             val st = TranslationSessionRepository.state.value
-            val duckPct = (st.originalVideoVolume * 100f).toInt().coerceIn(8, 100)
-            playerController.setVolume(duckPct)
+            val initialPct = OriginalVolumeControl.toPercent(st.originalVideoVolume)
+            playerController.setVolume(initialPct)
             playerController.play()
             val svcIntent = Intent(this, TranslationForegroundService::class.java).apply {
                 action = TranslationForegroundService.ACTION_START
@@ -129,10 +130,28 @@ class MainActivity : ComponentActivity() {
                     onPauseResumeClick = { togglePauseResume() },
                     onStopClick = { stopTranslationAndRestoreVolume() },
                     onOriginalVolumeChange = { vol ->
-                        val isActive = isSessionActive(TranslationSessionRepository.state.value.phase)
-                        val safeVol = if (isActive) vol.coerceIn(0.08f, 1.0f) else vol.coerceIn(0f, 1.0f)
-                        TranslationSessionRepository.update { it.copy(originalVideoVolume = safeVol) }
-                        playerController.setVolume((safeVol * 100f).toInt())
+                        val safeVol = OriginalVolumeControl.normalizeFraction(vol)
+                        val pct = OriginalVolumeControl.toPercent(safeVol)
+                        TranslationSessionRepository.update { cur ->
+                            cur.copy(
+                                originalVideoVolume = safeVol,
+                                lastNonZeroOriginalVolume = if (pct > 0) safeVol else cur.lastNonZeroOriginalVolume,
+                            )
+                        }
+                        playerController.setVolume(pct)
+                    },
+                    onToggleOriginalMute = {
+                        val cur = TranslationSessionRepository.state.value
+                        val curPct = OriginalVolumeControl.toPercent(cur.originalVideoVolume)
+                        val lastPct = OriginalVolumeControl.toPercent(cur.lastNonZeroOriginalVolume)
+                        val (nextPct, nextLastPct) = OriginalVolumeControl.toggleMute(curPct, lastPct)
+                        TranslationSessionRepository.update {
+                            it.copy(
+                                originalVideoVolume = nextPct / 100f,
+                                lastNonZeroOriginalVolume = nextLastPct / 100f,
+                            )
+                        }
+                        playerController.setVolume(nextPct)
                     },
                     onVolumeChange = { vol ->
                         TranslationSessionRepository.update { it.copy(translatedVolume = vol) }
@@ -301,7 +320,8 @@ class MainActivity : ComponentActivity() {
         pausedByUser = false
         pausedByPlayer = false
         showConsentBanner = false
-        playerController.setVolume(100)
+        val st = TranslationSessionRepository.state.value
+        playerController.setVolume(OriginalVolumeControl.toPercent(st.originalVideoVolume))
         sendServiceAction(TranslationForegroundService.ACTION_STOP)
     }
 

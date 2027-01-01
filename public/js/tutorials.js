@@ -25,6 +25,7 @@ const els = {
 const state = {
   categories: [],
   tutorials: [],
+  playlistUrl: null,
   activeCategory: 'all',
   activeLevel: 'all',
   query: '',
@@ -182,6 +183,15 @@ function renderStage(tutorial) {
     yt.textContent = 'Open on YouTube ↗';
     ctas.appendChild(yt);
   }
+  if (state.playlistUrl && /^https:\/\/www\.youtube\.com\/playlist\?list=[A-Za-z0-9_-]+$/.test(state.playlistUrl)) {
+    const pl = document.createElement('a');
+    pl.href = state.playlistUrl;
+    pl.target = '_blank';
+    pl.rel = 'noopener noreferrer';
+    pl.className = 'btn btn-ghost btn-sm';
+    pl.textContent = 'Full Playlist ↗';
+    ctas.appendChild(pl);
+  }
 
   els.stage.append(head, title, desc, playerBox, stepsHeading, ol, ctas);
 }
@@ -248,6 +258,7 @@ async function init() {
     const data = await res.json();
     state.categories = Array.isArray(data.categories) ? data.categories : [];
     state.tutorials = Array.isArray(data.tutorials) ? data.tutorials : [];
+    state.playlistUrl = typeof data.playlistUrl === 'string' ? data.playlistUrl : null;
 
     const qId = new URLSearchParams(window.location.search).get('id');
     if (qId && state.tutorials.some((t) => t.id === qId)) {

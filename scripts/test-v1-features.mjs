@@ -152,7 +152,7 @@ await test('http-v1: serves V1 UI, KB inspect, TTS voices, recent sessions, and 
     assert.equal(bootRes.status, 200);
     assert.equal(bootRes.headers.get('access-control-allow-origin'), 'chrome-extension://abcdefghijklmnop');
     const boot = await bootRes.json();
-    assert.equal(boot.version, '2.6.0');
+    assert.equal(boot.version, '2.6.1');
     assert.equal(boot.maleOnly, true);
     assert.ok(boot.kbStats.totalDocuments >= 200);
 

@@ -56,8 +56,8 @@ async function main() {
 
   try {
     let csrf = '';
-    await check('prod-core-routes: /, /dars-room, /tutorials, /help, /privacy, catalogues, /api/health, /api/bootstrap (2.6.0-cloud)', async () => {
-      for (const p of ['/', '/dars-room', '/tutorials', '/help', '/privacy', '/data/tutorials.json', '/data/help-articles.json', '/api/health']) {
+    await check('prod-core-routes: /, /dars-room, /tutorials, /help, /privacy, catalogues, /api/health, /api/bootstrap (2.6.1-cloud)', async () => {
+      for (const p of ['/', '/dars-room', '/tutorials', '/help', '/privacy', '/data/tutorials.json', '/data/help-articles.json', '/data/hero-scholars.json', '/api/health']) {
         const r = await fetch(`${PROD_ORIGIN}${p}`);
         assert.equal(r.status, 200, `Expected 200 on ${p}, got ${r.status}`);
       }
@@ -65,18 +65,22 @@ async function main() {
       assert.equal(bRes.status, 200);
       assert.equal((bRes.headers.get('access-control-allow-origin') || '').includes('workers.dev'), false);
       const b = await bRes.json();
-      assert.equal(b.version, '2.6.0-cloud');
+      assert.equal(b.version, '2.6.1-cloud');
       assert.equal(b.maleOnly, true);
-      assert.equal(b.auth.googleAuthConfigured, false);
+      assert.equal(b.auth.googleAuthConfigured, true);
       assert.equal(b.learningLimits.guestTranscripts, 25);
       assert.equal(b.learningLimits.guestRetentionDays, 30);
       csrf = b.csrfToken;
     });
 
-    await check('prod-oauth-guest-only: /start returns 503 GOOGLE_AUTH_NOT_CONFIGURED & /callback redirects without cookie', async () => {
+    await check('prod-oauth-enabled: /start redirects 302 to Google OAuth S256 & /callback rejects invalid state without cookie', async () => {
       const sRes = await fetch(`${PROD_ORIGIN}/api/auth/google/start`, { redirect: 'manual' });
-      assert.equal(sRes.status, 503);
-      assert.equal((await sRes.json()).code, 'GOOGLE_AUTH_NOT_CONFIGURED');
+      assert.equal(sRes.status, 302);
+      const loc = new URL(sRes.headers.get('location') || '');
+      assert.equal(loc.origin + loc.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
+      assert.equal(loc.searchParams.get('code_challenge_method'), 'S256');
+      const probeHash = await sha256Hex(loc.searchParams.get('state') || '');
+      d1Exec(`DELETE FROM oauth_states WHERE state_hash = '${probeHash}';`);
 
       const cRes = await fetch(`${PROD_ORIGIN}/api/auth/google/callback?code=fake&state=fake`, { redirect: 'manual' });
       assert.equal(cRes.status, 302);
@@ -294,7 +298,7 @@ async function main() {
 
     await check('prod-legacy-clients: direct Worker API, Android APK stream, male TTS voices, KB EN/BN, extension CORS', async () => {
       const directBoot = await (await fetch(`${PROD_WORKER_ORIGIN}/api/bootstrap`)).json();
-      assert.equal(directBoot.version, '2.6.0-cloud');
+      assert.equal(directBoot.version, '2.6.1-cloud');
 
       const apk = await fetch(`${PROD_WORKER_ORIGIN}/download/android`, { method: 'HEAD' });
       assert.equal(apk.status, 200);

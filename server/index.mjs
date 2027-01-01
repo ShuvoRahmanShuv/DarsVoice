@@ -559,7 +559,7 @@ export function createDarsVoiceServer({
 
         if (req.method === 'GET' && pathname === '/api/bootstrap') {
           sendJson(res, 200, {
-            version: '2.6.0',
+            version: '2.6.1',
             csrfToken,
             auth: authPayload,
             learningLimits: {

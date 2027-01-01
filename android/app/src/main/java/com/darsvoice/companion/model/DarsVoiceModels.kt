@@ -60,6 +60,7 @@ data class ServiceUiState(
     val selectedVoice: MaleVoice = MaleVoice.AUTO,
     val backendBaseUrl: String = DEFAULT_BACKEND_URL,
     val originalVideoVolume: Float = 0.22f,
+    val lastNonZeroOriginalVolume: Float = 0.22f,
     val translatedVolume: Float = 1.0f,
     val translatedMuted: Boolean = false,
     val autoDuckSource: Boolean = true,

@@ -164,8 +164,21 @@ private fun buildYouTubeEmbedHtml(): String = """
       pause: function() { if (player) player.pauseVideo(); },
       setVolume: function(pct) {
         if (!player) return;
-        if (typeof player.unMute === 'function' && pct > 0) player.unMute();
-        if (typeof player.setVolume === 'function') player.setVolume(pct);
+        var clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+        if (clamped <= 0) {
+          if (typeof player.setVolume === 'function') player.setVolume(0);
+          if (typeof player.mute === 'function') player.mute();
+        } else {
+          if (typeof player.unMute === 'function') player.unMute();
+          if (typeof player.setVolume === 'function') player.setVolume(clamped);
+        }
+      },
+      getState: function() {
+        if (!player) return { volume: 0, muted: false };
+        return {
+          volume: typeof player.getVolume === 'function' ? player.getVolume() : 0,
+          muted: typeof player.isMuted === 'function' ? Boolean(player.isMuted()) : false
+        };
       }
     };
     window.onYouTubeIframeAPIReady = function() {
