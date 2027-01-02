@@ -1375,20 +1375,28 @@ async function callGeminiTts(apiKey, model, text, voiceName) {
   return { wavBase64: inline.data, mimeType: inline.mimeType || 'audio/wav' };
 }
 
-function buildDemoCatalog(apiKeyConfigured) {
+function resolveDemoMediaBase(request, env) {
+  if (request?.headers?.get('x-darsvoice-proxy') === 'pages-service-binding') {
+    return '';
+  }
+  return String(env?.PRODUCTION_ORIGIN || 'https://darsvoice.pages.dev').replace(/\/+$/, '');
+}
+
+function buildDemoCatalog(apiKeyConfigured, mediaBase = '') {
+  const base = String(mediaBase || '').replace(/\/+$/, '');
   return {
     id: 'tawheed_salaf_demo',
     title: 'Classical Arabic Lecture Demonstration — Tawheed, Shirk & the Salaf',
     provenance: 'Locally generated redistributable classical Arabic educational sample (zero third-party copyright restrictions).',
     recordingType: 'Prerecorded Verified Demo (male narrators only)',
-    originalAudioUrl: 'https://darsvoice.pages.dev/demo/demo_arabic_tawheed.wav',
+    originalAudioUrl: `${base}/demo/demo_arabic_tawheed.wav`,
     englishTracks: [
-      { id: 'demo_en_kokoro', label: 'English Male — George (Kokoro-82M, Apache-2.0)', engine: 'Kokoro-82M ONNX', gender: 'male', license: 'Apache-2.0', mode: 'Prerecorded Verified Demonstration', url: 'https://darsvoice.pages.dev/demo/demo_en_kokoro_george.wav', limitation: 'Prerecorded sample rendered via local Kokoro-82M ONNX.' },
-      { id: 'demo_en_libra', label: 'English Male — Bob Documentary (Libra-TTS, Apache-2.0)', engine: 'Ekam/Libra-TTS', gender: 'male', license: 'Apache-2.0', mode: 'Prerecorded Verified Demonstration', url: 'https://darsvoice.pages.dev/demo/voices/libra_en_bob.wav', limitation: 'Prerecorded documentary excerpt.' },
+      { id: 'demo_en_kokoro', label: 'English Male — George (Kokoro-82M, Apache-2.0)', engine: 'Kokoro-82M ONNX', gender: 'male', license: 'Apache-2.0', mode: 'Prerecorded Verified Demonstration', url: `${base}/demo/demo_en_kokoro_george.wav`, limitation: 'Prerecorded sample rendered via local Kokoro-82M ONNX.' },
+      { id: 'demo_en_libra', label: 'English Male — Bob Documentary (Libra-TTS, Apache-2.0)', engine: 'Ekam/Libra-TTS', gender: 'male', license: 'Apache-2.0', mode: 'Prerecorded Verified Demonstration', url: `${base}/demo/voices/libra_en_bob.wav`, limitation: 'Prerecorded documentary excerpt.' },
     ],
     bengaliTracks: [
-      { id: 'demo_bn_libra', label: 'বাংলা পুরুষ — ওমর প্রাকৃতিক কণ্ঠ (Libra-TTS, Apache-2.0)', engine: 'Ekam/Libra-TTS', gender: 'male', license: 'Apache-2.0', mode: 'Prerecorded Verified Demonstration', url: 'https://darsvoice.pages.dev/demo/demo_bn_libra_omar.wav', limitation: 'Prerecorded Bangla male studio narration.' },
-      { id: 'demo_bn_piper', label: 'বাংলা পুরুষ — বর্ণনাকারী ১ দ্রুত সিপিইউ (Piper bn_BD)', engine: 'Piper bn_BD-google-medium', gender: 'male', license: 'MIT + CC BY-SA 4.0 & CMU', mode: 'Prerecorded Verified Demonstration', url: 'https://darsvoice.pages.dev/demo/demo_bn_piper_spk0.wav', limitation: 'Ultra-fast local CPU male fallback.' },
+      { id: 'demo_bn_libra', label: 'বাংলা পুরুষ — ওমর প্রাকৃতিক কণ্ঠ (Libra-TTS, Apache-2.0)', engine: 'Ekam/Libra-TTS', gender: 'male', license: 'Apache-2.0', mode: 'Prerecorded Verified Demonstration', url: `${base}/demo/demo_bn_libra_omar.wav`, limitation: 'Prerecorded Bangla male studio narration.' },
+      { id: 'demo_bn_piper', label: 'বাংলা পুরুষ — বর্ণনাকারী ১ দ্রুত সিপিইউ (Piper bn_BD)', engine: 'Piper bn_BD-google-medium', gender: 'male', license: 'MIT + CC BY-SA 4.0 & CMU', mode: 'Prerecorded Verified Demonstration', url: `${base}/demo/demo_bn_piper_spk0.wav`, limitation: 'Ultra-fast local CPU male fallback.' },
     ],
     liveTestSupported: apiKeyConfigured,
   };
@@ -1614,7 +1622,7 @@ export default {
         const ledger = await getLedgerRow(env);
         const acctQuota = await getAccountQuotaEdge(env, resolvedAuth?.user || null, ipHash);
         return json({
-          version: '2.6.1-cloud',
+          version: '2.6.2-cloud',
           csrfToken,
           auth: authPayload,
           learningLimits: {
@@ -1826,7 +1834,7 @@ export default {
       }
 
       if (request.method === 'GET' && pathname === '/api/demo/catalog') {
-        return json(buildDemoCatalog(Boolean(env.GEMINI_API_KEY)), 200, origin, env);
+        return json(buildDemoCatalog(Boolean(env.GEMINI_API_KEY), resolveDemoMediaBase(request, env)), 200, origin, env);
       }
 
       if (request.method === 'GET' && pathname === '/api/tts/voices') {

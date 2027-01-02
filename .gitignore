@@ -10,9 +10,12 @@ test-artifacts/
 .wrangler/
 __pycache__/
 android/local.properties
+android/keystore.properties
 android/.gradle/
 android/app/build/
 android/build/
+dist-release-*/
+*.sig
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
 desktop/node_modules/

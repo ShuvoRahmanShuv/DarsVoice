@@ -110,6 +110,29 @@
         <input type="url" id="external-tts-url" placeholder="http://127.0.0.1:8000/v1/audio/speech" autocomplete="off">
       </div>
 
+      <div class="setting-group" id="about-darsvoice-section" style="border-top:1px solid var(--border-hair); padding-top:.75rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:.5rem; margin-bottom:.35rem;">
+          <span class="setting-label" style="margin:0;">About DarsVoice</span>
+          <span id="about-update-status" class="pill pill-state" data-phase="idle">Ready</span>
+        </div>
+        <p class="field-hint" style="margin:.15rem 0;">Installed: <strong id="about-installed-version">&mdash;</strong> &middot; Latest: <strong id="about-latest-version">&mdash;</strong></p>
+        <p id="about-last-checked" class="field-hint" style="margin:.1rem 0 .45rem;">Last checked: Not checked yet</p>
+        <div id="about-update-progress-wrap" hidden style="margin-bottom:.45rem;">
+          <progress id="about-update-progress" max="100" value="0" style="width:100%;"></progress>
+          <p id="about-update-progress-text" class="field-hint" style="margin:.2rem 0 0;"></p>
+        </div>
+        <p id="about-update-notes" class="field-hint" hidden style="margin:.15rem 0 .45rem; white-space:pre-line;"></p>
+        <p id="about-update-error" class="field-hint" hidden style="margin:.15rem 0 .45rem; color:var(--danger);"></p>
+        <label class="check-line" for="about-auto-check" style="margin:.35rem 0 .55rem;">
+          <input type="checkbox" id="about-auto-check" checked>
+          <span>Check for updates automatically</span>
+        </label>
+        <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
+          <button type="button" id="about-check-updates-btn" class="btn btn-secondary btn-xs">Check for Updates</button>
+          <button type="button" id="about-install-update-btn" class="btn btn-primary btn-xs" hidden>Update Now</button>
+        </div>
+      </div>
+
       <div class="setting-group" style="border-top:1px solid var(--border-hair); padding-top:.75rem;">
         <a href="/privacy" class="inline-link">Privacy Policy &amp; Data Handling &rarr;</a>
       </div>
@@ -875,9 +898,30 @@
     </div>
   </aside>
 
+  <!-- Desktop Signed Update Dialog (Tauri 2) -->
+  <dialog id="desktop-update-dialog" class="dv-dialog" closedby="any" aria-labelledby="desktop-upd-title">
+    <div class="dv-dialog-inner">
+      <span class="mini-kicker" style="color:var(--emerald);">Signed Update</span>
+      <h1 id="desktop-upd-title" class="dv-dlg-h1">DarsVoice Update Available</h1>
+      <p id="desktop-upd-version" style="margin:0; font-weight:700; color:var(--emerald);"></p>
+      <p id="desktop-upd-notes" class="field-hint" style="margin:.25rem 0; white-space:pre-line;"></p>
+      <div id="desktop-upd-progress-wrap" hidden style="margin:.5rem 0;">
+        <progress id="desktop-upd-progress" max="100" value="0" style="width:100%;"></progress>
+        <p id="desktop-upd-progress-text" class="field-hint" style="margin:.25rem 0 0;"></p>
+      </div>
+      <p id="desktop-upd-error" class="field-hint" hidden style="margin:.25rem 0; color:var(--danger);"></p>
+      <div class="dv-dialog-actions">
+        <button type="button" id="desktop-upd-now-btn" class="btn btn-primary btn-sm">Update Now</button>
+        <button type="button" id="desktop-upd-restart-btn" class="btn btn-gold btn-sm" hidden>Restart Now</button>
+        <button type="button" id="desktop-upd-later-btn" class="btn btn-ghost btn-sm">Later</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="/js/runtime-config.js"></script>
   <script src="/js/pwa-init.js"></script>
   <script src="/js/motion.js" defer></script>
   <script type="module" src="/js/dars-room.js"></script>
+  <script type="module" src="/js/desktop-updater.js"></script>
 </body>
 </html>

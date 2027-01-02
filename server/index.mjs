@@ -49,8 +49,13 @@ const MIME_TYPES = Object.freeze({
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.txt': 'text/plain; charset=utf-8',
 });
 
@@ -291,7 +296,7 @@ export function createDarsVoiceServer({
       'Content-Type': contentType,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
-      'Cache-Control': ext === '.wav' || ext === '.mp3' ? 'public, max-age=3600' : 'no-cache',
+      'Cache-Control': ext === '.wav' || ext === '.mp3' || ext === '.mp4' || ext === '.webm' ? 'public, max-age=3600' : 'no-cache',
       'Accept-Ranges': 'bytes',
     };
     if (ext === '.html') {
@@ -559,7 +564,7 @@ export function createDarsVoiceServer({
 
         if (req.method === 'GET' && pathname === '/api/bootstrap') {
           sendJson(res, 200, {
-            version: '2.6.1',
+            version: '2.6.2',
             csrfToken,
             auth: authPayload,
             learningLimits: {

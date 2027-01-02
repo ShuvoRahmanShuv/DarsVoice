@@ -200,12 +200,13 @@ await test('quota-guard: enforces concurrent limit, TPM cap, heartbeat accountin
 
 // 5. HTTP Server Security, Static Assets, and Ephemeral Token Lifecycle
 await test('http-server: enforces CSRF, hides API key, serves UI with CSP, and tracks sessions', async () => {
-  const tmpLedger = path.join(os.tmpdir(), `darsvoice-srv-test-${Date.now()}.json`);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'darsvoice-srv-test-'));
+  const tmpLedger = path.join(tmpDir, 'quota.json');
   const fakeSecretKey = 'FAKE_SECRET_DO_NOT_LEAK_12345';
   const testConfig = {
     rootDir: process.cwd(),
     publicDir: path.join(process.cwd(), 'public'),
-    dataDir: os.tmpdir(),
+    dataDir: tmpDir,
     host: '127.0.0.1',
     port: 0,
     geminiApiKey: fakeSecretKey,
@@ -320,6 +321,18 @@ await test('http-server: enforces CSRF, hides API key, serves UI with CSP, and t
         `Expected ${expectedMime} for ${assetPath}`
       );
     }
+
+    // Local montage MP4 must serve video/mp4 with 200 and RFC 9110 206 Range responses
+    const mp4Full = await fetch(`${baseUrl}/media/hero-scholars-montage.mp4`);
+    assert.equal(mp4Full.status, 200);
+    assert.ok(mp4Full.headers.get('content-type')?.includes('video/mp4'));
+    await mp4Full.body?.cancel();
+    const mp4Range = await fetch(`${baseUrl}/media/hero-scholars-montage.mp4`, {
+      headers: { Range: 'bytes=0-1023' },
+    });
+    assert.equal(mp4Range.status, 206);
+    assert.equal(mp4Range.headers.get('content-range')?.startsWith('bytes 0-1023/'), true);
+    assert.equal((await mp4Range.arrayBuffer()).byteLength, 1024);
 
     // Heartbeat updates quota and returns quota object for UI sync
     const hbRes = await fetch(`${baseUrl}/api/session/heartbeat`, {
@@ -850,6 +863,173 @@ await test('v2.6.1-original-volume: full 0-100% range, zero floor, exact mute/un
   const fakeGain = { gain: { value: 0.2, cancelScheduledValues: (t) => gainCalls.push(['cancel', t]), setValueAtTime: (v, t) => gainCalls.push(['set', v, t]), linearRampToValueAtTime: (v, t) => gainCalls.push(['ramp', v, t]) } };
   applyGainNodeSmooth(fakeGain, { currentTime: 1.0 }, 0);
   assert.deepEqual(gainCalls[gainCalls.length - 1], ['ramp', 0, 1.015]);
+});
+
+await test('v2.6.2-hero-3d-math: exact WebGL-to-CSS3D corner alignment, curved arcs & clean handoff', async () => {
+  const {
+    CROSSFADE_MS,
+    computeCameraPose,
+    computeCss3dMatrix,
+    computeDevicePose,
+    computePrerollEtaMs,
+    computeVideoHandoff,
+    mulMat4,
+    projectCornerWithCss3d,
+    selectNextRecycleScholar,
+  } = await import('../public/js/hero-3d-math.js');
+
+  // Build synthetic camera inverse matrix (translated to z=-7.65) and rotated tilted object matrix
+  const camInv = new Float64Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    0, -0.24, -7.65, 1,
+  ]);
+  const angY = -0.22;
+  const angX = 0.08;
+  const cy = Math.cos(angY); const sy = Math.sin(angY);
+  const cx = Math.cos(angX); const sx = Math.sin(angX);
+  const rotY = new Float64Array([cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1]);
+  const rotX = new Float64Array([1, 0, 0, 0, 0, cx, sx, 0, 0, -sx, cx, 0, 0, 0, 0, 1]);
+  const trans = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.35, -0.1, 1.55, 1]);
+  const objWorld = mulMat4(trans, mulMat4(rotY, rotX));
+
+  const fovDeg = 34;
+  const stageH = 540;
+  const cssScale = 200;
+  const { fovPx, matrix } = computeCss3dMatrix(camInv, objWorld, fovDeg, stageH, cssScale);
+
+  // Verify all 4 corners align with exact WebGL pinhole projection within < 0.01px
+  const mv = mulMat4(camInv, objWorld);
+  for (const [px, py] of [[-296, -185], [296, -185], [296, 185], [-296, 185]]) {
+    const cssPt = projectCornerWithCss3d(matrix, fovPx, px, py);
+    const gx = px / cssScale;
+    const gy = -py / cssScale;
+    const vx = mv[0] * gx + mv[4] * gy + mv[12];
+    const vy = mv[1] * gx + mv[5] * gy + mv[13];
+    const vz = mv[2] * gx + mv[6] * gy + mv[14];
+    const expectedX = (fovPx * vx) / (-vz);
+    const expectedY = (-fovPx * vy) / (-vz);
+    assert.ok(Math.abs(cssPt.x - expectedX) < 1e-4, `X corner mismatch: ${cssPt.x} vs ${expectedX}`);
+    assert.ok(Math.abs(cssPt.y - expectedY) < 1e-4, `Y corner mismatch: ${cssPt.y} vs ${expectedY}`);
+  }
+
+  // Verify single-video handoff never shows both devices or leaps during swap
+  assert.deepEqual(computeVideoHandoff(0, 1, 0), { attachIdx: 0, opacity: 1 });
+  assert.equal(computeVideoHandoff(0, 1, 0.39).opacity, 0, 'Handoff must dip to 0 before switching device');
+  assert.equal(computeVideoHandoff(0, 1, 0.5).attachIdx, 1, 'Incoming device must own video after midpoint');
+  assert.deepEqual(computeVideoHandoff(0, 1, 1), { attachIdx: 1, opacity: 1 });
+
+  // Verify curved non-colliding transition arcs on both desktop and mobile
+  const midIn = computeDevicePose(1, 0, 1, 0.5, 0, false, false);
+  const midOut = computeDevicePose(0, 0, 1, 0.5, 0, false, false);
+  assert.ok(midIn.z > midOut.z, 'Incoming Tablet must pass in front of outgoing Laptop');
+  const mobPhone = computeDevicePose(2, 2, 2, 1, 0, true, false);
+  const mobWing = computeDevicePose(0, 2, 2, 1, 0, true, false);
+  assert.ok(mobPhone.z > 1.5 && mobPhone.scale >= 0.85 && mobPhone.z > mobWing.z + 3 && mobPhone.scale > mobWing.scale * 1.8, 'Mobile foreground phone must stay prominent');
+
+  // Verify synchronized crossfade duration, camera dolly/breathing, preroll ETA, and recycle picker
+  assert.ok(CROSSFADE_MS >= 350 && CROSSFADE_MS <= 500, `CROSSFADE_MS ${CROSSFADE_MS} out of 350..500 range`);
+  const camRest = computeCameraPose(0, 0, 1, 0, 0, false, false);
+  const camSweep = computeCameraPose(0, 1, 0.5, 0, 0, false, false);
+  const camBreath = computeCameraPose(0, 0, 1, 0.5, 0, false, false);
+  assert.ok(Number.isFinite(camSweep.z) && camSweep.z > camRest.z, 'Device sweep camera must dolly back slightly');
+  assert.ok(Math.abs(camSweep.x) > 0, 'Device sweep camera must apply subtle pan anticipation');
+  assert.ok(camBreath.z < camRest.z, 'Same-device crossfade must gently breathe inward');
+  assert.equal(computePrerollEtaMs(1200, 1, 1900), 1200);
+  assert.equal(computePrerollEtaMs(1200, 3, 1900), 5000);
+  assert.equal(selectNextRecycleScholar(4, 7, new Set()), 5);
+  assert.equal(selectNextRecycleScholar(4, 7, new Set([5])), 6);
+  assert.equal(selectNextRecycleScholar(6, 7, new Set([0, 1, 2, 3, 4, 5, 6])), -1);
+});
+
+await test('v2.6.2-scholar-montage-manifest: local authorized MP4 montage, attribution, unresolved audit & zero YouTube runtime', async () => {
+  const {
+    nextScholarIndex,
+    parseByteRangeHeader,
+    resolveMontageSegment,
+    validateLocalScholarEntry,
+  } = await import('../public/js/hero-3d-math.js');
+
+  const manifest = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'public/data/hero-scholars.json'), 'utf8'));
+  assert.equal(manifest.sourceMode, 'local-mp4');
+  assert.equal(manifest.sequenceMode, 'deterministic-sequential');
+  assert.equal(manifest.montageVideo, '/media/hero-scholars-montage.mp4');
+  assert.equal(manifest.montageDurationMs, 10000);
+  assert.equal(manifest.crossfadeMs, 400);
+
+  const mp4Path = path.resolve(process.cwd(), 'public/media/hero-scholars-montage.mp4');
+  assert.equal(fs.existsSync(mp4Path), true, 'Missing public/media/hero-scholars-montage.mp4');
+  const mp4Bytes = fs.statSync(mp4Path).size;
+  assert.ok(mp4Bytes > 200_000 && mp4Bytes < 5 * 1024 * 1024, `Unexpected montage size: ${mp4Bytes}`);
+
+  assert.equal(manifest.scholars.length, 5);
+  assert.equal(manifest.scholars[0].id, 'salih-al-fawzan');
+  assert.equal(manifest.scholars[4].id, 'abd-al-rahman-al-sudais');
+
+  const seenIds = new Set();
+  let expectedStart = 0;
+  for (const s of manifest.scholars) {
+    assert.equal(seenIds.has(s.id), false, `Duplicate scholar id ${s.id}`);
+    seenIds.add(s.id);
+    const v = validateLocalScholarEntry(s);
+    assert.equal(v.ok, true, `${s.id} failed validation: ${v.reason}`);
+    assert.equal(s.montageStartMs, expectedStart, `${s.id} montageStartMs must be contiguous`);
+    expectedStart = s.montageEndMs;
+  }
+  assert.equal(expectedStart, manifest.montageDurationMs);
+
+  // Two genuinely unresolved scholars must be honestly documented with reasons
+  assert.equal(Array.isArray(manifest.unresolvedScholars), true);
+  assert.equal(manifest.unresolvedScholars.length, 2);
+  const unresolvedIds = manifest.unresolvedScholars.map((u) => u.id);
+  assert.deepEqual(unresolvedIds, ['sulayman-al-ruhayli', 'salih-al-al-shaykh']);
+  for (const u of manifest.unresolvedScholars) {
+    assert.equal(u.status, 'unresolved');
+    assert.ok(typeof u.reason === 'string' && u.reason.length > 30);
+    assert.ok(Array.isArray(u.checkedSources) && u.checkedSources.length >= 5);
+  }
+
+  // Deterministic wrap-around sequence 0 -> 1 -> 2 -> 3 -> 4 -> 0
+  let cur = 0;
+  const seq = [cur];
+  for (let i = 0; i < 5; i += 1) {
+    cur = nextScholarIndex(cur, 5);
+    seq.push(cur);
+  }
+  assert.deepEqual(seq, [0, 1, 2, 3, 4, 0]);
+
+  // Montage segment resolver & crossfade window checks
+  const s0 = resolveMontageSegment(0.1, manifest.scholars, 400);
+  assert.equal(s0.index, 0);
+  assert.equal(s0.inCrossfade, false);
+  const sX = resolveMontageSegment(1.8, manifest.scholars, 400);
+  assert.equal(sX.index, 0);
+  assert.equal(sX.inCrossfade, true);
+  assert.ok(Math.abs(sX.crossfadeT - 0.5) < 1e-6);
+  const s1 = resolveMontageSegment(2.5, manifest.scholars, 400);
+  assert.equal(s1.index, 1);
+  const sEnd = resolveMontageSegment(9.8, manifest.scholars, 400);
+  assert.equal(sEnd.index, 4);
+  assert.equal(sEnd.inCrossfade, true);
+
+  // RFC 9110 byte-range parser checks
+  assert.deepEqual(parseByteRangeHeader('bytes=0-1023', 4096), { start: 0, end: 1023, length: 1024 });
+  assert.deepEqual(parseByteRangeHeader('bytes=1000-', 4096), { start: 1000, end: 4095, length: 3096 });
+  assert.deepEqual(parseByteRangeHeader('bytes=-512', 4096), { start: 3584, end: 4095, length: 512 });
+  assert.equal(parseByteRangeHeader('bytes=5000-6000', 4096), null);
+
+  // Zero Math.random() across hero showcase modules & zero YouTube API runtime in hero-devices.js
+  for (const rel of ['public/js/hero-devices.js', 'public/js/hero-3d-scene.js', 'public/js/hero-3d-math.js']) {
+    const src = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+    assert.equal(/Math\.random\s*\(/.test(src), false, `${rel} must not use Math.random()`);
+  }
+  const devicesSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/js/hero-devices.js'), 'utf8');
+  assert.equal(devicesSrc.includes('youtube.com/iframe_api'), false, 'hero-devices.js must not load YouTube IFrame API');
+  assert.equal(devicesSrc.includes('youtube-nocookie.com'), false, 'hero-devices.js must not embed youtube-nocookie.com');
+  const htmlSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+  assert.equal(htmlSrc.includes('id="dv3d-montage-video"'), true, 'index.html must mount #dv3d-montage-video');
+  assert.equal(htmlSrc.includes('src="/media/hero-scholars-montage.mp4"'), false, 'index.html must attach montage src lazily in JS');
 });
 
 if (!process.exitCode) {
