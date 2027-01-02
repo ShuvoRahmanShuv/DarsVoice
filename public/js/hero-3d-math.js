@@ -7,9 +7,12 @@
  */
 
 export const DEVICE_KEYS = ['laptop', 'tablet', 'phone'];
-export const FOCUS_HOLD_MS = 4300;
-export const TRANSITION_MS = 920;
-export const MONTAGE_HOLD_MS = 1600;
+export const FOCUS_HOLD_MS = 4800;
+export const TRANSITION_MS = 1050;
+export const MONTAGE_HOLD_MS = 1900;
+export const CROSSFADE_MS = 420;
+export const SCHOLARS_PER_DEVICE = 2;
+export const DEVICE_PRECUE_MS = 380;
 export const CSS_SCALE_PX_PER_UNIT = 200;
 export const HERO_FOV_DEG = 34;
 
@@ -67,9 +70,19 @@ export function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+export function easeInOutCubic(t) {
+  const x = clamp01(t);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
 export function easeInOutQuart(t) {
   const x = clamp01(t);
   return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+}
+
+export function easeInOutQuint(t) {
+  const x = clamp01(t);
+  return x < 0.5 ? 16 * x * x * x * x * x : 1 - Math.pow(-2 * x + 2, 5) / 2;
 }
 
 /**
@@ -190,13 +203,84 @@ export function computeVideoHandoff(prevFocusIdx, nextFocusIdx, transitionT) {
     return { attachIdx: nextFocusIdx, opacity: 1 };
   }
   const t = clamp01(transitionT);
-  if (t < 0.34) {
-    return { attachIdx: prevFocusIdx, opacity: 1 - t / 0.34 };
+  if (t <= 0) {
+    return { attachIdx: prevFocusIdx, opacity: 1 };
   }
-  if (t < 0.44) {
+  if (t < 0.36) {
+    return { attachIdx: prevFocusIdx, opacity: 1 - easeInOutCubic(t / 0.36) };
+  }
+  if (t < 0.42) {
     return { attachIdx: nextFocusIdx, opacity: 0 };
   }
-  return { attachIdx: nextFocusIdx, opacity: clamp01((t - 0.44) / 0.4) };
+  return { attachIdx: nextFocusIdx, opacity: easeInOutCubic(clamp01((t - 0.42) / 0.44)) };
+}
+
+/**
+ * Synchronized commercial camera pose: subtle ambient drift, smooth dolly-back
+ * and pan anticipation on 3D device sweeps, and gentle breathing push-in on
+ * same-device crossfades.
+ */
+export function computeCameraPose(
+  prevFocusIdx,
+  nextFocusIdx,
+  transitionT,
+  crossfadeT = 0,
+  timeSec = 0,
+  isMobile = false,
+  idleMotion = true
+) {
+  const baseY = isMobile ? 0.3 : 0.34;
+  const baseZ = isMobile ? 8.35 : 8.65;
+  const driftX = idleMotion ? Math.sin(timeSec * 0.36) * 0.13 : 0;
+  const driftY = idleMotion ? Math.cos(timeSec * 0.29) * 0.05 : 0;
+
+  let dollyZ = 0;
+  let panX = 0;
+  let liftY = 0;
+  if (prevFocusIdx !== nextFocusIdx && transitionT > 0 && transitionT < 1) {
+    const e = easeInOutQuart(transitionT);
+    const arc = Math.sin(e * Math.PI);
+    dollyZ += arc * 0.42;
+    panX += arc * 0.22;
+    liftY += arc * 0.05;
+  }
+
+  if (crossfadeT > 0 && crossfadeT < 1) {
+    dollyZ -= Math.sin(clamp01(crossfadeT) * Math.PI) * 0.09;
+  }
+
+  return {
+    x: driftX + panX,
+    y: baseY + driftY + liftY,
+    z: baseZ + dollyZ,
+    lookAtY: isMobile ? 0.0 : -0.02,
+  };
+}
+
+/**
+ * Computes estimated time until a queued scholar must appear on screen so
+ * silent HUD-fade prerolling starts just-in-time without stalling decoders.
+ */
+export function computePrerollEtaMs(remainingActiveMs, turnsAhead, clipDurationMs = MONTAGE_HOLD_MS) {
+  const rem = Number.isFinite(remainingActiveMs) ? Math.max(0, remainingActiveMs) : 0;
+  const turns = Math.max(0, Math.floor(Number(turnsAhead) || 0));
+  const dur = Number.isFinite(clipDurationMs) && clipDurationMs > 0 ? clipDurationMs : MONTAGE_HOLD_MS;
+  return rem + Math.max(0, turns - 1) * dur;
+}
+
+/**
+ * Deterministic sequential scholar picker for recycled player pool slots.
+ * Skips failed scholars and returns -1 only if all scholars have failed.
+ */
+export function selectNextRecycleScholar(lastAssignedIdx, totalScholars, failedSet) {
+  if (!Number.isInteger(totalScholars) || totalScholars <= 0) return -1;
+  const failed = failedSet instanceof Set ? failedSet : new Set(Array.isArray(failedSet) ? failedSet : []);
+  let candidate = nextScholarIndex(lastAssignedIdx, totalScholars);
+  for (let i = 0; i < totalScholars; i += 1) {
+    if (!failed.has(candidate)) return candidate;
+    candidate = nextScholarIndex(candidate, totalScholars);
+  }
+  return -1;
 }
 
 /**

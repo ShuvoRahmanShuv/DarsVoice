@@ -2,40 +2,48 @@
  * DarsVoice v2.6.2 — Cinematic 3D Hardware Showcase & Deterministic 7-Scholar Excerpt Montage.
  *
  * Architecture:
- *   - Timeline A (3D Device Focus): Laptop -> Tablet -> Smartphone -> Laptop
- *     4.3s hold, 920ms smooth curved WebGL depth choreography (Three.js 0.170.0 MIT).
- *   - Timeline B (Deterministic Scholar Excerpt Montage):
- *     Strictly sequential order: 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 0 (repeat).
- *     ZERO random selection, ZERO competing timers, ZERO uncontrolled loadVideoById() loops.
- *     Each scholar owns a dedicated official youtube-nocookie.com IFrame slot managed by
- *     ONE 80ms epoch-guarded state machine:
+ *   - Fixed 5-slot recycled YT.Player pool (zero 7-iframe decoder bloat, zero teardown loops):
  *       IDLE -> CREATING -> BOOTING -> SEEKING (in-buffer hops, never start>0)
  *            -> ARMED_PAUSED -> PREROLLING (silent HUD-fade lead-in, pointer-events:none)
- *            -> READY (verified playing, target clipStartMs window, HUD cleared, moving frames)
- *            -> ACTIVE (exact ~1.6s window, buffering excluded)
- *            -> COOLING (200ms crossfade out, rewind to prerollStartMs, pause) -> ARMED_PAUSED
- *   - Lazy loading & efficient background processing:
- *       * Zero Three.js import / WebGL loop / iframe bytes until approaching viewport.
+ *            -> READY -> ACTIVE (exact ~1.9s window, buffering excluded)
+ *            -> COOLING (solid outgoing under 420ms overlapping incoming dissolve)
+ *            -> RECYCLING (loadVideoById with startSeconds:0 + stale-ct guard) -> SEEKING ...
+ *   - Fast non-blocking startup:
+ *       * Pre-warms YouTube API and first two slots as soon as section enters nearView (480px margin).
+ *       * Scholar 1 reveals IMMEDIATELY upon becoming READY (never waits for Scholars 3–7).
+ *   - Synchronized Choreography:
+ *       * Device transitions (Laptop -> Tablet -> Smartphone -> Laptop) lock to scholar clip
+ *         boundaries (every 2 scholars, pre-cued 380ms before swap) with coordinated camera dolly.
+ *       * Same-device scholar changes perform true 420ms overlapping crossfades (zero dark dip).
+ *   - Background hygiene:
  *       * Pauses rendering and video via contentvisibilityautostatechange +
  *         IntersectionObserver + visibilitychange + prefers-reduced-motion + saveData/2g.
  */
 
 import {
+  CROSSFADE_MS,
   DEVICE_KEYS,
+  DEVICE_PRECUE_MS,
   FOCUS_HOLD_MS,
+  MONTAGE_HOLD_MS,
+  SCHOLARS_PER_DEVICE,
   TRANSITION_MS,
+  computePrerollEtaMs,
   computeStepSeekHop,
   isTimeInClipStartWindow,
   nextScholarIndex,
+  selectNextRecycleScholar,
   validateScholarClipEntry,
 } from './hero-3d-math.js';
 
+const POOL_SIZE = 5;
 const SCHEDULER_TICK_MS = 80;
 const SEEK_MIN_INTERVAL_MS = 220;
-const HUD_CLEAR_MS = 3600;
-const CROSSFADE_COOLING_MS = 200;
+const HUD_CLEAR_MS = 3400;
+const CROSSFADE_HOLD_MS = CROSSFADE_MS + 30;
+const PREROLL_LEAD_MS = 4250;
+const SOFT_GRACE_MS = 1100;
 const STALL_RETRY_MS = 14000;
-const MAX_CONCURRENT_BOOTS = 2;
 const MAX_SLOT_RETRIES = 2;
 const YOUTUBE_WALL_MARGIN_SEC = 58.3;
 const READY_TIME_ADVANCE_SEC = 0.08;
@@ -64,6 +72,19 @@ function safeCall(player, fnName, ...args) {
 function suppressCaptions(player) {
   safeCall(player, 'unloadModule', 'captions');
   safeCall(player, 'unloadModule', 'cc');
+}
+
+function getPlayerVideoId(player) {
+  const data = safeCall(player, 'getVideoData');
+  if (data && typeof data.video_id === 'string' && data.video_id.length > 0) {
+    return data.video_id;
+  }
+  const url = safeCall(player, 'getVideoUrl');
+  if (typeof url === 'string') {
+    const match = url.match(/[?&]v=([A-Za-z0-9_-]{11})/);
+    if (match) return match[1];
+  }
+  return '';
 }
 
 let ytApiPromise = null;
@@ -108,6 +129,14 @@ export async function initHeroVoicesShowcase() {
   const fallbackEl = $('hero-3d-fallback');
   if (!section || !stage || !videoHost || !viewport) return;
 
+  let ytStage = $('dv3d-yt-stage');
+  if (!ytStage) {
+    ytStage = document.createElement('div');
+    ytStage.id = 'dv3d-yt-stage';
+    ytStage.className = 'dv3d-yt-stage';
+    viewport.appendChild(ytStage);
+  }
+
   const pauseBtn = $('hero-showcase-pause-btn');
   const focusBtns = Array.from(section.querySelectorAll('[data-device-focus]'));
   const voiceListEl = $('hero-male-voice-chips');
@@ -120,7 +149,7 @@ export async function initHeroVoicesShowcase() {
   const state = {
     engine: 'uninitialized', // 'webgl-three' | 'fallback'
     scholars: [],
-    slots: [],
+    pool: [],
     sceneCtrl: null,
     sceneLoading: false,
     nearView: false,
@@ -131,29 +160,35 @@ export async function initHeroVoicesShowcase() {
     manualPlayAllowed: false,
     embedEnabled: !reducedMotionMq.matches && !lowData && !urlNoEmbed,
 
-    // Timeline A — 3D Device Choreography
+    // Timeline A — Synchronized 3D Device Choreography
     prevFocusIdx: 0,
     nextFocusIdx: 0,
     transitionStartMs: 0,
     focusHoldStartMs: performance.now(),
     transitionCount: 0,
+    precuedForSeq: -1,
+    crossfadeStartMs: 0,
 
-    // Timeline B — Single Deterministic Scheduler
+    // Timeline B — Fixed Recycled Pool State Machine
     YT: null,
     ytBooting: false,
     ytReady: false,
     schedulerTimer: null,
     schedulerEpoch: 0,
     expectedIdx: 0,
-    activeIdx: -1,
-    hasStartedCycle: false,
-    cycleKickMs: 0,
+    activePoolSlotIdx: -1,
+    lastAssignedScholarIdx: -1,
     activeRevealedAtMs: 0,
     activeStartTimeSec: 0,
     activeHistoryEntry: null,
+    lastVideoEndedAtMs: 0,
+    firstVideoLiveMs: null,
+    maxTransitionGapMs: 0,
+    totalPlayersCreated: 0,
     clipSeq: 0,
     clipHistory: [],
     playedScholarIds: new Set(),
+    failedScholarIndices: new Set(),
     failedScholars: new Set(),
     lastError: null,
 
@@ -165,7 +200,11 @@ export async function initHeroVoicesShowcase() {
   };
 
   function getActiveSlot() {
-    return state.activeIdx >= 0 ? state.slots[state.activeIdx] || null : null;
+    return state.activePoolSlotIdx >= 0 ? state.pool[state.activePoolSlotIdx] || null : null;
+  }
+
+  function findSlotForScholar(scholarIdx) {
+    return state.pool.find((sl) => sl.scholarIdx === scholarIdx && sl.status !== 'FAILED') || null;
   }
 
   function isRenderAllowed() {
@@ -173,11 +212,33 @@ export async function initHeroVoicesShowcase() {
   }
 
   function isMotionAllowed() {
-    return !state.paused && state.inView && !state.cvSkipped && !state.docHidden && (!reducedMotionMq.matches || state.manualPlayAllowed);
+    return (
+      !state.paused &&
+      state.inView &&
+      !state.cvSkipped &&
+      !state.docHidden &&
+      (!reducedMotionMq.matches || state.manualPlayAllowed)
+    );
+  }
+
+  function isPrewarmAllowed() {
+    return (
+      state.embedEnabled &&
+      isRenderAllowed() &&
+      !state.paused &&
+      (!reducedMotionMq.matches || state.manualPlayAllowed) &&
+      state.scholars.length > 0
+    );
   }
 
   function isVideoAllowed() {
     return state.embedEnabled && isMotionAllowed() && state.scholars.length > 0;
+  }
+
+  function turnsAheadFrom(fromIdx, targetIdx) {
+    const n = state.scholars.length;
+    if (n <= 0 || fromIdx < 0 || targetIdx < 0) return n;
+    return ((targetIdx - fromIdx) % n + n) % n;
   }
 
   // Read-only telemetry for QA verification and diagnostics
@@ -188,15 +249,20 @@ export async function initHeroVoicesShowcase() {
       const activeCurrentTime = activeSlot?.player
         ? Number((Number(safeCall(activeSlot.player, 'getCurrentTime')) || 0).toFixed(2))
         : 0;
-      const visibleVideoSlots = state.slots.filter((sl) => sl.wrap && sl.wrap.dataset.active === 'true').length;
+      const visibleVideoSlots = state.pool.filter((sl) => sl.wrap && sl.wrap.dataset.active === 'true').length;
       const displayScholar = activeSlot ? activeSlot.scholar : state.scholars[state.expectedIdx] || null;
       return {
         engine: state.engine,
+        poolSize: state.pool.length,
+        totalPlayersCreated: state.totalPlayersCreated,
+        crossfadeMs: CROSSFADE_MS,
+        firstVideoLiveMs: state.firstVideoLiveMs,
+        maxTransitionGapMs: state.maxTransitionGapMs,
         focusIdx: state.nextFocusIdx,
         focusDevice: DEVICE_KEYS[state.nextFocusIdx],
         prevFocusIdx: state.prevFocusIdx,
         transitionCount: state.transitionCount,
-        scholarIdx: activeSlot ? activeSlot.idx : state.expectedIdx,
+        scholarIdx: activeSlot ? activeSlot.scholarIdx : state.expectedIdx,
         expectedIdx: state.expectedIdx,
         scholarId: displayScholar?.id || '',
         scholarName: displayScholar?.displayName || displayScholar?.name || '',
@@ -217,13 +283,14 @@ export async function initHeroVoicesShowcase() {
         projectedScreenRect: state.sceneCtrl?.getProjectedRect?.() || null,
         lastError: state.lastError,
         clipHistory: state.clipHistory.map((h) => ({ ...h })),
-        slotStates: state.slots.map((sl) => {
+        slotStates: state.pool.map((sl) => {
           const ct = sl.player ? Number(safeCall(sl.player, 'getCurrentTime')) : 0;
           const lf = sl.player ? Number(safeCall(sl.player, 'getVideoLoadedFraction')) || 0 : 0;
           const dur = sl.player ? Number(safeCall(sl.player, 'getDuration')) || 0 : 0;
           return {
-            slot: sl.idx,
-            id: sl.scholar.id,
+            slot: sl.slotIdx,
+            scholarIdx: sl.scholarIdx,
+            id: sl.scholar?.id || '',
             status: sl.status,
             pState: sl.player ? safeCall(sl.player, 'getPlayerState') : null,
             t: sl.player ? (Number.isFinite(ct) ? ct.toFixed(2) : '0.00') : null,
@@ -249,39 +316,77 @@ export async function initHeroVoicesShowcase() {
     stage.dataset.paused = state.paused ? 'true' : 'false';
   }
 
-  function setWrapVisual(sl, { active, opacity, zIndex }) {
+  function setWrapVisual(sl, { active, opacity, zIndex, instant = false }) {
     sl.visible = active;
     if (!sl.wrap) return;
     sl.wrap.dataset.active = active ? 'true' : 'false';
-    sl.wrap.style.opacity = String(opacity);
+    if (instant) {
+      sl.wrap.dataset.instant = 'true';
+    } else {
+      delete sl.wrap.dataset.instant;
+    }
     sl.wrap.style.zIndex = String(zIndex);
+    sl.wrap.style.opacity = String(opacity);
+    sl.wrap.style.visibility = opacity > 0 ? 'visible' : 'hidden';
   }
 
-  function initSlotModels() {
-    state.slots = state.scholars.map((scholar, idx) => ({
-      idx,
-      scholar,
-      clipStartSec: scholar.clipStartMs / 1000,
-      clipEndSec: scholar.clipEndMs / 1000,
-      prerollSec: scholar.prerollStartMs / 1000,
-      clipDurMs: scholar.clipEndMs - scholar.clipStartMs,
-      status: 'IDLE',
-      wrap: null,
-      player: null,
-      createdAtMs: 0,
-      stateEnteredAtMs: 0,
-      lastSeekMs: 0,
-      lastSeekTarget: 0,
-      prerollStartedAtMs: 0,
-      hudClearAtMs: 0,
-      lastProgressTime: null,
-      movingFramesConfirmed: false,
-      coolingUntilMs: 0,
-      retryCount: 0,
-      errorCode: null,
-      visible: false,
-      token: 0,
-    }));
+  function assignScholarToSlot(sl, scholarIdx) {
+    const s = state.scholars[scholarIdx];
+    sl.scholarIdx = scholarIdx;
+    sl.scholar = s;
+    sl.clipStartSec = s.clipStartMs / 1000;
+    sl.clipEndSec = s.clipEndMs / 1000;
+    sl.prerollSec = s.prerollStartMs / 1000;
+    sl.clipDurMs = s.clipEndMs - s.clipStartMs;
+    sl.lastSeekMs = 0;
+    sl.lastSeekTarget = 0;
+    sl.prerollStartedAtMs = 0;
+    sl.hudClearAtMs = 0;
+    sl.lastProgressTime = null;
+    sl.movingFramesConfirmed = false;
+    if (sl.wrap) {
+      sl.wrap.dataset.scholar = s.id;
+    }
+    if (sl.player) {
+      const iframe = safeCall(sl.player, 'getIframe');
+      if (iframe) iframe.title = `Official lecture excerpt: ${s.displayName}`;
+    }
+  }
+
+  function initPoolModels() {
+    const count = Math.min(POOL_SIZE, state.scholars.length);
+    state.pool = [];
+    for (let slotIdx = 0; slotIdx < count; slotIdx += 1) {
+      const sl = {
+        slotIdx,
+        scholarIdx: slotIdx,
+        scholar: null,
+        clipStartSec: 0,
+        clipEndSec: 0,
+        prerollSec: 0,
+        clipDurMs: MONTAGE_HOLD_MS,
+        status: 'IDLE',
+        wrap: null,
+        player: null,
+        createdAtMs: 0,
+        stateEnteredAtMs: 0,
+        recycleStartedAtMs: 0,
+        lastSeekMs: 0,
+        lastSeekTarget: 0,
+        prerollStartedAtMs: 0,
+        hudClearAtMs: 0,
+        lastProgressTime: null,
+        movingFramesConfirmed: false,
+        coolingUntilMs: 0,
+        retryCount: 0,
+        errorCode: null,
+        visible: false,
+        token: 0,
+      };
+      assignScholarToSlot(sl, slotIdx);
+      state.pool.push(sl);
+    }
+    state.lastAssignedScholarIdx = count - 1;
   }
 
   function destroySlotPlayer(sl) {
@@ -301,57 +406,27 @@ export async function initHeroVoicesShowcase() {
 
   function destroyAllPlayers() {
     stopScheduler();
-    for (const sl of state.slots) {
+    for (const sl of state.pool) {
       destroySlotPlayer(sl);
       sl.status = 'IDLE';
       sl.retryCount = 0;
       sl.errorCode = null;
     }
-    viewport.textContent = '';
-    state.activeIdx = -1;
-    state.hasStartedCycle = false;
-    state.cycleKickMs = 0;
+    ytStage.textContent = '';
+    state.activePoolSlotIdx = -1;
     state.activeHistoryEntry = null;
     state.expectedIdx = 0;
+    state.lastVideoEndedAtMs = 0;
+    state.precuedForSeq = -1;
+    state.crossfadeStartMs = 0;
+    state.failedScholarIndices.clear();
     state.failedScholars.clear();
+    if (state.scholars.length > 0) {
+      state.pool.forEach((sl, idx) => assignScholarToSlot(sl, idx));
+      state.lastAssignedScholarIdx = state.pool.length - 1;
+    }
     videoHost.dataset.videoLive = 'false';
-  }
-
-  function allSlotsWarmed() {
-    if (state.slots.length === 0) return false;
-    let readyCount = 0;
-    for (const sl of state.slots) {
-      if (sl.status === 'FAILED') continue;
-      if (
-        sl.status === 'IDLE' ||
-        sl.status === 'CREATING' ||
-        sl.status === 'BOOTING' ||
-        sl.status === 'SEEKING' ||
-        sl.status === 'RETRY_PENDING'
-      ) {
-        return false;
-      }
-      readyCount += 1;
-    }
-    return readyCount > 0;
-  }
-
-  function getLookaheadIndices(now = performance.now()) {
-    const n = state.slots.length;
-    if (n === 0) return new Set();
-    const out = new Set();
-    if (!state.hasStartedCycle) return out;
-    if (state.activeIdx >= 0) {
-      for (let k = 1; k <= Math.min(3, n - 1); k += 1) {
-        out.add((state.activeIdx + k) % n);
-      }
-      return out;
-    }
-    out.add(state.expectedIdx);
-    const elapsed = state.cycleKickMs > 0 ? now - state.cycleKickMs : 0;
-    if (elapsed >= 1600 && n > 1) out.add(nextScholarIndex(state.expectedIdx, n));
-    if (elapsed >= 3200 && n > 2) out.add(nextScholarIndex(nextScholarIndex(state.expectedIdx, n), n));
-    return out;
+    stage.dataset.videoLive = 'false';
   }
 
   function enterPreroll(sl, now) {
@@ -361,7 +436,7 @@ export async function initHeroVoicesShowcase() {
     sl.hudClearAtMs = now + HUD_CLEAR_MS;
     sl.lastProgressTime = null;
     sl.movingFramesConfirmed = false;
-    setWrapVisual(sl, { active: false, opacity: 0.01, zIndex: 1 });
+    setWrapVisual(sl, { active: false, opacity: 0.01, zIndex: 1, instant: true });
     safeCall(sl.player, 'mute');
     suppressCaptions(sl.player);
     safeCall(sl.player, 'playVideo');
@@ -374,7 +449,7 @@ export async function initHeroVoicesShowcase() {
     sl.movingFramesConfirmed = false;
     sl.retryCount = 0;
     sl.errorCode = null;
-    setWrapVisual(sl, { active: false, opacity: 0, zIndex: 1 });
+    setWrapVisual(sl, { active: false, opacity: 0, zIndex: 1, instant: true });
     safeCall(sl.player, 'pauseVideo');
   }
 
@@ -390,34 +465,88 @@ export async function initHeroVoicesShowcase() {
     finalizeActiveHistory(sl, now, ct);
     sl.status = 'COOLING';
     sl.stateEnteredAtMs = now;
-    sl.coolingUntilMs = now + CROSSFADE_COOLING_MS;
-    setWrapVisual(sl, { active: false, opacity: 0.01, zIndex: 2 });
+    sl.coolingUntilMs = now + CROSSFADE_HOLD_MS;
+    // Keep outgoing slot solid underneath incoming crossfade (zero dark dip!)
+    setWrapVisual(sl, { active: false, opacity: 1, zIndex: 2, instant: true });
     if (clearLive) {
-      state.activeIdx = -1;
+      state.activePoolSlotIdx = -1;
+      state.lastVideoEndedAtMs = now;
       videoHost.dataset.videoLive = 'false';
+      stage.dataset.videoLive = 'false';
     }
   }
 
-  function activateSlot(sl, now, ct) {
+  function startSlotRecycle(sl, now) {
+    const n = state.scholars.length;
+    const nextIdx = selectNextRecycleScholar(state.lastAssignedScholarIdx, n, state.failedScholarIndices);
+    if (nextIdx < 0) {
+      sl.status = 'FAILED';
+      sl.stateEnteredAtMs = now;
+      return;
+    }
+    state.lastAssignedScholarIdx = nextIdx;
+    assignScholarToSlot(sl, nextIdx);
+    sl.status = 'RECYCLING';
+    sl.stateEnteredAtMs = now;
+    sl.recycleStartedAtMs = now;
+    sl.errorCode = null;
+    setWrapVisual(sl, { active: false, opacity: 0, zIndex: 1, instant: true });
+    if (sl.player) {
+      safeCall(sl.player, 'mute');
+      suppressCaptions(sl.player);
+      safeCall(sl.player, 'loadVideoById', { videoId: sl.scholar.videoId, startSeconds: 0 });
+      safeCall(sl.player, 'mute');
+      safeCall(sl.player, 'playVideo');
+    } else {
+      startSlotCreation(sl, now);
+    }
+  }
+
+  function activateSlot(sl, now, ct, { immediate = false } = {}) {
     const prevSlot = getActiveSlot();
     if (prevSlot && prevSlot !== sl) {
       const prevCt = Number(safeCall(prevSlot.player, 'getCurrentTime'));
       demoteActiveToCooling(prevSlot, now, prevCt, false);
     }
 
+    if (state.firstVideoLiveMs === null) {
+      state.firstVideoLiveMs = Math.round(now - state.startTimeMs);
+    } else if (!prevSlot && state.lastVideoEndedAtMs > 0) {
+      const gap = Math.round(now - state.lastVideoEndedAtMs);
+      if (gap > state.maxTransitionGapMs) state.maxTransitionGapMs = gap;
+      state.lastVideoEndedAtMs = 0;
+    }
+
     sl.status = 'ACTIVE';
     sl.stateEnteredAtMs = now;
     sl.retryCount = 0;
     sl.errorCode = null;
-    state.activeIdx = sl.idx;
-    state.expectedIdx = nextScholarIndex(sl.idx, state.slots.length);
+    state.activePoolSlotIdx = sl.slotIdx;
+    state.expectedIdx = nextScholarIndex(sl.scholarIdx, state.scholars.length);
     state.activeRevealedAtMs = now;
     state.activeStartTimeSec = Number.isFinite(ct) ? ct : sl.clipStartSec;
-    setWrapVisual(sl, { active: true, opacity: 1, zIndex: 3 });
+
     safeCall(sl.player, 'mute');
     suppressCaptions(sl.player);
-    videoHost.dataset.videoLive = 'true';
 
+    const doCrossfade = Boolean(prevSlot && prevSlot !== sl && !immediate);
+    if (doCrossfade) {
+      const myEpoch = state.schedulerEpoch;
+      const myToken = sl.token;
+      state.crossfadeStartMs = now;
+      setWrapVisual(sl, { active: true, opacity: 0, zIndex: 3, instant: true });
+      requestAnimationFrame(() => {
+        if (myEpoch !== state.schedulerEpoch || myToken !== sl.token || sl.status !== 'ACTIVE' || !sl.wrap) return;
+        delete sl.wrap.dataset.instant;
+        sl.wrap.style.opacity = '1';
+      });
+    } else {
+      state.crossfadeStartMs = 0;
+      setWrapVisual(sl, { active: true, opacity: 1, zIndex: 3, instant: true });
+    }
+
+    videoHost.dataset.videoLive = 'true';
+    stage.dataset.videoLive = 'true';
     state.playedScholarIds.add(sl.scholar.id);
     if (srScholarEl) {
       srScholarEl.textContent = `Showing official lecture excerpt: ${sl.scholar.displayName} (${sl.scholar.sourceChannel})`;
@@ -426,7 +555,7 @@ export async function initHeroVoicesShowcase() {
     state.clipSeq += 1;
     const entry = {
       seq: state.clipSeq,
-      scholarIdx: sl.idx,
+      scholarIdx: sl.scholarIdx,
       id: sl.scholar.id,
       videoId: sl.scholar.videoId,
       targetStartSec: Number(sl.clipStartSec.toFixed(2)),
@@ -436,6 +565,7 @@ export async function initHeroVoicesShowcase() {
       revealedAtMs: Math.round(now),
       endedAtMs: null,
       displayDurationMs: 0,
+      crossfaded: doCrossfade,
       device: DEVICE_KEYS[state.nextFocusIdx],
     };
     state.clipHistory.push(entry);
@@ -445,46 +575,80 @@ export async function initHeroVoicesShowcase() {
     state.activeHistoryEntry = entry;
   }
 
-  function scheduleRetry(sl, now, code) {
+  function scheduleSlotRetry(sl, now, code) {
     sl.errorCode = code;
-    if (sl.idx === state.activeIdx) {
+    if (sl.slotIdx === state.activePoolSlotIdx) {
       const ct = Number(safeCall(sl.player, 'getCurrentTime'));
       finalizeActiveHistory(sl, now, ct);
-      state.activeIdx = -1;
+      state.activePoolSlotIdx = -1;
+      state.lastVideoEndedAtMs = now;
       videoHost.dataset.videoLive = 'false';
+      stage.dataset.videoLive = 'false';
     }
+
+    if (sl.retryCount === 0 && sl.player) {
+      // First retry recycles the existing player in place via loadVideoById (zero iframe churn)
+      sl.retryCount += 1;
+      sl.status = 'RECYCLING';
+      sl.stateEnteredAtMs = now;
+      sl.recycleStartedAtMs = now;
+      sl.lastSeekMs = 0;
+      sl.lastSeekTarget = 0;
+      setWrapVisual(sl, { active: false, opacity: 0, zIndex: 1, instant: true });
+      safeCall(sl.player, 'mute');
+      safeCall(sl.player, 'loadVideoById', { videoId: sl.scholar.videoId, startSeconds: 0 });
+      safeCall(sl.player, 'playVideo');
+      return;
+    }
+
     destroySlotPlayer(sl);
     if (sl.retryCount < MAX_SLOT_RETRIES) {
       sl.retryCount += 1;
       sl.status = 'RETRY_PENDING';
       sl.stateEnteredAtMs = now;
+      return;
+    }
+
+    // Mark scholar failed and recycle this pool slot to the next healthy scholar
+    state.failedScholarIndices.add(sl.scholarIdx);
+    state.failedScholars.add(sl.scholar.id);
+    if (state.expectedIdx === sl.scholarIdx) {
+      state.expectedIdx = nextScholarIndex(state.expectedIdx, state.scholars.length);
+    }
+    const nextIdx = selectNextRecycleScholar(state.lastAssignedScholarIdx, state.scholars.length, state.failedScholarIndices);
+    if (nextIdx >= 0) {
+      state.lastAssignedScholarIdx = nextIdx;
+      assignScholarToSlot(sl, nextIdx);
+      sl.retryCount = 0;
+      sl.status = 'RETRY_PENDING';
+      sl.stateEnteredAtMs = now;
     } else {
       sl.status = 'FAILED';
       sl.stateEnteredAtMs = now;
-      state.failedScholars.add(sl.scholar.id);
     }
   }
 
   function startSlotCreation(sl, now) {
-    if (!state.YT?.Player) return;
+    if (!state.YT?.Player || !sl.scholar) return;
     destroySlotPlayer(sl);
     const myEpoch = state.schedulerEpoch;
     const myToken = sl.token;
 
     const wrap = document.createElement('div');
     wrap.className = 'dv3d-yt-slot-wrap';
-    wrap.dataset.slot = String(sl.idx);
+    wrap.dataset.slot = String(sl.slotIdx);
     wrap.dataset.scholar = sl.scholar.id;
     wrap.dataset.active = 'false';
+    wrap.dataset.instant = 'true';
     wrap.style.opacity = '0.01';
     wrap.style.zIndex = '1';
 
     const mount = document.createElement('div');
-    const mountId = `dv3d-yt-slot-${sl.idx}`;
+    const mountId = `dv3d-yt-pool-${sl.slotIdx}`;
     mount.id = mountId;
     mount.className = 'dv3d-yt-iframe';
     wrap.appendChild(mount);
-    viewport.appendChild(wrap);
+    ytStage.appendChild(wrap);
 
     sl.wrap = wrap;
     sl.status = 'CREATING';
@@ -494,16 +658,17 @@ export async function initHeroVoicesShowcase() {
     sl.lastSeekTarget = 0;
     sl.errorCode = null;
     sl.visible = false;
+    state.totalPlayersCreated += 1;
 
     const originParam = /^https:$/i.test(window.location.protocol) ? { origin: window.location.origin } : {};
-    const isFresh = () => myEpoch === state.schedulerEpoch && myToken === sl.token && isVideoAllowed();
+    const isFresh = () => myEpoch === state.schedulerEpoch && myToken === sl.token && isPrewarmAllowed();
 
     try {
       sl.player = new state.YT.Player(mountId, {
         host: 'https://www.youtube-nocookie.com',
         videoId: sl.scholar.videoId,
-        width: '640',
-        height: '360',
+        width: '480',
+        height: '270',
         playerVars: {
           autoplay: 1,
           mute: 1,
@@ -544,29 +709,41 @@ export async function initHeroVoicesShowcase() {
           },
           onError: (ev) => {
             if (!isFresh()) return;
-            scheduleRetry(sl, performance.now(), ev?.data ?? -1);
+            scheduleSlotRetry(sl, performance.now(), ev?.data ?? -1);
           },
         },
       });
     } catch (err) {
       state.lastError = String(err?.message || err);
-      scheduleRetry(sl, now, -2);
+      scheduleSlotRetry(sl, now, -2);
     }
   }
 
   function advanceSchedulerStaggeredBoots(now) {
+    const firstThreeArmed = state.pool
+      .slice(0, 3)
+      .every(
+        (sl) =>
+          sl.status !== 'IDLE' &&
+          sl.status !== 'CREATING' &&
+          sl.status !== 'BOOTING' &&
+          sl.status !== 'SEEKING' &&
+          sl.status !== 'RETRY_PENDING'
+      );
+    // Boot slots 0, 1, 2 together so al-Badr (51.2s deep seek) arms cleanly ahead of Scholar 1 finish; then 1 at a time
+    const maxBoots = firstThreeArmed ? 1 : 3;
     let bootingCount = 0;
-    for (const sl of state.slots) {
-      if (sl.status === 'CREATING' || sl.status === 'BOOTING' || sl.status === 'SEEKING') {
+    for (const sl of state.pool) {
+      if (sl.status === 'CREATING' || sl.status === 'BOOTING' || sl.status === 'SEEKING' || sl.status === 'RECYCLING') {
         bootingCount += 1;
       }
     }
-    if (bootingCount >= MAX_CONCURRENT_BOOTS) return;
+    if (bootingCount >= maxBoots) return;
 
-    const n = state.slots.length;
-    for (let offset = 0; offset < n && bootingCount < MAX_CONCURRENT_BOOTS; offset += 1) {
-      const idx = (state.expectedIdx + offset) % n;
-      const sl = state.slots[idx];
+    // On nearView (not yet scrolled into view), warm only the first 2 pool slots (Scholars 0 & 1)
+    const maxIndexToBoot = isVideoAllowed() ? state.pool.length : Math.min(2, state.pool.length);
+    for (let i = 0; i < maxIndexToBoot && bootingCount < maxBoots; i += 1) {
+      const sl = state.pool[i];
       if (sl.status === 'IDLE' || sl.status === 'RETRY_PENDING') {
         startSlotCreation(sl, now);
         bootingCount += 1;
@@ -574,35 +751,47 @@ export async function initHeroVoicesShowcase() {
     }
   }
 
-  function tickScheduler() {
-    if (!state.ytReady || !isVideoAllowed() || state.slots.length === 0) return;
-    const now = performance.now();
-    const n = state.slots.length;
-    if (!state.hasStartedCycle && allSlotsWarmed()) {
-      state.hasStartedCycle = true;
-      state.cycleKickMs = now;
+  function shouldSlotPrerollNow(sl, now, active) {
+    if (!isVideoAllowed()) return false;
+    if (active) {
+      const turns = turnsAheadFrom(active.scholarIdx, sl.scholarIdx);
+      if (turns < 1 || turns > 3) return false;
+      const elapsedActiveMs = now - state.activeRevealedAtMs;
+      const remainingActiveMs = Math.max(0, active.clipDurMs - elapsedActiveMs);
+      const etaMs = computePrerollEtaMs(remainingActiveMs, turns, MONTAGE_HOLD_MS);
+      return etaMs <= PREROLL_LEAD_MS;
     }
-    const lookahead = getLookaheadIndices(now);
 
-    // 1. Staggered cold boots (max 2 concurrently)
+    // Before first clip reveal (or after rare stall): kick expectedIdx immediately, then cascade +1/+2
+    const turns = turnsAheadFrom(state.expectedIdx, sl.scholarIdx);
+    if (turns === 0) return true;
+    const expSlot = findSlotForScholar(state.expectedIdx);
+    if (!expSlot) return false;
+    if (expSlot.status === 'READY') return turns <= 2;
+    if (expSlot.status === 'PREROLLING') {
+      const expElapsed = now - expSlot.prerollStartedAtMs;
+      if (turns === 1 && expElapsed >= 1900) return true;
+      if (turns === 2 && expElapsed >= 3700) return true;
+    }
+    return false;
+  }
+
+  function tickScheduler() {
+    if (!state.ytReady || !isPrewarmAllowed() || state.pool.length === 0) return;
+    const now = performance.now();
+    const n = state.scholars.length;
+    const active = getActiveSlot();
+
+    // 1. Staggered cold boots for pool slots
     advanceSchedulerStaggeredBoots(now);
 
-    // 2. Drive each slot deterministically according to its explicit state
-    for (const sl of state.slots) {
+    // 2. Drive each pool slot explicitly
+    for (const sl of state.pool) {
       if (sl.status === 'IDLE' || sl.status === 'RETRY_PENDING' || sl.status === 'FAILED') continue;
 
       if (sl.status === 'COOLING') {
         if (now >= sl.coolingUntilMs) {
-          setWrapVisual(sl, { active: false, opacity: 0, zIndex: 1 });
-          if (sl.player) {
-            safeCall(sl.player, 'mute');
-            safeCall(sl.player, 'seekTo', sl.prerollSec, true);
-            safeCall(sl.player, 'pauseVideo');
-          }
-          sl.status = 'ARMED_PAUSED';
-          sl.stateEnteredAtMs = now;
-          sl.lastProgressTime = null;
-          sl.movingFramesConfirmed = false;
+          startSlotRecycle(sl, now);
         }
         continue;
       }
@@ -616,7 +805,7 @@ export async function initHeroVoicesShowcase() {
 
       if (sl.status === 'CREATING') {
         if (now - sl.stateEnteredAtMs > STALL_RETRY_MS) {
-          scheduleRetry(sl, now, -10);
+          scheduleSlotRetry(sl, now, -10);
         }
         continue;
       }
@@ -628,18 +817,40 @@ export async function initHeroVoicesShowcase() {
           sl.lastSeekMs = 0;
           sl.lastSeekTarget = 0;
         } else if (now - sl.stateEnteredAtMs > STALL_RETRY_MS) {
-          scheduleRetry(sl, now, -11);
+          scheduleSlotRetry(sl, now, -11);
+        }
+        continue;
+      }
+
+      if (sl.status === 'RECYCLING') {
+        const curVid = getPlayerVideoId(sl.player);
+        const vidMatches = curVid === sl.scholar.videoId;
+        const elapsedRecycle = now - sl.recycleStartedAtMs;
+        // Stale-timestamp guard: never trust old clip's ct while loadVideoById swaps DASH stream
+        if (
+          pState === 1 &&
+          Number.isFinite(ct) &&
+          ct >= 0.05 &&
+          ct < 3.0 &&
+          (vidMatches || elapsedRecycle >= 500)
+        ) {
+          sl.status = 'SEEKING';
+          sl.stateEnteredAtMs = now;
+          sl.lastSeekMs = 0;
+          sl.lastSeekTarget = 0;
+        } else if (elapsedRecycle > STALL_RETRY_MS) {
+          scheduleSlotRetry(sl, now, -13);
         }
         continue;
       }
 
       if (sl.status === 'SEEKING') {
         if (now - sl.stateEnteredAtMs > STALL_RETRY_MS + 4000) {
-          scheduleRetry(sl, now, -12);
+          scheduleSlotRetry(sl, now, -12);
           continue;
         }
         if (pState === 1 && Number.isFinite(ct) && ct >= sl.prerollSec - 0.45) {
-          if (state.hasStartedCycle && lookahead.has(sl.idx)) {
+          if (shouldSlotPrerollNow(sl, now, active)) {
             enterPreroll(sl, now);
           } else {
             enterArmedPaused(sl, now);
@@ -663,26 +874,29 @@ export async function initHeroVoicesShowcase() {
       }
 
       if (sl.status === 'ARMED_PAUSED') {
-        if (lookahead.has(sl.idx)) {
+        if (shouldSlotPrerollNow(sl, now, active)) {
           enterPreroll(sl, now);
         }
         continue;
       }
 
       if (sl.status === 'PREROLLING') {
-        // Keep playing muted during silent HUD-fade lead-in
+        if (!isVideoAllowed()) {
+          safeCall(sl.player, 'seekTo', sl.prerollSec, true);
+          enterArmedPaused(sl, now);
+          continue;
+        }
         if (pState === 2) {
           safeCall(sl.player, 'mute');
           safeCall(sl.player, 'playVideo');
         }
         if (!Number.isFinite(ct)) continue;
 
-        // Overshoot guard: never expose a wrong portion of a lecture or approach YouTube's 59.9s wall
-        const maxPrerollCt = Math.min(sl.clipStartSec + 1.45, 56.6);
+        const maxPrerollCt = Math.min(sl.clipStartSec + 2.35, 56.6);
         if (ct > maxPrerollCt) {
           safeCall(sl.player, 'mute');
           safeCall(sl.player, 'seekTo', sl.prerollSec, true);
-          if (!lookahead.has(sl.idx)) {
+          if (!shouldSlotPrerollNow(sl, now, active)) {
             enterArmedPaused(sl, now);
             continue;
           }
@@ -694,7 +908,6 @@ export async function initHeroVoicesShowcase() {
           continue;
         }
 
-        // If behind preroll (e.g. cold seek landed short), nudge forward once
         if (ct < sl.prerollSec - 1.2 && now - sl.lastSeekMs >= 800) {
           const hop = computeStepSeekHop(ct, sl.prerollSec, bufSec);
           safeCall(sl.player, 'seekTo', hop, true);
@@ -714,7 +927,7 @@ export async function initHeroVoicesShowcase() {
           if (
             sl.movingFramesConfirmed &&
             now >= sl.hudClearAtMs &&
-            isTimeInClipStartWindow(ct, sl.clipStartSec, 0.35, 1.2)
+            isTimeInClipStartWindow(ct, sl.clipStartSec, 0.35, 2.2)
           ) {
             sl.status = 'READY';
             sl.stateEnteredAtMs = now;
@@ -728,57 +941,89 @@ export async function initHeroVoicesShowcase() {
           safeCall(sl.player, 'mute');
           safeCall(sl.player, 'playVideo');
         }
-        // Guard against drift if a preceding slot took longer than expected
-        const maxReadyCt = Math.min(sl.clipStartSec + 1.45, 56.6);
-        if (Number.isFinite(ct) && ct > maxReadyCt && sl.idx !== state.activeIdx) {
+        const expectedNextIdx = active ? nextScholarIndex(active.scholarIdx, n) : state.expectedIdx;
+        const maxReadyCt = Math.min(sl.clipStartSec + 2.45, 56.6);
+        const isImmediateNext = sl.scholarIdx === expectedNextIdx;
+        const mustRewind =
+          Number.isFinite(ct) &&
+          sl.slotIdx !== state.activePoolSlotIdx &&
+          ((isImmediateNext && ct >= 57.2) || (!isImmediateNext && ct > maxReadyCt));
+        if (mustRewind) {
           safeCall(sl.player, 'mute');
           safeCall(sl.player, 'seekTo', sl.prerollSec, true);
           safeCall(sl.player, 'playVideo');
           enterPreroll(sl, now);
         }
-        continue;
       }
     }
 
-    // 3. Deterministic active slot reveal & exact clip-end transition
-    const active = getActiveSlot();
-    if (!active) {
-      const target = state.slots[state.expectedIdx];
+    // Only reveal clips when actually scrolled into view and unpaused
+    if (!isVideoAllowed()) return;
+
+    // 3. Reveal next clip deterministically & synchronize device sweep to clip boundary
+    const curActive = getActiveSlot();
+    if (!curActive) {
+      let target = findSlotForScholar(state.expectedIdx);
+      // If expected scholar permanently failed, advance sequentially
+      while (state.failedScholarIndices.has(state.expectedIdx) && state.failedScholarIndices.size < n) {
+        state.expectedIdx = nextScholarIndex(state.expectedIdx, n);
+        target = findSlotForScholar(state.expectedIdx);
+      }
       if (target && target.status === 'READY') {
         const ct = Number(safeCall(target.player, 'getCurrentTime'));
-        if (isTimeInClipStartWindow(ct, target.clipStartSec, 0.35, 1.25)) {
-          activateSlot(target, now, ct);
+        if (isTimeInClipStartWindow(ct, target.clipStartSec, 0.35, 2.35)) {
+          activateSlot(target, now, ct, { immediate: true });
         }
       }
       return;
     }
 
-    // Keep active slot playing & muted
-    const apState = safeCall(active.player, 'getPlayerState');
-    const act = Number(safeCall(active.player, 'getCurrentTime'));
+    const apState = safeCall(curActive.player, 'getPlayerState');
+    const act = Number(safeCall(curActive.player, 'getCurrentTime'));
     if (apState === 2) {
-      safeCall(active.player, 'mute');
-      safeCall(active.player, 'playVideo');
+      safeCall(curActive.player, 'mute');
+      safeCall(curActive.player, 'playVideo');
     } else if (apState === 1) {
-      safeCall(active.player, 'mute');
+      safeCall(curActive.player, 'mute');
     }
 
     const elapsedClipMs = now - state.activeRevealedAtMs;
-    const reachedClipEnd =
-      elapsedClipMs >= active.clipDurMs ||
-      (elapsedClipMs >= 1350 && Number.isFinite(act) && act >= active.clipEndSec);
+    const shouldSwitchDeviceNext = state.clipSeq % SCHOLARS_PER_DEVICE === 0;
+    if (
+      shouldSwitchDeviceNext &&
+      state.precuedForSeq !== state.clipSeq &&
+      elapsedClipMs >= curActive.clipDurMs - DEVICE_PRECUE_MS
+    ) {
+      state.precuedForSeq = state.clipSeq;
+      triggerFocusTransition(state.nextFocusIdx + 1);
+    }
+
+    const reachedClipEnd = elapsedClipMs >= curActive.clipDurMs;
     const nearYoutubeWall = Number.isFinite(act) && act >= YOUTUBE_WALL_MARGIN_SEC;
 
     if (reachedClipEnd || nearYoutubeWall) {
-      const nextIdx = nextScholarIndex(active.idx, n);
-      const nextSl = state.slots[nextIdx];
+      let nextIdx = nextScholarIndex(curActive.scholarIdx, n);
+      while (state.failedScholarIndices.has(nextIdx) && state.failedScholarIndices.size < n) {
+        nextIdx = nextScholarIndex(nextIdx, n);
+      }
+      const nextSl = findSlotForScholar(nextIdx);
       if (nextSl && nextSl.status === 'READY') {
         const nct = Number(safeCall(nextSl.player, 'getCurrentTime'));
-        activateSlot(nextSl, now, nct);
-      } else if ((Number.isFinite(act) && act >= active.clipEndSec + 0.12) || elapsedClipMs >= active.clipDurMs + 120 || nearYoutubeWall) {
-        // Never display wrong portion of a lecture or skip sequence order
+        const handoffT = state.transitionStartMs > 0 ? (now - state.transitionStartMs) / TRANSITION_MS : 1;
+        const midDeviceHandoff = state.transitionStartMs > 0 && handoffT >= 0.30;
+        activateSlot(nextSl, now, nct, { immediate: midDeviceHandoff });
+        return;
+      }
+
+      // Soft grace window keeps active frame alive while next clip completes its last milliseconds of preroll
+      const canGrace =
+        nextSl &&
+        nextSl.status === 'PREROLLING' &&
+        elapsedClipMs < curActive.clipDurMs + SOFT_GRACE_MS &&
+        (!Number.isFinite(act) || act < YOUTUBE_WALL_MARGIN_SEC - 0.35);
+      if (!canGrace) {
         state.expectedIdx = nextIdx;
-        demoteActiveToCooling(active, now, act, true);
+        demoteActiveToCooling(curActive, now, act, true);
       }
     }
   }
@@ -797,23 +1042,25 @@ export async function initHeroVoicesShowcase() {
 
   function pauseAndRewindForResume() {
     state.schedulerEpoch += 1;
-    state.cycleKickMs = 0;
     stopScheduler();
     const active = getActiveSlot();
     if (active) {
       const ct = Number(safeCall(active.player, 'getCurrentTime'));
       finalizeActiveHistory(active, performance.now(), ct);
-      state.expectedIdx = active.idx;
-      setWrapVisual(active, { active: false, opacity: 0, zIndex: 1 });
+      state.expectedIdx = active.scholarIdx;
+      setWrapVisual(active, { active: false, opacity: 0, zIndex: 1, instant: true });
       active.status = 'ARMED_PAUSED';
-      state.activeIdx = -1;
+      state.activePoolSlotIdx = -1;
+      state.lastVideoEndedAtMs = 0;
+      state.crossfadeStartMs = 0;
       videoHost.dataset.videoLive = 'false';
+      stage.dataset.videoLive = 'false';
     }
-    for (const sl of state.slots) {
+    for (const sl of state.pool) {
       if (!sl.player) continue;
       safeCall(sl.player, 'pauseVideo');
       if (sl.status === 'PREROLLING' || sl.status === 'READY' || sl.status === 'COOLING') {
-        setWrapVisual(sl, { active: false, opacity: 0, zIndex: 1 });
+        setWrapVisual(sl, { active: false, opacity: 0, zIndex: 1, instant: true });
         safeCall(sl.player, 'seekTo', sl.prerollSec, true);
         safeCall(sl.player, 'pauseVideo');
         sl.status = 'ARMED_PAUSED';
@@ -824,12 +1071,12 @@ export async function initHeroVoicesShowcase() {
   }
 
   async function ensureYouTubeBoot() {
-    if (state.ytReady || state.ytBooting || !isVideoAllowed()) return;
+    if (state.ytReady || state.ytBooting || !isPrewarmAllowed()) return;
     state.ytBooting = true;
     const myEpoch = state.schedulerEpoch;
     try {
       const YT = await loadYouTubeIframeApi();
-      if (myEpoch !== state.schedulerEpoch || !isVideoAllowed()) {
+      if (myEpoch !== state.schedulerEpoch || !isPrewarmAllowed()) {
         state.ytBooting = false;
         return;
       }
@@ -864,6 +1111,7 @@ export async function initHeroVoicesShowcase() {
       prevFocusIdx: state.nextFocusIdx,
       nextFocusIdx: state.nextFocusIdx,
       transitionT: 1,
+      crossfadeT: 0,
       timeSec: 0,
       idleMotion: false,
       videoReady: false,
@@ -891,6 +1139,9 @@ export async function initHeroVoicesShowcase() {
       if (spanSec > 0) state.fpsEstimate = Math.round((state.frameSamples.length - 1) / spanSec);
     }
 
+    const active = getActiveSlot();
+    const videoReady = Boolean(active && active.status === 'ACTIVE' && active.visible);
+
     let transitionT = 1;
     if (state.transitionStartMs > 0) {
       transitionT = (now - state.transitionStartMs) / TRANSITION_MS;
@@ -900,20 +1151,30 @@ export async function initHeroVoicesShowcase() {
         state.transitionStartMs = 0;
         state.focusHoldStartMs = now;
       }
-    } else if (now - state.focusHoldStartMs >= FOCUS_HOLD_MS) {
+    } else if (!videoReady && !(isVideoAllowed() && state.failedScholarIndices.size < state.scholars.length) && now - state.focusHoldStartMs >= FOCUS_HOLD_MS) {
+      // Gentle idle cycling only when embeds are disabled/unavailable, preserving 2-scholars-per-device rhythm
       triggerFocusTransition(state.nextFocusIdx + 1);
       transitionT = 0;
     }
 
+    let crossfadeT = 0;
+    if (state.crossfadeStartMs > 0) {
+      const raw = (now - state.crossfadeStartMs) / CROSSFADE_MS;
+      if (raw >= 1) {
+        state.crossfadeStartMs = 0;
+      } else {
+        crossfadeT = raw;
+      }
+    }
+
     const timeSec = (now - state.startTimeMs) / 1000;
-    const active = getActiveSlot();
-    const videoReady = Boolean(active && active.status === 'ACTIVE' && active.visible);
 
     if (state.sceneCtrl) {
       state.sceneCtrl.renderFrame({
         prevFocusIdx: state.prevFocusIdx,
         nextFocusIdx: state.nextFocusIdx,
         transitionT,
+        crossfadeT,
         timeSec,
         idleMotion: true,
         videoReady,
@@ -923,6 +1184,7 @@ export async function initHeroVoicesShowcase() {
       fallbackEl.dataset.focus = String(state.nextFocusIdx);
       videoHost.dataset.device = DEVICE_KEYS[state.nextFocusIdx];
       videoHost.style.opacity = videoReady ? '1' : '0';
+      stage.dataset.videoLive = videoReady ? 'true' : 'false';
     }
 
     state.rafId = requestAnimationFrame(frameLoop);
@@ -984,23 +1246,20 @@ export async function initHeroVoicesShowcase() {
         state.focusHoldStartMs = performance.now();
         state.rafId = requestAnimationFrame(frameLoop);
       }
-      if (isVideoAllowed()) {
-        if (!state.ytReady) {
-          ensureYouTubeBoot();
-        } else {
-          if (state.hasStartedCycle && state.activeIdx === -1 && state.cycleKickMs === 0) {
-            state.cycleKickMs = performance.now();
-          }
-          startScheduler();
-          tickScheduler();
-        }
-      } else {
-        pauseAndRewindForResume();
-      }
     } else {
       stopRaf();
-      pauseAndRewindForResume();
       if (state.sceneCtrl) renderOneStaticFrame();
+    }
+
+    if (isPrewarmAllowed()) {
+      if (!state.ytReady) {
+        ensureYouTubeBoot();
+      } else {
+        startScheduler();
+        tickScheduler();
+      }
+    } else {
+      pauseAndRewindForResume();
     }
   }
 
@@ -1043,6 +1302,7 @@ export async function initHeroVoicesShowcase() {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.deviceFocus);
       if (!Number.isInteger(idx) || idx < 0 || idx > 2) return;
+      state.precuedForSeq = state.clipSeq;
       triggerFocusTransition(idx);
       if (!isMotionAllowed() && state.sceneCtrl) {
         state.prevFocusIdx = idx;
@@ -1102,11 +1362,12 @@ export async function initHeroVoicesShowcase() {
             displayName: s.displayName || s.name,
             sourceChannel: s.sourceChannel || s.channelHandle,
           }));
-        initSlotModels();
+        initPoolModels();
       }
     }
   } catch {}
 
+  stage.dataset.videoLive = 'false';
   syncFocusDots(0);
   syncPauseBtn();
   hydrateMaleVoices();
@@ -1116,10 +1377,10 @@ export async function initHeroVoicesShowcase() {
       (entries) => {
         for (const entry of entries) {
           state.nearView = entry.isIntersecting;
-          if (entry.isIntersecting) ensureSceneInitialized();
+          if (entry.isIntersecting) syncRunState();
         }
       },
-      { rootMargin: '280px 0px' }
+      { rootMargin: '480px 0px' }
     );
     lazyIo.observe(section);
 

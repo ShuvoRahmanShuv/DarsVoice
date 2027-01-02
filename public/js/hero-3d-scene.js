@@ -21,6 +21,7 @@ import {
   CSS_SCALE_PX_PER_UNIT,
   DEVICE_KEYS,
   HERO_FOV_DEG,
+  computeCameraPose,
   computeCss3dMatrix,
   computeDevicePose,
   computeVideoHandoff,
@@ -49,7 +50,7 @@ function makeRoundedRectShape(THREE, width, height, radius) {
   return s;
 }
 
-function makeRoundedPlaneGeom(THREE, width, height, radius, segments = 16) {
+function makeRoundedPlaneGeom(THREE, width, height, radius, segments = 10) {
   const shape = makeRoundedRectShape(THREE, width, height, radius);
   const geom = new THREE.ShapeGeometry(shape, segments);
   const pos = geom.attributes.position;
@@ -69,8 +70,8 @@ function makeBeveledSlab(THREE, width, height, depth, radius, bevel = 0.018) {
     bevelEnabled: true,
     bevelThickness: bevel,
     bevelSize: bevel,
-    bevelSegments: 4,
-    curveSegments: 16,
+    bevelSegments: 2,
+    curveSegments: 10,
   });
   geom.translate(0, 0, -coreDepth / 2);
   geom.computeVertexNormals();
@@ -82,8 +83,8 @@ function makeBeveledSlab(THREE, width, height, depth, radius, bevel = 0.018) {
  * non-focused devices (zero scholar photos, zero duplicate video frames).
  */
 function createIdleScreenTexture(THREE, kind) {
-  const w = kind === 'phone' ? 512 : 1024;
-  const h = kind === 'phone' ? 1024 : kind === 'tablet' ? 672 : 640;
+  const w = kind === 'phone' ? 256 : 512;
+  const h = kind === 'phone' ? 512 : kind === 'tablet' ? 336 : 320;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -98,7 +99,7 @@ function createIdleScreenTexture(THREE, kind) {
   ctx.fillRect(0, 0, w, h);
 
   // Subtle soft studio glow
-  const rg = ctx.createRadialGradient(w * 0.5, h * 0.46, 12, w * 0.5, h * 0.46, Math.max(w, h) * 0.42);
+  const rg = ctx.createRadialGradient(w * 0.5, h * 0.46, 6, w * 0.5, h * 0.46, Math.max(w, h) * 0.42);
   rg.addColorStop(0, 'rgba(30, 194, 131, 0.14)');
   rg.addColorStop(0.5, 'rgba(223, 184, 104, 0.05)');
   rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -107,52 +108,52 @@ function createIdleScreenTexture(THREE, kind) {
 
   // Subtle hairline frame
   ctx.strokeStyle = 'rgba(223, 184, 104, 0.14)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(24, 24, w - 48, h - 48);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(12, 12, w - 24, h - 24);
 
   // Minimal DarsVoice mark + wordmark
   ctx.fillStyle = 'rgba(245, 242, 234, 0.8)';
   ctx.textAlign = 'center';
-  ctx.font = kind === 'phone' ? '600 30px Georgia, serif' : '600 34px Georgia, serif';
+  ctx.font = kind === 'phone' ? '600 15px Georgia, serif' : '600 17px Georgia, serif';
   ctx.fillText('DarsVoice', w / 2, kind === 'phone' ? h * 0.34 : h * 0.38);
 
   ctx.fillStyle = 'rgba(223, 184, 104, 0.72)';
-  ctx.font = kind === 'phone' ? '600 18px system-ui, sans-serif' : '600 19px system-ui, sans-serif';
+  ctx.font = kind === 'phone' ? '600 9px system-ui, sans-serif' : '600 10px system-ui, sans-serif';
   ctx.fillText('AR  →  EN  ·  বাংলা', w / 2, kind === 'phone' ? h * 0.4 : h * 0.45);
 
   // Quiet minimalist audio waveform bars
   const bars = kind === 'phone' ? 19 : 31;
-  const barGap = kind === 'phone' ? 13 : 16;
+  const barGap = kind === 'phone' ? 6.5 : 8;
   const startX = w / 2 - ((bars - 1) * barGap) / 2;
   const midY = kind === 'phone' ? h * 0.56 : h * 0.59;
   for (let i = 0; i < bars; i += 1) {
     const t = Math.abs(i - (bars - 1) / 2) / ((bars - 1) / 2);
     const env = Math.pow(1 - t, 1.35);
-    const bh = 10 + env * (kind === 'phone' ? 76 : 64) * (0.55 + 0.45 * Math.sin(i * 1.15 + 0.4));
+    const bh = 5 + env * (kind === 'phone' ? 38 : 32) * (0.55 + 0.45 * Math.sin(i * 1.15 + 0.4));
     ctx.fillStyle = i % 3 === 0 ? 'rgba(223, 184, 104, 0.52)' : 'rgba(30, 194, 131, 0.62)';
     ctx.beginPath();
-    ctx.roundRect(startX + i * barGap - 2.5, midY - bh / 2, 5, bh, 3);
+    ctx.roundRect(startX + i * barGap - 1.25, midY - bh / 2, 2.5, bh, 1.5);
     ctx.fill();
   }
 
   // Subtle pill badge at bottom
   ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
-  const pw = kind === 'phone' ? 196 : 228;
-  const ph = 36;
+  const pw = kind === 'phone' ? 98 : 114;
+  const ph = 18;
   ctx.beginPath();
-  ctx.roundRect(w / 2 - pw / 2, h * 0.74 - ph / 2, pw, ph, 18);
+  ctx.roundRect(w / 2 - pw / 2, h * 0.74 - ph / 2, pw, ph, 9);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1;
   ctx.stroke();
 
   ctx.fillStyle = 'rgba(139, 240, 199, 0.85)';
-  ctx.font = '600 14px system-ui, sans-serif';
-  ctx.fillText('MALE VOICE READY', w / 2, h * 0.74 + 5);
+  ctx.font = '600 7px system-ui, sans-serif';
+  ctx.fillText('MALE VOICE READY', w / 2, h * 0.74 + 2.5);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 1;
   return tex;
 }
 
@@ -210,8 +211,8 @@ function buildStudioEnvironment(THREE, renderer) {
   addPanel(16, 8, 0xfff8eb, 3.2, [0, 7, 3.5], [Math.PI / 2.2, 0, 0]);
   // Left cool-silver edge kicker for crisp chamfer speculars
   addPanel(7, 10, 0xe8f5f1, 2.8, [-7.5, 2.2, 5], [0, Math.PI / 2.8, 0]);
-  // Right warm-gold specular strip
-  addPanel(5.5, 9, 0xf7dcb2, 3.2, [7.8, 2.5, 4.2], [0, -Math.PI / 2.6, 0]);
+  // Right warm-gold specular strip (boosted to replace dedicated point light at zero runtime cost)
+  addPanel(5.8, 9.5, 0xf7dcb2, 4.1, [7.6, 2.5, 4.2], [0, -Math.PI / 2.6, 0]);
   // Front ambient fill placed high/wide so it illuminates aluminum decks without fogging screen glass
   addPanel(10, 4, 0xd8dfd9, 0.9, [-3.5, 6.5, 8], [Math.PI / 2.6, 0.25, 0]);
   // Subtle emerald rim behind
@@ -488,13 +489,14 @@ export async function createHero3DScene({ canvas, stage, videoHost, onContextLos
       canvas,
       antialias: true,
       alpha: true,
+      stencil: false,
       powerPreference: 'high-performance',
     });
   } catch (err) {
     throw new Error(`WebGL unavailable: ${err?.message || err}`);
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.32;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -506,26 +508,18 @@ export async function createHero3DScene({ canvas, stage, videoHost, onContextLos
   camera.position.set(0, 0.34, 8.65);
   camera.lookAt(0, -0.02, 0);
 
-  // Studio 3-point + emerald rim lighting rig
-  scene.add(new THREE.HemisphereLight(0xfdf5e6, 0x12261e, 1.05));
+  // Studio 3-light rig (warm key + emerald rim + hemisphere; gold kicker handled by PMREM)
+  scene.add(new THREE.HemisphereLight(0xfdf5e6, 0x12261e, 1.12));
 
-  const keyLight = new THREE.DirectionalLight(0xfff4e0, 2.85);
+  const keyLight = new THREE.DirectionalLight(0xfff4e0, 2.95);
   keyLight.position.set(4.5, 5.5, 6.8);
   scene.add(keyLight);
 
-  const rimLeft = new THREE.DirectionalLight(0x4ff0ae, 1.65);
+  const rimLeft = new THREE.DirectionalLight(0x4ff0ae, 1.75);
   rimLeft.position.set(-6.0, 2.6, 2.8);
   scene.add(rimLeft);
 
-  const rimGold = new THREE.PointLight(0xeac474, 15.0, 20, 1.45);
-  rimGold.position.set(4.4, 1.4, 4.0);
-  scene.add(rimGold);
-
-  const fillCool = new THREE.DirectionalLight(0xdcece7, 1.15);
-  fillCool.position.set(-3.2, 0.8, 7.0);
-  scene.add(fillCool);
-
-  // Shared PBR metallic & glass materials (sculpted space-titanium / satin aluminum)
+  // Shared PBR metallic & glass materials (MeshStandardMaterial avoids clearcoat overhead on integrated GPUs)
   const metalRoughTex = createBrushedMetalTexture(THREE);
   const mats = {
     aluminumMid: new THREE.MeshStandardMaterial({
@@ -542,14 +536,12 @@ export async function createHero3DScene({ canvas, stage, videoHost, onContextLos
       roughnessMap: metalRoughTex,
       envMapIntensity: 1.25,
     }),
-    titaniumEdge: new THREE.MeshPhysicalMaterial({
+    titaniumEdge: new THREE.MeshStandardMaterial({
       color: 0x9aa0a6,
       metalness: 0.94,
-      roughness: 0.22,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.22,
+      roughness: 0.2,
       roughnessMap: metalRoughTex,
-      envMapIntensity: 1.5,
+      envMapIntensity: 1.55,
     }),
     chassisTrim: new THREE.MeshStandardMaterial({
       color: 0x262b30,
@@ -568,11 +560,11 @@ export async function createHero3DScene({ canvas, stage, videoHost, onContextLos
       emissive: new THREE.Color(0x13261d),
       emissiveIntensity: 0.35,
     }),
-    trackpad: new THREE.MeshPhysicalMaterial({
+    trackpad: new THREE.MeshStandardMaterial({
       color: 0x4a5057,
-      metalness: 0.72,
+      metalness: 0.76,
       roughness: 0.14,
-      clearcoat: 0.75,
+      envMapIntensity: 1.3,
     }),
     grille: new THREE.MeshStandardMaterial({
       color: 0x181b1e,
@@ -585,10 +577,10 @@ export async function createHero3DScene({ canvas, stage, videoHost, onContextLos
       roughness: 0.22,
       envMapIntensity: 0.18,
     }),
-    cameraLens: new THREE.MeshPhysicalMaterial({
+    cameraLens: new THREE.MeshStandardMaterial({
       color: 0x1c3a32,
       metalness: 0.9,
-      roughness: 0.05,
+      roughness: 0.08,
       emissive: new THREE.Color(0x0d261e),
       emissiveIntensity: 0.5,
     }),
@@ -630,15 +622,14 @@ export async function createHero3DScene({ canvas, stage, videoHost, onContextLos
     return sm;
   });
 
-  // Subtle dark obsidian ground sheen plane beneath devices
+  // Subtle dark obsidian ground sheen plane beneath devices (basic material avoids PBR shader cost across 40% of frame)
   const floorPlane = new THREE.Mesh(
-    new THREE.CircleGeometry(7.2, 48),
-    new THREE.MeshStandardMaterial({
+    new THREE.CircleGeometry(7.2, 32),
+    new THREE.MeshBasicMaterial({
       color: 0x060b09,
-      metalness: 0.45,
-      roughness: 0.62,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.45,
+      depthWrite: false,
     })
   );
   floorPlane.rotation.x = -Math.PI / 2;
@@ -651,39 +642,58 @@ export async function createHero3DScene({ canvas, stage, videoHost, onContextLos
   };
   canvas.addEventListener('webglcontextlost', handleContextLost, false);
 
+  const videoLayer = videoHost.parentElement;
   let width = stage.clientWidth || 720;
   let height = stage.clientHeight || 480;
   let isMobile = width < 560;
-  let lastProjectedRect = null;
+  let cachedFovPx = (0.5 / Math.tan(((HERO_FOV_DEG * Math.PI) / 180) / 2)) * height;
+  let lastVideoVisible = false;
+  let lastActiveKey = '';
+  let lastTransform = '';
+  let lastOpacity = '';
+  let lastVis = '';
+  let lastStageVideoLive = '';
 
   function resize() {
     const rect = stage.getBoundingClientRect();
     width = Math.max(240, Math.round(rect.width || stage.clientWidth || 720));
     height = Math.max(260, Math.round(rect.height || stage.clientHeight || 480));
     isMobile = width < 560;
+    cachedFovPx = (0.5 / Math.tan(((HERO_FOV_DEG * Math.PI) / 180) / 2)) * height;
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(1);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.position.set(0, isMobile ? 0.3 : 0.34, isMobile ? 8.35 : 8.65);
     camera.lookAt(0, isMobile ? 0.0 : -0.02, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
+
+    if (videoLayer) {
+      videoLayer.style.perspective = `${cachedFovPx.toFixed(2)}px`;
+    }
   }
 
   resize();
 
-  function renderFrame({ prevFocusIdx, nextFocusIdx, transitionT, timeSec, idleMotion = true, videoReady = false, keepVideoWarm = false }) {
+  function renderFrame({
+    prevFocusIdx,
+    nextFocusIdx,
+    transitionT,
+    crossfadeT = 0,
+    timeSec,
+    idleMotion = true,
+    videoReady = false,
+    keepVideoWarm = false,
+  }) {
     const handoff = computeVideoHandoff(prevFocusIdx, nextFocusIdx, transitionT);
     const activeIdx = handoff.attachIdx;
     const activeKey = DEVICE_KEYS[activeIdx];
 
-    // Gentle camera tracking breathing during focus transitions
-    const camDriftX = idleMotion ? Math.sin(timeSec * 0.38) * 0.14 : 0;
-    const camDriftY = idleMotion ? Math.cos(timeSec * 0.31) * 0.06 : 0;
-    camera.position.x = camDriftX;
-    camera.position.y = (isMobile ? 0.3 : 0.34) + camDriftY;
-    camera.lookAt(0, isMobile ? 0.0 : -0.02, 0);
+    // Synchronized camera dolly, pan anticipation, and subtle crossfade breathing
+    const camPose = computeCameraPose(prevFocusIdx, nextFocusIdx, transitionT, crossfadeT, timeSec, isMobile, idleMotion);
+    camera.position.set(camPose.x, camPose.y, camPose.z);
+    camera.lookAt(0, camPose.lookAtY, 0);
     camera.updateMatrixWorld(true);
 
     // Update sculpted hardware poses, screen cavity vs idle UI surface, and shadows
@@ -717,12 +727,12 @@ export async function createHero3DScene({ canvas, stage, videoHost, onContextLos
 
     renderer.render(scene, camera);
 
-    // Align the single live YouTube player DOM plane precisely onto the focused screen anchor
+    // Align the constant-size GPU-scaled video plane precisely onto the focused screen anchor (zero layout readback)
     const targetDev = builtDevices[activeIdx];
     const spec = SCREEN_SPECS[activeKey];
     targetDev.screenAnchor.updateMatrixWorld(true);
 
-    const { fovPx, cssTransform } = computeCss3dMatrix(
+    const { cssTransform } = computeCss3dMatrix(
       camera.matrixWorldInverse.elements,
       targetDev.screenAnchor.matrixWorld.elements,
       HERO_FOV_DEG,
@@ -730,39 +740,52 @@ export async function createHero3DScene({ canvas, stage, videoHost, onContextLos
       CSS_SCALE_PX_PER_UNIT
     );
 
-    const videoLayer = videoHost.parentElement;
-    if (videoLayer) {
-      videoLayer.style.perspective = `${fovPx.toFixed(2)}px`;
-    }
-    const prevKey = videoHost.dataset.device;
-    if (prevKey !== activeKey) {
-      // Force clean synchronous layout while faded out so iframe never flashes miniature on phone->laptop swap
-      videoHost.style.visibility = 'hidden';
+    const deviceChanged = lastActiveKey !== activeKey;
+    if (deviceChanged) {
+      lastActiveKey = activeKey;
       videoHost.dataset.device = activeKey;
       videoHost.style.width = `${spec.cssW}px`;
       videoHost.style.height = `${spec.cssH}px`;
       videoHost.style.borderRadius = `${spec.radiusPx}px`;
-      void videoHost.offsetWidth;
     }
-    videoHost.style.transform = cssTransform;
-    const keepAliveOp = keepVideoWarm ? 0.005 : 0;
-    const targetOp = videoReady ? Math.max(keepAliveOp, handoff.opacity) : keepAliveOp;
-    videoHost.style.opacity = targetOp.toFixed(3);
-    videoHost.style.visibility = targetOp > 0 ? 'visible' : 'hidden';
+    if ((videoReady || deviceChanged) && lastTransform !== cssTransform) {
+      lastTransform = cssTransform;
+      videoHost.style.transform = cssTransform;
+    }
 
-    // Capture projected rect for alignment telemetry
-    if (videoReady && handoff.opacity > 0.5) {
-      const r = videoHost.getBoundingClientRect();
-      lastProjectedRect = {
-        device: activeKey,
-        w: Math.round(r.width),
-        h: Math.round(r.height),
-        x: Math.round(r.left),
-        y: Math.round(r.top),
-      };
+    const keepAliveOp = keepVideoWarm ? 0.005 : 0;
+    const targetOpNum = videoReady ? Math.max(keepAliveOp, handoff.opacity) : keepAliveOp;
+    const targetOp = targetOpNum.toFixed(3);
+    if (lastOpacity !== targetOp) {
+      lastOpacity = targetOp;
+      videoHost.style.opacity = targetOp;
     }
+    const targetVis = targetOpNum > 0 ? 'visible' : 'hidden';
+    if (lastVis !== targetVis) {
+      lastVis = targetVis;
+      videoHost.style.visibility = targetVis;
+    }
+
+    const liveAttr = videoReady ? 'true' : 'false';
+    if (lastStageVideoLive !== liveAttr) {
+      lastStageVideoLive = liveAttr;
+      stage.dataset.videoLive = liveAttr;
+    }
+    lastVideoVisible = videoReady && handoff.opacity > 0.5;
 
     return { activeIdx, activeKey, handoffOpacity: handoff.opacity };
+  }
+
+  function getProjectedRect() {
+    if (!lastVideoVisible || !lastActiveKey) return null;
+    const r = videoHost.getBoundingClientRect();
+    return {
+      device: lastActiveKey,
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+      x: Math.round(r.left),
+      y: Math.round(r.top),
+    };
   }
 
   function dispose() {
@@ -774,7 +797,7 @@ export async function createHero3DScene({ canvas, stage, videoHost, onContextLos
     renderFrame,
     resize,
     dispose,
-    getProjectedRect: () => lastProjectedRect,
+    getProjectedRect,
     getSize: () => ({ width, height, isMobile }),
   };
 }

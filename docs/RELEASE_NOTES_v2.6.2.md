@@ -84,3 +84,15 @@ All automated checks pass (see session delivery report for exact exit codes): `n
 
 - **Production untouched:** `darsvoice.pages.dev`, `darsvoice-api` (`2.6.1-cloud`), `darsvoice-db`, `main` (`68460da`), `v2.6.0`, and `v2.6.1` were not altered.
 - **Rollback path:** Remain on `v2.6.1` (`68460da`) or revert `feat/v2.6.2-cinematic-hero-redesign`.
+
+---
+
+## 6. Video Visibility & Cinematic Motion Repair (Staging RC2)
+
+Follow-up repair addressing real-user blank startup delay (`22.6–33.5 s`), decoder/FPS collapse (`10–21 FPS`), miniature-video `phone → laptop` resize lag, and unsynchronized abrupt cuts:
+
+- **Fixed 5-slot recycled `YT.Player` pool (`public/js/hero-devices.js`):** Replaced the 7 simultaneous iframes + `allSlotsWarmed()` boot gate with 5 persistent reusable slots using `loadVideoById({ videoId, startSeconds: 0 })` + stale-timestamp guard (`RECYCLING`). Scholar 1 reveals immediately when ready (no waiting for Scholars 3–7); Slots `0–2` boot together so `al-Badr` arms cleanly ahead of Scholar 1 finish.
+- **Constant `480×270` GPU-scaled OOPIF stage (`public/index.html`, `public/styles.css`):** YouTube iframes stay permanently at `480×270` CSS px (`--dv3d-video-scale`: laptop `1.38`, tablet `1.12`, phone `0.415`), eliminating both the async `phone → laptop` miniature-frame glitch and ABR `720p` multi-decode saturation on integrated GPUs.
+- **True `420 ms` overlapping crossfades + synchronized camera/device choreography (`public/js/hero-3d-math.js`, `public/js/hero-devices.js`, `public/styles.css`):** Outgoing clips hold solid at `opacity: 1; z-index: 2` while incoming clips dissolve `0 → 1; z-index: 3` over `420 ms` (`cubic-bezier(0.37, 0, 0.63, 1)`). Device sweeps lock to every 2 scholars (`DEVICES`: `Laptop → Tablet → Smartphone → Laptop`, pre-cued `380 ms` ahead of clip end) with coordinated camera dolly, pan anticipation, and subtle crossfade breathing.
+- **Manifest & preroll calibration (`public/data/hero-scholars.json`):** Preserved all 7 verified scholars, order, `videoId`s, licenses, and `clipStartMs`; standardized clip length to `1900 ms` (`clipEndMs <= 57100 ms`, `2.8 s` headroom before YouTube's `59.9 s` cutoff) and `prerollStartMs = clipStartMs - 4000 ms` (`HUD_CLEAR_MS = 3400 ms`, `PREROLL_LEAD_MS = 4250 ms`, `SOFT_GRACE_MS = 1100 ms`).
+- **WebGL & compositor optimization (`public/js/hero-3d-scene.js`):** Removed 60 Hz `getBoundingClientRect()` / `offsetWidth` forced reflows from `renderFrame()`, consolidated 5 → 3 lights, switched `titaniumEdge`/`trackpad`/`cameraLens` to `MeshStandardMaterial`, switched `floorPlane` to `MeshBasicMaterial`, downsized idle `CanvasTexture`s (`512px`/`256px`, `anisotropy: 1`), set `pixelRatio = 1`, `stencil: false`, cached style writes, and bumped Service Worker cache to `darsvoice-shell-v4-10`. Added `preconnect` hints for `youtube-nocookie.com` and `youtube.com` in `public/index.html`.

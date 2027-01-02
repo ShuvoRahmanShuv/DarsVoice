@@ -855,11 +855,15 @@ await test('v2.6.1-original-volume: full 0-100% range, zero floor, exact mute/un
 
 await test('v2.6.2-hero-3d-math: exact WebGL-to-CSS3D corner alignment, curved arcs & clean handoff', async () => {
   const {
+    CROSSFADE_MS,
+    computeCameraPose,
     computeCss3dMatrix,
     computeDevicePose,
+    computePrerollEtaMs,
     computeVideoHandoff,
     mulMat4,
     projectCornerWithCss3d,
+    selectNextRecycleScholar,
   } = await import('../public/js/hero-3d-math.js');
 
   // Build synthetic camera inverse matrix (translated to z=-7.65) and rotated tilted object matrix
@@ -911,6 +915,20 @@ await test('v2.6.2-hero-3d-math: exact WebGL-to-CSS3D corner alignment, curved a
   const mobPhone = computeDevicePose(2, 2, 2, 1, 0, true, false);
   const mobWing = computeDevicePose(0, 2, 2, 1, 0, true, false);
   assert.ok(mobPhone.z > 1.5 && mobPhone.scale >= 0.85 && mobPhone.z > mobWing.z + 3 && mobPhone.scale > mobWing.scale * 1.8, 'Mobile foreground phone must stay prominent');
+
+  // Verify synchronized crossfade duration, camera dolly/breathing, preroll ETA, and recycle picker
+  assert.ok(CROSSFADE_MS >= 350 && CROSSFADE_MS <= 500, `CROSSFADE_MS ${CROSSFADE_MS} out of 350..500 range`);
+  const camRest = computeCameraPose(0, 0, 1, 0, 0, false, false);
+  const camSweep = computeCameraPose(0, 1, 0.5, 0, 0, false, false);
+  const camBreath = computeCameraPose(0, 0, 1, 0.5, 0, false, false);
+  assert.ok(Number.isFinite(camSweep.z) && camSweep.z > camRest.z, 'Device sweep camera must dolly back slightly');
+  assert.ok(Math.abs(camSweep.x) > 0, 'Device sweep camera must apply subtle pan anticipation');
+  assert.ok(camBreath.z < camRest.z, 'Same-device crossfade must gently breathe inward');
+  assert.equal(computePrerollEtaMs(1200, 1, 1900), 1200);
+  assert.equal(computePrerollEtaMs(1200, 3, 1900), 5000);
+  assert.equal(selectNextRecycleScholar(4, 7, new Set()), 5);
+  assert.equal(selectNextRecycleScholar(4, 7, new Set([5])), 6);
+  assert.equal(selectNextRecycleScholar(6, 7, new Set([0, 1, 2, 3, 4, 5, 6])), -1);
 });
 
 await test('v2.6.2-scholar-montage-manifest: deterministic sequence, verified clip windows, zero Math.random', async () => {
@@ -957,11 +975,14 @@ await test('v2.6.2-scholar-montage-manifest: deterministic sequence, verified cl
   assert.equal(isTimeInClipStartWindow(23.7, 23), true);
   assert.equal(isTimeInClipStartWindow(24.5, 23), false);
 
-  // Zero Math.random() across hero showcase modules
+  // Zero Math.random() across hero showcase modules & lean pool <= 5 iframes
   for (const rel of ['public/js/hero-devices.js', 'public/js/hero-3d-scene.js', 'public/js/hero-3d-math.js']) {
     const src = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
     assert.equal(/Math\.random\s*\(/.test(src), false, `${rel} must not use Math.random()`);
   }
+  const devicesSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/js/hero-devices.js'), 'utf8');
+  const poolMatch = devicesSrc.match(/const POOL_SIZE\s*=\s*(\d+)/);
+  assert.ok(poolMatch && Number(poolMatch[1]) >= 3 && Number(poolMatch[1]) <= 5, 'POOL_SIZE must stay between 3 and 5');
 });
 
 if (!process.exitCode) {
