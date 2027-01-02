@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -52,6 +53,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -90,14 +92,20 @@ import com.darsvoice.companion.model.ServiceUiState
 import com.darsvoice.companion.model.SessionPhase
 import com.darsvoice.companion.model.TargetLanguage
 import com.darsvoice.companion.ui.theme.DvColors
+import com.darsvoice.companion.update.UpdatePhase
+import com.darsvoice.companion.update.UpdateUiState
 import com.darsvoice.companion.util.OriginalVolumeControl
 import com.darsvoice.companion.util.YouTubeParseResult
 import com.darsvoice.companion.util.YouTubeUrlParser
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DarsVoiceScreen(
     uiState: ServiceUiState,
+    updateState: UpdateUiState = UpdateUiState(),
     urlInput: String,
     personalGeminiKey: String,
     showConsentHint: Boolean,
@@ -116,6 +124,12 @@ fun DarsVoiceScreen(
     onVolumeChange: (Float) -> Unit,
     onToggleMute: () -> Unit,
     onToggleAutoDuck: (Boolean) -> Unit,
+    onCheckUpdatesManual: () -> Unit = {},
+    onStartAppUpdate: () -> Unit = {},
+    onCancelAppUpdate: () -> Unit = {},
+    onDeferAppUpdate: () -> Unit = {},
+    onToggleAutoUpdateCheck: (Boolean) -> Unit = {},
+    onShowUpdatePrompt: () -> Unit = {},
     onPlayerReady: () -> Unit,
     onPlayerState: (state: Int, currentTime: Double) -> Unit,
     onVideoTitle: (title: String) -> Unit,
@@ -805,6 +819,16 @@ fun DarsVoiceScreen(
                 Text(uiState.quotaSummary, fontSize = 11.sp, color = DvColors.Muted)
 
                 HorizontalDivider(color = DvColors.Border)
+                AboutAndUpdatesCard(
+                    updateState = updateState,
+                    onCheckUpdatesManual = onCheckUpdatesManual,
+                    onStartAppUpdate = onStartAppUpdate,
+                    onCancelAppUpdate = onCancelAppUpdate,
+                    onToggleAutoUpdateCheck = onToggleAutoUpdateCheck,
+                    onShowUpdatePrompt = onShowUpdatePrompt,
+                )
+
+                HorizontalDivider(color = DvColors.Border)
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = DvColors.Elevated,
@@ -900,6 +924,264 @@ fun DarsVoiceScreen(
             }
         }
     }
+
+    if (updateState.promptVisible) {
+        AppUpdateDialog(
+            updateState = updateState,
+            onUpdateNow = onStartAppUpdate,
+            onCancel = onCancelAppUpdate,
+            onLater = onDeferAppUpdate,
+        )
+    }
+}
+
+private fun formatCheckedTime(ms: Long): String {
+    if (ms <= 0L) return "Not checked yet"
+    return SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(ms))
+}
+
+private fun formatBytesMb(bytes: Long): String {
+    if (bytes <= 0L) return "0 MB"
+    return "%.1f MB".format(bytes / (1024.0 * 1024.0))
+}
+
+@Composable
+private fun AboutAndUpdatesCard(
+    updateState: UpdateUiState,
+    onCheckUpdatesManual: () -> Unit,
+    onStartAppUpdate: () -> Unit,
+    onCancelAppUpdate: () -> Unit,
+    onToggleAutoUpdateCheck: (Boolean) -> Unit,
+    onShowUpdatePrompt: () -> Unit,
+) {
+    val isBusy = updateState.phase == UpdatePhase.CHECKING ||
+        updateState.phase == UpdatePhase.DOWNLOADING ||
+        updateState.phase == UpdatePhase.VERIFYING ||
+        updateState.phase == UpdatePhase.INSTALLING
+    val hasNewer = (updateState.latestVersionCode ?: 0) > updateState.installedVersionCode
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = DvColors.Elevated,
+        border = BorderStroke(1.dp, if (hasNewer) DvColors.Emerald.copy(alpha = 0.65f) else DvColors.Border),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("About DarsVoice", fontFamily = FontFamily.Serif, fontSize = 18.sp, color = DvColors.Ivory)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = when {
+                        hasNewer -> DvColors.EmeraldSoft
+                        updateState.phase == UpdatePhase.FAILED -> DvColors.DangerBg
+                        else -> DvColors.Obsidian
+                    },
+                ) {
+                    Text(
+                        text = updateState.phase.label,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = when {
+                            hasNewer -> DvColors.Emerald
+                            updateState.phase == UpdatePhase.FAILED -> DvColors.Danger
+                            else -> DvColors.Gold
+                        },
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = "Installed: v${updateState.installedVersionName} (${updateState.installedVersionCode})",
+                fontSize = 12.sp,
+                color = DvColors.Ivory,
+            )
+            if (!updateState.latestVersionName.isNullOrBlank()) {
+                Text(
+                    text = "Latest: v${updateState.latestVersionName} (${updateState.latestVersionCode ?: "—"})",
+                    fontSize = 12.sp,
+                    color = if (hasNewer) DvColors.Emerald else DvColors.Muted,
+                )
+            }
+            Text(
+                text = "Last checked: ${formatCheckedTime(updateState.lastCheckedAtMs)}",
+                fontSize = 11.sp,
+                color = DvColors.Muted,
+            )
+
+            if (updateState.phase == UpdatePhase.DOWNLOADING || updateState.phase == UpdatePhase.VERIFYING || updateState.phase == UpdatePhase.INSTALLING) {
+                val frac = (updateState.progressPercent / 100f).coerceIn(0f, 1f)
+                LinearProgressIndicator(
+                    progress = { frac },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = DvColors.Emerald,
+                    trackColor = DvColors.Obsidian,
+                )
+                Text(
+                    text = "${updateState.phase.label} · ${updateState.progressPercent}% (${formatBytesMb(updateState.downloadedBytes)} / ${formatBytesMb(updateState.totalBytes)})",
+                    fontSize = 11.sp,
+                    color = DvColors.Emerald,
+                )
+            }
+
+            if (hasNewer && updateState.releaseNotes.isNotBlank()) {
+                Text(
+                    text = updateState.releaseNotes,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = DvColors.Muted,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (!updateState.errorMessage.isNullOrBlank()) {
+                Text(
+                    text = updateState.errorMessage,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = if (updateState.phase == UpdatePhase.FAILED) DvColors.Danger else DvColors.Gold,
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Checkbox(
+                    checked = updateState.autoCheckEnabled,
+                    onCheckedChange = onToggleAutoUpdateCheck,
+                    colors = CheckboxDefaults.colors(checkedColor = DvColors.Emerald, checkmarkColor = DvColors.EmeraldInk),
+                )
+                Text("Check for updates automatically", fontSize = 12.sp, color = DvColors.Ivory)
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                if (updateState.phase == UpdatePhase.DOWNLOADING) {
+                    OutlinedButton(
+                        onClick = onCancelAppUpdate,
+                        modifier = Modifier.weight(1f),
+                        border = BorderStroke(1.dp, DvColors.Danger),
+                    ) {
+                        Text("Cancel", color = DvColors.Danger, fontSize = 12.sp)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onCheckUpdatesManual,
+                        enabled = !isBusy,
+                        modifier = Modifier.weight(1f),
+                        border = BorderStroke(1.dp, DvColors.Border),
+                    ) {
+                        Text(if (updateState.phase == UpdatePhase.CHECKING) "Checking..." else "Check for Updates", color = DvColors.Ivory, fontSize = 12.sp)
+                    }
+                    if (hasNewer) {
+                        Button(
+                            onClick = { if (updateState.promptVisible) onStartAppUpdate() else onShowUpdatePrompt() },
+                            enabled = !isBusy,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = DvColors.Emerald, contentColor = DvColors.EmeraldInk),
+                        ) {
+                            Text(if (updateState.phase == UpdatePhase.FAILED) "Retry" else "Update Now", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppUpdateDialog(
+    updateState: UpdateUiState,
+    onUpdateNow: () -> Unit,
+    onCancel: () -> Unit,
+    onLater: () -> Unit,
+) {
+    val isDownloading = updateState.phase == UpdatePhase.DOWNLOADING
+    val isBusy = isDownloading || updateState.phase == UpdatePhase.VERIFYING || updateState.phase == UpdatePhase.INSTALLING
+
+    AlertDialog(
+        onDismissRequest = {
+            if (!updateState.mandatory && !isBusy) onLater()
+        },
+        containerColor = DvColors.Surface,
+        title = {
+            Column {
+                Text(
+                    text = if (updateState.mandatory) "Required DarsVoice Update" else "New DarsVoice Update Available",
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 20.sp,
+                    color = DvColors.Ivory,
+                )
+                Text(
+                    text = "Version ${updateState.latestVersionName ?: ""}",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DvColors.Emerald,
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = updateState.releaseNotes.ifBlank { "Enjoy the latest improvements and bug fixes." },
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = DvColors.Ivory,
+                )
+                if (updateState.apkSizeBytes > 0L) {
+                    Text(
+                        text = "Download size: ${formatBytesMb(updateState.apkSizeBytes)}",
+                        fontSize = 11.sp,
+                        color = DvColors.Muted,
+                    )
+                }
+                if (isBusy) {
+                    LinearProgressIndicator(
+                        progress = { (updateState.progressPercent / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = DvColors.Emerald,
+                        trackColor = DvColors.Obsidian,
+                    )
+                    Text(
+                        text = "${updateState.phase.label} · ${updateState.progressPercent}% (${formatBytesMb(updateState.downloadedBytes)} / ${formatBytesMb(updateState.totalBytes)})",
+                        fontSize = 11.sp,
+                        color = DvColors.Emerald,
+                    )
+                }
+                if (!updateState.errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = updateState.errorMessage,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = if (updateState.phase == UpdatePhase.FAILED) DvColors.Danger else DvColors.Gold,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (!isBusy) {
+                Button(
+                    onClick = onUpdateNow,
+                    colors = ButtonDefaults.buttonColors(containerColor = DvColors.Emerald, contentColor = DvColors.EmeraldInk),
+                ) {
+                    Text(if (updateState.phase == UpdatePhase.FAILED) "Retry" else "Update Now", fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        dismissButton = {
+            if (isDownloading) {
+                TextButton(onClick = onCancel) {
+                    Text("Cancel", color = DvColors.Danger)
+                }
+            } else if (!updateState.mandatory && !isBusy) {
+                TextButton(onClick = onLater) {
+                    Text("Later", color = DvColors.Muted)
+                }
+            }
+        },
+    )
 }
 
 @Composable

@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="false"
@@ -57,5 +58,13 @@
             android:name=".service.TranslationForegroundService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|mediaPlayback" />
+
+        <receiver
+            android:name=".update.UpdateInstallResultReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.darsvoice.companion.ACTION_INSTALL_UPDATE_RESULT" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

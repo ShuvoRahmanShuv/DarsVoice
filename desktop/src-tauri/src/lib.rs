@@ -1,8 +1,13 @@
 mod audio_capture;
 mod audio_playback;
+mod updater;
 
 use audio_capture::{find_child_webview2_pid, CaptureController};
 use audio_playback::{list_output_devices, PlaybackController};
+use updater::{
+    check_for_desktop_update, get_desktop_app_info, install_desktop_update, relaunch_desktop_app,
+    UpdaterState,
+};
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{AppHandle, State};
@@ -104,7 +109,10 @@ pub fn run() {
     };
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(state)
+        .manage(UpdaterState::new())
         .invoke_handler(tauri::generate_handler![
             start_process_loopback_capture,
             stop_process_loopback_capture,
@@ -113,6 +121,10 @@ pub fn run() {
             flush_translated_audio,
             list_audio_output_devices,
             get_desktop_audio_status,
+            get_desktop_app_info,
+            check_for_desktop_update,
+            install_desktop_update,
+            relaunch_desktop_app,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DarsVoice desktop application");

@@ -26,6 +26,8 @@ import com.darsvoice.companion.service.TranslationSessionRepository
 import com.darsvoice.companion.ui.DarsVoiceScreen
 import com.darsvoice.companion.ui.YouTubePlayerController
 import com.darsvoice.companion.ui.theme.DarsVoiceTheme
+import com.darsvoice.companion.update.AndroidAppUpdater
+import com.darsvoice.companion.update.UserPreferences
 import com.darsvoice.companion.util.OriginalVolumeControl
 import com.darsvoice.companion.util.YouTubeParseResult
 import com.darsvoice.companion.util.YouTubeUrlParser
@@ -34,6 +36,7 @@ import kotlin.math.abs
 class MainActivity : ComponentActivity() {
 
     private val playerController = YouTubePlayerController()
+    private lateinit var userPrefs: UserPreferences
 
     private var urlInput by mutableStateOf("")
     private var personalGeminiKey by mutableStateOf("")
@@ -97,8 +100,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val unknownSourcesLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        AndroidAppUpdater.onUnknownSourcesResult(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        userPrefs = UserPreferences(this)
+        val saved = userPrefs.load()
+        TranslationSessionRepository.update {
+            it.copy(
+                targetLanguage = saved.targetLanguage,
+                selectedVoice = saved.selectedVoice,
+                originalVideoVolume = saved.originalVideoVolume,
+                lastNonZeroOriginalVolume = if (saved.originalVideoVolume > 0f) saved.originalVideoVolume else it.lastNonZeroOriginalVolume,
+                translatedVolume = saved.translatedVolume,
+                autoDuckSource = saved.autoDuckSource,
+                backendBaseUrl = saved.backendBaseUrl,
+            )
+        }
+        AndroidAppUpdater.initialize(this)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
@@ -108,8 +131,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             DarsVoiceTheme {
                 val uiState by TranslationSessionRepository.state.collectAsStateWithLifecycle()
+                val updateState by AndroidAppUpdater.state.collectAsStateWithLifecycle()
                 DarsVoiceScreen(
                     uiState = uiState,
+                    updateState = updateState,
                     urlInput = urlInput,
                     personalGeminiKey = personalGeminiKey,
                     showConsentHint = showConsentBanner,
@@ -118,12 +143,15 @@ class MainActivity : ComponentActivity() {
                     onLoadLecture = { loadLectureFromInput() },
                     onPersonalKeyChange = { personalGeminiKey = it },
                     onSelectLanguage = { lang: TargetLanguage ->
+                        userPrefs.saveTargetLanguage(lang)
                         TranslationSessionRepository.update { it.copy(targetLanguage = lang) }
                     },
                     onSelectVoice = { voice: MaleVoice ->
+                        userPrefs.saveVoice(voice)
                         TranslationSessionRepository.update { it.copy(selectedVoice = voice) }
                     },
                     onSelectBackend = { url: String ->
+                        userPrefs.saveBackendUrl(url)
                         TranslationSessionRepository.update { it.copy(backendBaseUrl = url) }
                     },
                     onStartClick = { ensurePermissionsAndStart() },
@@ -132,6 +160,7 @@ class MainActivity : ComponentActivity() {
                     onOriginalVolumeChange = { vol ->
                         val safeVol = OriginalVolumeControl.normalizeFraction(vol)
                         val pct = OriginalVolumeControl.toPercent(safeVol)
+                        userPrefs.saveOriginalVolume(safeVol)
                         TranslationSessionRepository.update { cur ->
                             cur.copy(
                                 originalVideoVolume = safeVol,
@@ -145,6 +174,7 @@ class MainActivity : ComponentActivity() {
                         val curPct = OriginalVolumeControl.toPercent(cur.originalVideoVolume)
                         val lastPct = OriginalVolumeControl.toPercent(cur.lastNonZeroOriginalVolume)
                         val (nextPct, nextLastPct) = OriginalVolumeControl.toggleMute(curPct, lastPct)
+                        userPrefs.saveOriginalVolume(nextPct / 100f)
                         TranslationSessionRepository.update {
                             it.copy(
                                 originalVideoVolume = nextPct / 100f,
@@ -154,6 +184,7 @@ class MainActivity : ComponentActivity() {
                         playerController.setVolume(nextPct)
                     },
                     onVolumeChange = { vol ->
+                        userPrefs.saveTranslatedVolume(vol)
                         TranslationSessionRepository.update { it.copy(translatedVolume = vol) }
                         pushAudioUpdate()
                     },
@@ -162,8 +193,33 @@ class MainActivity : ComponentActivity() {
                         pushAudioUpdate()
                     },
                     onToggleAutoDuck = { duck ->
+                        userPrefs.saveAutoDuck(duck)
                         TranslationSessionRepository.update { it.copy(autoDuckSource = duck) }
                         pushAudioUpdate()
+                    },
+                    onCheckUpdatesManual = {
+                        val active = isSessionActive(TranslationSessionRepository.state.value.phase)
+                        AndroidAppUpdater.checkForUpdates(this, manual = true, isSessionActive = active)
+                    },
+                    onStartAppUpdate = {
+                        AndroidAppUpdater.startUpdate(
+                            context = this,
+                            onNeedUnknownSourcesPermission = {
+                                unknownSourcesLauncher.launch(AndroidAppUpdater.buildUnknownSourcesSettingsIntent(this))
+                            },
+                        )
+                    },
+                    onCancelAppUpdate = {
+                        AndroidAppUpdater.cancelDownload()
+                    },
+                    onDeferAppUpdate = {
+                        AndroidAppUpdater.deferUpdate(this)
+                    },
+                    onToggleAutoUpdateCheck = { enabled ->
+                        AndroidAppUpdater.setAutoCheckEnabled(this, enabled)
+                    },
+                    onShowUpdatePrompt = {
+                        AndroidAppUpdater.showPrompt()
                     },
                     onPlayerReady = {
                         val st = TranslationSessionRepository.state.value
@@ -191,6 +247,24 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        AndroidAppUpdater.checkForUpdates(
+            context = this,
+            manual = false,
+            isSessionActive = isSessionActive(TranslationSessionRepository.state.value.phase),
+        )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val active = isSessionActive(TranslationSessionRepository.state.value.phase)
+        if (!active) {
+            AndroidAppUpdater.onSessionBecameIdle()
+        }
+        AndroidAppUpdater.checkForUpdates(
+            context = this,
+            manual = false,
+            isSessionActive = active,
+        )
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -323,6 +397,7 @@ class MainActivity : ComponentActivity() {
         val st = TranslationSessionRepository.state.value
         playerController.setVolume(OriginalVolumeControl.toPercent(st.originalVideoVolume))
         sendServiceAction(TranslationForegroundService.ACTION_STOP)
+        AndroidAppUpdater.onSessionBecameIdle()
     }
 
     private fun ensurePermissionsAndStart() {

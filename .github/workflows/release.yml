@@ -10,8 +10,48 @@ permissions:
   contents: write
 
 jobs:
+  verify-web-and-security:
+    name: Secret Scan + Full Web/Server Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan tracked files for leaked secrets
+        run: |
+          if git grep -nE 'AIza[0-9A-Za-z_-]{30,}|GOCSPX-[0-9A-Za-z_-]+|BEGIN (RSA|OPENSSH|EC) PRIVATE KEY' -- ':!.github/workflows/*'; then
+            echo "::error::Potential secret detected in repository!"
+            exit 1
+          fi
+          echo "Secret scan clean."
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Syntax checks
+        run: |
+          node --check worker/src/index.mjs
+          node --check server/index.mjs
+          node --check public/sw.js
+          node --check public/js/hero-3d-math.js
+          node --check public/js/hero-3d-scene.js
+          node --check public/js/hero-devices.js
+          node --check public/js/dars-room.js
+          node --check public/js/desktop-updater.js
+          node --check scripts/generate-release-manifests.mjs
+
+      - name: Run regression suites
+        run: |
+          npm test
+          node scripts/test-stage2-kb.mjs
+          node scripts/test-v1-features.mjs
+          node scripts/test-v25-accounts-security.mjs
+          node scripts/test-v26-learning.mjs
+          node scripts/test-v262-release-ecosystem.mjs
+
   build-android:
-    name: Build Android APK & AAB
+    name: Build Signed Android Release APK & AAB
+    needs: [verify-web-and-security]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,19 +63,52 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Debug APK, Release APK & AAB
-        working-directory: android
+      - name: Require Android permanent release signing secrets
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug assembleRelease bundleRelease --no-daemon
+          if [ -z "$KS_B64" ] || [ -z "$KS_PW" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PW" ]; then
+            echo "::error::Missing Android release signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD). Refusing to publish mismatched/unsigned update artifacts."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/keys"
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/keys/darsvoice-android-release.jks"
+          chmod 600 "$RUNNER_TEMP/keys/darsvoice-android-release.jks"
 
-      - name: Collect Android artifacts
+      - name: Test, Assemble Signed Release APK & Bundle AAB
+        working-directory: android
+        env:
+          DARSVOICE_ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/keys/darsvoice-android-release.jks
+          DARSVOICE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          DARSVOICE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          DARSVOICE_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          VERSION_CLEAN="${GITHUB_REF_NAME#v}"
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease bundleRelease -PDV_VERSION_NAME="$VERSION_CLEAN" --no-daemon
+
+      - name: Verify APK signature & collect immutable artifacts
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          APK_IN="android/app/build/outputs/apk/release/app-release.apk"
+          AAB_IN="android/app/build/outputs/bundle/release/app-release.aab"
+          test -f "$APK_IN"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n 1)
+          "$APKSIGNER" verify --verbose --print-certs "$APK_IN"
+          CERT_HEX=$("$APKSIGNER" verify --print-certs "$APK_IN" | awk -F': ' '/SHA-256 digest:/{print tolower($2); exit}')
+          echo "CERT_SHA256=$CERT_HEX" >> "$GITHUB_ENV"
           mkdir -p dist-android
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist-android/DarsVoice-${{ github.ref_name }}-debug.apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist-android/DarsVoice-Android.apk
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk dist-android/DarsVoice-${{ github.ref_name }}-release-unsigned.apk
-          cp android/app/build/outputs/bundle/release/app-release.aab dist-android/DarsVoice-${{ github.ref_name }}.aab
+          cp "$APK_IN" "dist-android/DarsVoice-${TAG}-release.apk"
+          cp "$APK_IN" "dist-android/DarsVoice-Android.apk"
+          cp "$AAB_IN" "dist-android/DarsVoice-${TAG}.aab"
+          echo "$CERT_HEX" > dist-android/android-cert-sha256.txt
+
+      - name: Cleanup temp keystore
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -43,7 +116,8 @@ jobs:
           path: dist-android/*
 
   build-windows:
-    name: Build Windows 11 NSIS (.exe) & WiX (.msi)
+    name: Build Signed Windows 11 NSIS (.exe) & WiX (.msi)
+    needs: [verify-web-and-security]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,28 +128,41 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Run Rust unit tests
+      - name: Require Tauri updater signing secrets
+        shell: pwsh
+        env:
+          TAURI_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_KEY)) {
+            Write-Error "Missing TAURI_SIGNING_PRIVATE_KEY secret. Refusing to publish unsigned Windows updater artifacts."
+            exit 1
+          }
+
+      - name: Run Rust unit & signature verification tests
         working-directory: desktop/src-tauri
         run: cargo test
 
-      - name: Build Tauri 2 Windows installers
+      - name: Build Tauri 2 signed Windows installers
         working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx -y @tauri-apps/cli@2 build --bundles nsis,msi
 
-      - name: Collect Windows installers
+      - name: Verify signatures & collect immutable Windows installers
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
           $exe = Get-ChildItem "desktop\src-tauri\target\release\bundle\nsis\*.exe" | Select-Object -First 1
+          $exeSig = Get-Item "$($exe.FullName).sig" -ErrorAction Stop
           $msi = Get-ChildItem "desktop\src-tauri\target\release\bundle\msi\*.msi" | Select-Object -First 1
-          if ($exe) {
-            Copy-Item $exe.FullName -Destination dist-windows\
-            Copy-Item $exe.FullName -Destination (Join-Path dist-windows "DarsVoice-Windows-Setup.exe")
-          }
-          if ($msi) {
-            Copy-Item $msi.FullName -Destination dist-windows\
-            Copy-Item $msi.FullName -Destination (Join-Path dist-windows "DarsVoice-Windows.msi")
-          }
+          $msiSig = Get-Item "$($msi.FullName).sig" -ErrorAction Stop
+          Copy-Item $exe.FullName -Destination dist-windows\
+          Copy-Item $exeSig.FullName -Destination dist-windows\
+          Copy-Item $exe.FullName -Destination (Join-Path dist-windows "DarsVoice-Windows-Setup.exe")
+          Copy-Item $msi.FullName -Destination dist-windows\
+          Copy-Item $msiSig.FullName -Destination dist-windows\
+          Copy-Item $msi.FullName -Destination (Join-Path dist-windows "DarsVoice-Windows.msi")
 
       - uses: actions/upload-artifact@v4
         with:
@@ -83,34 +170,82 @@ jobs:
           path: dist-windows/*
 
   publish-release:
-    name: Publish GitHub Release
+    name: Publish Immutable Release Assets, Update Manifests & Website
     needs: [build-android, build-windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
 
-      - name: Upload assets to GitHub Release
+      - name: Generate verified Android & Windows update manifests
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          CERT_HEX=$(cat release-assets/darsvoice-android-release/android-cert-sha256.txt | tr -d '[:space:]')
+          APK_FILE=$(find release-assets/darsvoice-android-release -name "DarsVoice-${TAG}-release.apk" | head -n 1)
+          EXE_FILE=$(find release-assets/darsvoice-windows-release -name "DarsVoice_*_x64-setup.exe" | head -n 1)
+          MSI_FILE=$(find release-assets/darsvoice-windows-release -name "DarsVoice_*_x64_en-US.msi" | head -n 1)
+          VERSION_CODE=$(grep -oP 'versionCode\s*=.*?(\d+)\s*$' android/app/build.gradle.kts | grep -oP '\d+$' || echo "5")
+          node scripts/generate-release-manifests.mjs \
+            --version "$VERSION" \
+            --version-code "$VERSION_CODE" \
+            --min-version-code 5 \
+            --android-apk "$APK_FILE" \
+            --win-exe "$EXE_FILE" \
+            --win-exe-sig "${EXE_FILE}.sig" \
+            --win-msi "$MSI_FILE" \
+            --win-msi-sig "${MSI_FILE}.sig" \
+            --cert-sha256 "$CERT_HEX" \
+            --notes-file "docs/RELEASE_NOTES_${TAG}.md" \
+            --out-dir public
+
+      - name: Create GitHub Release (preserve existing tags & assets)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          FILES=$(find release-assets -type f | sort)
-          echo "Uploading release assets:"
-          echo "$FILES"
-          NOTES_FILE="docs/RELEASE_NOTES_${{ github.ref_name }}.md"
-          if [ -f "$NOTES_FILE" ]; then
-            gh release create "${{ github.ref_name }}" $FILES \
-              --title "DarsVoice ${{ github.ref_name }}" \
-              --notes-file "$NOTES_FILE" \
-              --repo "${{ github.repository }}" || \
-            gh release upload "${{ github.ref_name }}" $FILES --clobber --repo "${{ github.repository }}"
-          else
-            gh release create "${{ github.ref_name }}" $FILES \
-              --title "DarsVoice ${{ github.ref_name }}" \
-              --notes "Free Forever (\$0) Arabic-to-English & Bangladeshi Bengali male voice translation for classical Islamic lectures. Includes Android APK/AAB and Windows 11 NSIS (.exe) / WiX (.msi) installers." \
-              --repo "${{ github.repository }}" || \
-            gh release upload "${{ github.ref_name }}" $FILES --clobber --repo "${{ github.repository }}"
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Never overwrite previously published release artifacts."
+            exit 1
           fi
+          FILES=$(find release-assets -type f ! -name 'android-cert-sha256.txt' | sort)
+          NOTES_FILE="docs/RELEASE_NOTES_${TAG}.md"
+          if [ -f "$NOTES_FILE" ]; then
+            gh release create "$TAG" $FILES public/releases/android/latest.json public/releases/windows/latest.json \
+              --title "DarsVoice ${TAG}" \
+              --notes-file "$NOTES_FILE" \
+              --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" $FILES public/releases/android/latest.json public/releases/windows/latest.json \
+              --title "DarsVoice ${TAG}" \
+              --notes "Free Forever (\$0) Arabic-to-English & Bangladeshi Bengali male voice translation for classical Islamic lectures." \
+              --repo "${{ github.repository }}"
+          fi
+
+      - name: Deploy Cloudflare Pages production (when secrets configured)
+        if: ${{ env.CF_TOKEN != '' && env.CF_ACCT != '' }}
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx -y wrangler@latest pages deploy public --project-name darsvoice --branch main
+
+      - name: Verify live production endpoints
+        if: ${{ env.CF_TOKEN != '' && env.CF_ACCT != '' }}
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          for path in "/" "/dars-room" "/tutorials" "/help" "/privacy" "/api/health" "/api/bootstrap" "/releases/android/latest.json" "/releases/windows/latest.json" "/media/hero-scholars-montage.mp4"; do
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://darsvoice.pages.dev${path}")
+            echo "${path} -> HTTP ${CODE}"
+            test "$CODE" -eq 200
+          done

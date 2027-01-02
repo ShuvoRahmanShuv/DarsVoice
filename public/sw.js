@@ -9,7 +9,7 @@
  * - Immediately activates and claims existing installed PWA clients so stale
  *   mobile screens (e.g. old getDisplayMedia prompts) cannot linger.
  */
-const CACHE_NAME = 'darsvoice-shell-v4-12';
+const CACHE_NAME = 'darsvoice-shell-v4-13';
 const MEDIA_CACHE_NAME = 'darsvoice-media-v4-12';
 const SHELL_ASSETS = [
   '/',
@@ -39,6 +39,7 @@ const SHELL_ASSETS = [
   '/vendor/three.module.min.js',
   '/js/volume-control.js',
   '/js/dars-room.js',
+  '/js/desktop-updater.js',
   '/js/tutorials.js',
   '/js/help.js',
   '/js/player-page.js',
@@ -100,6 +101,8 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/demo/') ||
+    url.pathname.startsWith('/releases/') ||
+    url.pathname === '/release-meta.json' ||
     url.pathname.startsWith('/.well-known/') ||
     url.pathname.endsWith('.wav') ||
     url.pathname.endsWith('.mp3') ||

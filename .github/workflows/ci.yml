@@ -40,12 +40,21 @@ jobs:
           node --check public/js/pwa-init.js
           node --check public/js/home.js
           node --check public/js/dars-room.js
+          node --check public/js/desktop-updater.js
+          node --check public/js/hero-3d-math.js
+          node --check public/js/hero-3d-scene.js
+          node --check public/js/hero-devices.js
           node --check public/js/player-page.js
+          node --check scripts/generate-release-manifests.mjs
 
       - name: Run unit & integration tests
         run: |
           npm test
+          node scripts/test-stage2-kb.mjs
           node scripts/test-v1-features.mjs
+          node scripts/test-v25-accounts-security.mjs
+          node scripts/test-v26-learning.mjs
+          node scripts/test-v262-release-ecosystem.mjs
 
   android-build-check:
     name: Android JVM Tests + Debug APK

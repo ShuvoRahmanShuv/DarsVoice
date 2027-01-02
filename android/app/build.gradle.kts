@@ -1,8 +1,29 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val keystoreProps = Properties()
+val keystorePropsFile = rootProject.file("keystore.properties")
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.inputStream().use { keystoreProps.load(it) }
+}
+val relKeystorePath = System.getenv("DARSVOICE_ANDROID_KEYSTORE_PATH")
+    ?: keystoreProps.getProperty("storeFile")
+val relKeystorePassword = System.getenv("DARSVOICE_ANDROID_KEYSTORE_PASSWORD")
+    ?: keystoreProps.getProperty("storePassword")
+val relKeyAlias = System.getenv("DARSVOICE_ANDROID_KEY_ALIAS")
+    ?: keystoreProps.getProperty("keyAlias")
+val relKeyPassword = System.getenv("DARSVOICE_ANDROID_KEY_PASSWORD")
+    ?: keystoreProps.getProperty("keyPassword")
+val hasReleaseSigning = !relKeystorePath.isNullOrBlank() &&
+    file(relKeystorePath).exists() &&
+    !relKeystorePassword.isNullOrBlank() &&
+    !relKeyAlias.isNullOrBlank() &&
+    !relKeyPassword.isNullOrBlank()
 
 android {
     namespace = "com.darsvoice.companion"
@@ -12,15 +33,37 @@ android {
         applicationId = "com.darsvoice.companion"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "2.6.1"
+        versionCode = (project.findProperty("DV_VERSION_CODE") as String?)?.toIntOrNull() ?: 5
+        versionName = (project.findProperty("DV_VERSION_NAME") as String?) ?: "2.6.2"
+
+        buildConfigField(
+            "String",
+            "UPDATE_MANIFEST_URL",
+            "\"https://darsvoice.pages.dev/releases/android/latest.json\""
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(relKeystorePath!!)
+                storePassword = relKeystorePassword
+                keyAlias = relKeyAlias
+                keyPassword = relKeyPassword
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

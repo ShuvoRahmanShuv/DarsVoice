@@ -1,6 +1,6 @@
 {
   "name": "darsvoice-desktop",
-  "version": "2.2.0",
+  "version": "2.6.2",
   "private": true,
   "description": "DarsVoice standalone Windows 11 desktop application (Tauri 2 + native WASAPI Process-Loopback)",
   "scripts": {

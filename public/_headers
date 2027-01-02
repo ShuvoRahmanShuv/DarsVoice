@@ -13,3 +13,9 @@
 
 /media/*.mp4
   Cache-Control: public, max-age=604800
+
+/releases/*
+  Cache-Control: no-cache, must-revalidate
+
+/release-meta.json
+  Cache-Control: no-cache, must-revalidate
