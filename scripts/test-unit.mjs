@@ -983,6 +983,9 @@ await test('v2.6.2-scholar-montage-manifest: deterministic sequence, verified cl
   const devicesSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/js/hero-devices.js'), 'utf8');
   const poolMatch = devicesSrc.match(/const POOL_SIZE\s*=\s*(\d+)/);
   assert.ok(poolMatch && Number(poolMatch[1]) >= 3 && Number(poolMatch[1]) <= 5, 'POOL_SIZE must stay between 3 and 5');
+  assert.ok(devicesSrc.includes("active || opacity > 0 ? 'visible' : 'hidden'"), 'Active crossfading wrap must never be hidden');
+  const hudMatch = devicesSrc.match(/const HUD_CLEAR_MS\s*=\s*(\d+)/);
+  assert.ok(hudMatch && Number(hudMatch[1]) >= 3800, 'HUD_CLEAR_MS must be >= 3800ms to prevent YouTube transient overlay leaks');
 });
 
 if (!process.exitCode) {

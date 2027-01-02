@@ -39,9 +39,9 @@ import {
 const POOL_SIZE = 5;
 const SCHEDULER_TICK_MS = 80;
 const SEEK_MIN_INTERVAL_MS = 220;
-const HUD_CLEAR_MS = 3400;
+const HUD_CLEAR_MS = 4000;
 const CROSSFADE_HOLD_MS = CROSSFADE_MS + 30;
-const PREROLL_LEAD_MS = 4250;
+const PREROLL_LEAD_MS = 4750;
 const SOFT_GRACE_MS = 1100;
 const STALL_RETRY_MS = 14000;
 const MAX_SLOT_RETRIES = 2;
@@ -327,7 +327,7 @@ export async function initHeroVoicesShowcase() {
     }
     sl.wrap.style.zIndex = String(zIndex);
     sl.wrap.style.opacity = String(opacity);
-    sl.wrap.style.visibility = opacity > 0 ? 'visible' : 'hidden';
+    sl.wrap.style.visibility = active || opacity > 0 ? 'visible' : 'hidden';
   }
 
   function assignScholarToSlot(sl, scholarIdx) {
@@ -537,6 +537,8 @@ export async function initHeroVoicesShowcase() {
       setWrapVisual(sl, { active: true, opacity: 0, zIndex: 3, instant: true });
       requestAnimationFrame(() => {
         if (myEpoch !== state.schedulerEpoch || myToken !== sl.token || sl.status !== 'ACTIVE' || !sl.wrap) return;
+        sl.wrap.style.visibility = 'visible';
+        void window.getComputedStyle(sl.wrap).opacity;
         delete sl.wrap.dataset.instant;
         sl.wrap.style.opacity = '1';
       });
