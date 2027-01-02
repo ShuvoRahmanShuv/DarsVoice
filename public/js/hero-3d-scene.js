@@ -13,7 +13,7 @@
  *   - Non-focused secondary screens render quiet dark DarsVoice Studio UI via
  *     procedural CanvasTextures (ZERO scholar photos, ZERO duplicate video).
  *   - Focused foreground screen presents a clean recessed dark obsidian display
- *     cavity pixel-aligned with the single live YouTube player DOM plane.
+ *     cavity pixel-aligned with the single local looping montage <video> plane.
  *   - Procedural PMREM studio softbox environment + ACESFilmic tone mapping.
  */
 

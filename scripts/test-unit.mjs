@@ -322,6 +322,18 @@ await test('http-server: enforces CSRF, hides API key, serves UI with CSP, and t
       );
     }
 
+    // Local montage MP4 must serve video/mp4 with 200 and RFC 9110 206 Range responses
+    const mp4Full = await fetch(`${baseUrl}/media/hero-scholars-montage.mp4`);
+    assert.equal(mp4Full.status, 200);
+    assert.ok(mp4Full.headers.get('content-type')?.includes('video/mp4'));
+    await mp4Full.body?.cancel();
+    const mp4Range = await fetch(`${baseUrl}/media/hero-scholars-montage.mp4`, {
+      headers: { Range: 'bytes=0-1023' },
+    });
+    assert.equal(mp4Range.status, 206);
+    assert.equal(mp4Range.headers.get('content-range')?.startsWith('bytes 0-1023/'), true);
+    assert.equal((await mp4Range.arrayBuffer()).byteLength, 1024);
+
     // Heartbeat updates quota and returns quota object for UI sync
     const hbRes = await fetch(`${baseUrl}/api/session/heartbeat`, {
       method: 'POST',
@@ -931,61 +943,93 @@ await test('v2.6.2-hero-3d-math: exact WebGL-to-CSS3D corner alignment, curved a
   assert.equal(selectNextRecycleScholar(6, 7, new Set([0, 1, 2, 3, 4, 5, 6])), -1);
 });
 
-await test('v2.6.2-scholar-montage-manifest: deterministic sequence, verified clip windows, zero Math.random', async () => {
+await test('v2.6.2-scholar-montage-manifest: local authorized MP4 montage, attribution, unresolved audit & zero YouTube runtime', async () => {
   const {
-    computeStepSeekHop,
-    isTimeInClipStartWindow,
     nextScholarIndex,
-    validateScholarClipEntry,
+    parseByteRangeHeader,
+    resolveMontageSegment,
+    validateLocalScholarEntry,
   } = await import('../public/js/hero-3d-math.js');
 
   const manifest = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'public/data/hero-scholars.json'), 'utf8'));
+  assert.equal(manifest.sourceMode, 'local-mp4');
   assert.equal(manifest.sequenceMode, 'deterministic-sequential');
-  assert.equal(manifest.scholars.length, 7);
+  assert.equal(manifest.montageVideo, '/media/hero-scholars-montage.mp4');
+  assert.equal(manifest.montageDurationMs, 10000);
+  assert.equal(manifest.crossfadeMs, 400);
+
+  const mp4Path = path.resolve(process.cwd(), 'public/media/hero-scholars-montage.mp4');
+  assert.equal(fs.existsSync(mp4Path), true, 'Missing public/media/hero-scholars-montage.mp4');
+  const mp4Bytes = fs.statSync(mp4Path).size;
+  assert.ok(mp4Bytes > 200_000 && mp4Bytes < 5 * 1024 * 1024, `Unexpected montage size: ${mp4Bytes}`);
+
+  assert.equal(manifest.scholars.length, 5);
   assert.equal(manifest.scholars[0].id, 'salih-al-fawzan');
-  assert.equal(manifest.scholars[0].videoId, 'jiq-rhlAt5w');
+  assert.equal(manifest.scholars[4].id, 'abd-al-rahman-al-sudais');
 
   const seenIds = new Set();
+  let expectedStart = 0;
   for (const s of manifest.scholars) {
     assert.equal(seenIds.has(s.id), false, `Duplicate scholar id ${s.id}`);
     seenIds.add(s.id);
-    const v = validateScholarClipEntry(s);
+    const v = validateLocalScholarEntry(s);
     assert.equal(v.ok, true, `${s.id} failed validation: ${v.reason}`);
-    assert.equal(s.videoId, s.youtubeVideoId);
-    assert.equal('startSeconds' in s, false, `${s.id} must not carry stale startSeconds`);
+    assert.equal(s.montageStartMs, expectedStart, `${s.id} montageStartMs must be contiguous`);
+    expectedStart = s.montageEndMs;
+  }
+  assert.equal(expectedStart, manifest.montageDurationMs);
+
+  // Two genuinely unresolved scholars must be honestly documented with reasons
+  assert.equal(Array.isArray(manifest.unresolvedScholars), true);
+  assert.equal(manifest.unresolvedScholars.length, 2);
+  const unresolvedIds = manifest.unresolvedScholars.map((u) => u.id);
+  assert.deepEqual(unresolvedIds, ['sulayman-al-ruhayli', 'salih-al-al-shaykh']);
+  for (const u of manifest.unresolvedScholars) {
+    assert.equal(u.status, 'unresolved');
+    assert.ok(typeof u.reason === 'string' && u.reason.length > 30);
+    assert.ok(Array.isArray(u.checkedSources) && u.checkedSources.length >= 5);
   }
 
-  // Deterministic wrap-around sequence 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 0
+  // Deterministic wrap-around sequence 0 -> 1 -> 2 -> 3 -> 4 -> 0
   let cur = 0;
   const seq = [cur];
-  for (let i = 0; i < 7; i += 1) {
-    cur = nextScholarIndex(cur, 7);
+  for (let i = 0; i < 5; i += 1) {
+    cur = nextScholarIndex(cur, 5);
     seq.push(cur);
   }
-  assert.deepEqual(seq, [0, 1, 2, 3, 4, 5, 6, 0]);
+  assert.deepEqual(seq, [0, 1, 2, 3, 4, 0]);
 
-  // Progressive in-buffer step-seek stays bounded inside buffered range
-  assert.equal(computeStepSeekHop(0, 45, 19.8), 17.8);
-  assert.equal(computeStepSeekHop(40, 45, 55), 45);
-  assert.equal(computeStepSeekHop(44.8, 45, 55), 45);
+  // Montage segment resolver & crossfade window checks
+  const s0 = resolveMontageSegment(0.1, manifest.scholars, 400);
+  assert.equal(s0.index, 0);
+  assert.equal(s0.inCrossfade, false);
+  const sX = resolveMontageSegment(1.8, manifest.scholars, 400);
+  assert.equal(sX.index, 0);
+  assert.equal(sX.inCrossfade, true);
+  assert.ok(Math.abs(sX.crossfadeT - 0.5) < 1e-6);
+  const s1 = resolveMontageSegment(2.5, manifest.scholars, 400);
+  assert.equal(s1.index, 1);
+  const sEnd = resolveMontageSegment(9.8, manifest.scholars, 400);
+  assert.equal(sEnd.index, 4);
+  assert.equal(sEnd.inCrossfade, true);
 
-  // Clip start window rejects t=0 and out-of-window frames
-  assert.equal(isTimeInClipStartWindow(0, 23), false);
-  assert.equal(isTimeInClipStartWindow(22.9, 23), true);
-  assert.equal(isTimeInClipStartWindow(23.7, 23), true);
-  assert.equal(isTimeInClipStartWindow(24.5, 23), false);
+  // RFC 9110 byte-range parser checks
+  assert.deepEqual(parseByteRangeHeader('bytes=0-1023', 4096), { start: 0, end: 1023, length: 1024 });
+  assert.deepEqual(parseByteRangeHeader('bytes=1000-', 4096), { start: 1000, end: 4095, length: 3096 });
+  assert.deepEqual(parseByteRangeHeader('bytes=-512', 4096), { start: 3584, end: 4095, length: 512 });
+  assert.equal(parseByteRangeHeader('bytes=5000-6000', 4096), null);
 
-  // Zero Math.random() across hero showcase modules & lean pool <= 5 iframes
+  // Zero Math.random() across hero showcase modules & zero YouTube API runtime in hero-devices.js
   for (const rel of ['public/js/hero-devices.js', 'public/js/hero-3d-scene.js', 'public/js/hero-3d-math.js']) {
     const src = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
     assert.equal(/Math\.random\s*\(/.test(src), false, `${rel} must not use Math.random()`);
   }
   const devicesSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/js/hero-devices.js'), 'utf8');
-  const poolMatch = devicesSrc.match(/const POOL_SIZE\s*=\s*(\d+)/);
-  assert.ok(poolMatch && Number(poolMatch[1]) >= 3 && Number(poolMatch[1]) <= 5, 'POOL_SIZE must stay between 3 and 5');
-  assert.ok(devicesSrc.includes("active || opacity > 0 ? 'visible' : 'hidden'"), 'Active crossfading wrap must never be hidden');
-  const hudMatch = devicesSrc.match(/const HUD_CLEAR_MS\s*=\s*(\d+)/);
-  assert.ok(hudMatch && Number(hudMatch[1]) >= 3800, 'HUD_CLEAR_MS must be >= 3800ms to prevent YouTube transient overlay leaks');
+  assert.equal(devicesSrc.includes('youtube.com/iframe_api'), false, 'hero-devices.js must not load YouTube IFrame API');
+  assert.equal(devicesSrc.includes('youtube-nocookie.com'), false, 'hero-devices.js must not embed youtube-nocookie.com');
+  const htmlSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/index.html'), 'utf8');
+  assert.equal(htmlSrc.includes('id="dv3d-montage-video"'), true, 'index.html must mount #dv3d-montage-video');
+  assert.equal(htmlSrc.includes('src="/media/hero-scholars-montage.mp4"'), false, 'index.html must attach montage src lazily in JS');
 });
 
 if (!process.exitCode) {

@@ -33,8 +33,6 @@
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://www.youtube-nocookie.com" crossorigin>
-  <link rel="preconnect" href="https://www.youtube.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Instrument+Serif:ital@0;1&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="/js/theme-init.js"></script>
   <link rel="stylesheet" href="/styles.css">
@@ -262,13 +260,13 @@
               <div class="dv3d-ambient-backdrop" aria-hidden="true"></div>
               <canvas id="hero-3d-canvas" class="dv3d-canvas" aria-hidden="true"></canvas>
 
-              <!-- Exact perspective-matched DOM video plane populated lazily with deterministic official YouTube clip slots -->
+              <!-- Exact perspective-matched local silent looping montage video plane (src attached lazily when permitted) -->
               <div class="dv3d-video-layer" aria-hidden="true">
                 <div id="hero-3d-video-host" class="dv3d-screen-host" data-device="laptop" data-video-live="false">
                   <div class="dv3d-phone-notch" aria-hidden="true"><span></span></div>
 
                   <div id="dv3d-video-viewport" class="dv3d-video-viewport">
-                    <div id="dv3d-yt-stage" class="dv3d-yt-stage"></div>
+                    <video id="dv3d-montage-video" class="dv3d-local-video" muted loop playsinline preload="metadata" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
                   </div>
 
                   <div class="dv3d-phone-companion" aria-hidden="true">
@@ -301,7 +299,7 @@
                 <button type="button" class="dv3d-dot" data-device-focus="1" aria-pressed="false" aria-label="Focus tablet"></button>
                 <button type="button" class="dv3d-dot" data-device-focus="2" aria-pressed="false" aria-label="Focus smartphone"></button>
               </div>
-              <span id="hero-3d-sr-scholar" class="sr-only" aria-live="off">Official lecture embeds shown for demonstration only. Zero endorsement is implied.</span>
+              <span id="hero-3d-sr-scholar" class="sr-only" aria-live="off">Authorized lecture excerpts from IslamHouse.com and @twjehDM (CC BY) shown trimmed and muted for demonstration only. Zero endorsement is implied.</span>
             </div>
           </div>
         </div>
@@ -654,7 +652,7 @@
       <a href="#support">Support</a>
       <a href="/privacy">Privacy</a>
     </div>
-    <p>DarsVoice &middot; Free Forever ($0) &middot; Verified Male Narrators Only &middot; Official YouTube Player API.</p>
+    <p>DarsVoice &middot; Free Forever ($0) &middot; Verified Male Narrators Only &middot; Showcase excerpts: IslamHouse.com &amp; @twjehDM (CC BY), trimmed/cropped/muted (<a href="/data/hero-scholars.json" style="color:inherit;">sources</a>).</p>
   </footer>
 
   <script src="/js/runtime-config.js"></script>

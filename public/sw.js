@@ -9,7 +9,8 @@
  * - Immediately activates and claims existing installed PWA clients so stale
  *   mobile screens (e.g. old getDisplayMedia prompts) cannot linger.
  */
-const CACHE_NAME = 'darsvoice-shell-v4-11';
+const CACHE_NAME = 'darsvoice-shell-v4-12';
+const MEDIA_CACHE_NAME = 'darsvoice-media-v4-12';
 const SHELL_ASSETS = [
   '/',
   '/dars-room',
@@ -73,7 +74,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== MEDIA_CACHE_NAME)
+            .map((k) => caches.delete(k))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -101,6 +108,11 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('.exe') ||
     url.pathname.endsWith('.msi')
   ) {
+    return;
+  }
+
+  if (url.pathname.startsWith('/media/') && url.pathname.endsWith('.mp4')) {
+    event.respondWith(serveMediaWithRangeSupport(event, req, url));
     return;
   }
 
@@ -138,3 +150,58 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.match(req).then((hit) => (hit && !hit.redirected ? hit : Response.error())))
   );
 });
+
+async function serveMediaWithRangeSupport(event, req, url) {
+  const mediaCache = await caches.open(MEDIA_CACHE_NAME);
+  const fullReqKey = new Request(url.origin + url.pathname);
+  const cached = await mediaCache.match(fullReqKey);
+
+  if (cached && cached.status === 200) {
+    const rangeHeader = req.headers.get('range');
+    if (rangeHeader && /^bytes=\d*-\d*$/i.test(rangeHeader.trim())) {
+      const buf = await cached.clone().arrayBuffer();
+      const total = buf.byteLength;
+      const [startStr, endStr] = rangeHeader.trim().replace(/^bytes=/i, '').split('-');
+      let start = startStr ? Number.parseInt(startStr, 10) : 0;
+      let end = endStr ? Math.min(Number.parseInt(endStr, 10), total - 1) : total - 1;
+      if (!startStr && endStr) {
+        const suffix = Number.parseInt(endStr, 10);
+        start = Math.max(0, total - suffix);
+        end = total - 1;
+      }
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) {
+        return new Response(null, {
+          status: 416,
+          headers: { 'Content-Range': `bytes */${total}` },
+        });
+      }
+      const slice = buf.slice(start, end + 1);
+      return new Response(slice, {
+        status: 206,
+        statusText: 'Partial Content',
+        headers: {
+          'Content-Type': cached.headers.get('content-type') || 'video/mp4',
+          'Content-Range': `bytes ${start}-${end}/${total}`,
+          'Content-Length': String(slice.byteLength),
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'public, max-age=604800',
+        },
+      });
+    }
+    return cached;
+  }
+
+  // Warm the full 200 OK asset asynchronously without ever attempting cache.put on a 206 response
+  event.waitUntil(
+    fetch(fullReqKey, { cache: 'no-cache' })
+      .then((fullRes) => {
+        if (isCacheableOkResponse(fullRes)) {
+          return mediaCache.put(fullReqKey, fullRes.clone());
+        }
+        return null;
+      })
+      .catch(() => null)
+  );
+
+  return fetch(req);
+}

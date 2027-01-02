@@ -1578,47 +1578,22 @@ section[id] {
   overflow: hidden;
   background: #040705;
 }
-/* Constant internal 16:9 OOPIF stage (480x270 serves crisp 360p without ABR 720p decode overload) scaled on GPU */
-.dv3d-yt-stage {
+/* Native 1280x720 local looping showcase video scaled cleanly on GPU with zero OOPIF flicker */
+.dv3d-local-video {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 480px;
-  height: 270px;
-  transform: translate(-50%, -50%) scale(var(--dv3d-video-scale, 1));
-  transform-origin: center center;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  display: block;
   background: #040705;
-  overflow: hidden;
+  pointer-events: none;
 }
-.dv3d-screen-host[data-device="laptop"] { --dv3d-video-scale: 1.38; }
-.dv3d-screen-host[data-device="tablet"] { --dv3d-video-scale: 1.12; }
-.dv3d-screen-host[data-device="phone"] { --dv3d-video-scale: 0.415; }
 /* Laptop & Tablet: clean 16:9 clipped fill with zero distortion */
 .dv3d-screen-host[data-device="laptop"] .dv3d-video-viewport,
 .dv3d-screen-host[data-device="tablet"] .dv3d-video-viewport {
   flex: 1 1 auto;
-}
-.dv3d-yt-slot-wrap {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  overflow: hidden;
-  background: #040705;
-  pointer-events: none;
-  will-change: opacity;
-  transition: opacity 420ms cubic-bezier(0.37, 0, 0.63, 1);
-}
-.dv3d-yt-slot-wrap[data-instant="true"] {
-  transition: none;
-}
-.dv3d-yt-iframe {
-  position: absolute;
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
-  border: 0;
-  display: block;
-  pointer-events: none;
 }
 
 /* Portrait smartphone: contain true 16:9 video cleanly above subtle voice strip */
@@ -1652,10 +1627,8 @@ section[id] {
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
-.dv3d-screen-host[data-device="phone"] .dv3d-yt-iframe {
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
+.dv3d-screen-host[data-device="phone"] .dv3d-local-video {
+  object-position: 50% 35%;
 }
 .dv3d-screen-host[data-device="phone"] .dv3d-phone-companion {
   display: flex;
@@ -1809,12 +1782,9 @@ section[id] {
   aspect-ratio: 16 / 10;
   border-radius: 12px;
 }
-.dv3d-stage[data-engine="fallback"] .dv3d-yt-stage {
-  left: 0;
-  top: 0;
+.dv3d-stage[data-engine="fallback"] .dv3d-local-video {
   width: 100%;
   height: 100%;
-  transform: none;
 }
 
 @media (max-width: 1024px) {

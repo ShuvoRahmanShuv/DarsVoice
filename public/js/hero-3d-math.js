@@ -62,6 +62,90 @@ export function validateScholarClipEntry(entry) {
   return { ok: true, reason: null };
 }
 
+/**
+ * Validates a locally hosted scholar montage segment entry including required
+ * open-reuse / CC BY provenance and attribution fields.
+ */
+export function validateLocalScholarEntry(entry) {
+  if (!entry || typeof entry !== 'object') return { ok: false, reason: 'missing-entry' };
+  if (entry.status !== 'acquired') return { ok: false, reason: 'not-acquired' };
+  if (typeof entry.id !== 'string' || entry.id.trim().length === 0) return { ok: false, reason: 'missing-id' };
+  if (typeof entry.displayName !== 'string' || entry.displayName.trim().length === 0) {
+    return { ok: false, reason: 'missing-display-name' };
+  }
+  const start = Number(entry.montageStartMs);
+  const end = Number(entry.montageEndMs);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) {
+    return { ok: false, reason: 'invalid-montage-bounds' };
+  }
+  const dur = end - start;
+  if (dur < 1000 || dur > 2500) return { ok: false, reason: 'montage-duration-out-of-range' };
+  for (const field of ['sourceUrl', 'license', 'attribution']) {
+    if (typeof entry[field] !== 'string' || entry[field].trim().length < 4) {
+      return { ok: false, reason: `missing-${field}` };
+    }
+  }
+  return { ok: true, reason: null };
+}
+
+/**
+ * Deterministically maps `<video>.currentTime` onto the active scholar segment
+ * plus the normalized dissolve phase (`crossfadeT` in 0..1) near each cut so
+ * 3D camera breathing and device sweeps stay frame-locked with zero drift.
+ */
+export function resolveMontageSegment(currentTimeSec, segments, crossfadeMs = 400) {
+  if (!Array.isArray(segments) || segments.length === 0) {
+    return { index: -1, segment: null, elapsedMs: 0, remainingMs: 0, durationMs: 0, inCrossfade: false, crossfadeT: 0 };
+  }
+  const totalMs = Number(segments[segments.length - 1].montageEndMs) || 0;
+  const rawMs = Number.isFinite(currentTimeSec) ? Math.max(0, currentTimeSec * 1000) : 0;
+  const tMs = totalMs > 0 ? rawMs % totalMs : rawMs;
+
+  let index = 0;
+  for (let i = 0; i < segments.length; i += 1) {
+    const s = segments[i];
+    if (tMs >= s.montageStartMs && tMs < s.montageEndMs) {
+      index = i;
+      break;
+    }
+  }
+  const seg = segments[index];
+  const durationMs = Math.max(1, seg.montageEndMs - seg.montageStartMs);
+  const elapsedMs = Math.max(0, tMs - seg.montageStartMs);
+  const remainingMs = Math.max(0, seg.montageEndMs - tMs);
+  const xfade = Math.max(0, Number(crossfadeMs) || 0);
+  let inCrossfade = false;
+  let crossfadeT = 0;
+  if (xfade > 0 && remainingMs <= xfade) {
+    inCrossfade = true;
+    crossfadeT = clamp01((xfade - remainingMs) / xfade);
+  }
+  return { index, segment: seg, elapsedMs, remainingMs, durationMs, inCrossfade, crossfadeT };
+}
+
+/**
+ * Pure RFC 9110 single byte-range parser for HTTP 206 media serving.
+ */
+export function parseByteRangeHeader(rangeHeader, totalSize) {
+  if (!rangeHeader || !Number.isInteger(totalSize) || totalSize <= 0) return null;
+  const trimmed = String(rangeHeader).trim();
+  if (!/^bytes=\d*-\d*$/i.test(trimmed)) return null;
+  const [startStr, endStr] = trimmed.replace(/^bytes=/i, '').split('-');
+  if (!startStr && !endStr) return null;
+  let start = startStr ? Number.parseInt(startStr, 10) : 0;
+  let end = endStr ? Math.min(Number.parseInt(endStr, 10), totalSize - 1) : totalSize - 1;
+  if (!startStr && endStr) {
+    const suffix = Number.parseInt(endStr, 10);
+    if (!Number.isFinite(suffix) || suffix <= 0) return null;
+    start = Math.max(0, totalSize - suffix);
+    end = totalSize - 1;
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= totalSize) {
+    return null;
+  }
+  return { start, end, length: end - start + 1 };
+}
+
 export function clamp01(v) {
   return v <= 0 ? 0 : v >= 1 ? 1 : v;
 }
